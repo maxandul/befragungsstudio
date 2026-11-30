@@ -197,7 +197,7 @@
         devicePixelRatio:exporting ? 1 : Math.min(window.devicePixelRatio || 1,2),
         layout:{padding:{top:markerPadding,left:markerPadding,right:28,bottom:markerPadding}},
         plugins:{legend:{position:'bottom',labels:{font:{size:exporting ? 21 : 13},usePointStyle:true}},
-          title:{display:exporting,text:[...wrap(payload.project+' · '+payload.unit,85),...wrap(overview.theme,85)],font:{size:30},color:'#172c3b'},
+          title:{display:exporting,text:[...wrap(payload.project+' · '+payload.unit,85),...wrap(overview.theme,85),...(overview.title ? wrap(overview.title,85) : [])],font:{size:30},color:'#172c3b'},
           subtitle:{display:true,text:[view === 'history' ? 'Zeitvergleich' : 'OE-Vergleich · '+overview.reference_wave,
             top ? 'Zustimmung (%)' : `Mittelwert · Skala ${overview.minimum}–${overview.maximum}`,
             ...(exporting ? ['n je Frage in Reihenfolge der Legende · – = kein freigegebenes Ergebnis'] : [])],font:{size:exporting ? 20 : 13}},
@@ -235,7 +235,7 @@
     } finally {chart.destroy();}
   }
   function topicFilename(index,view) {
-    const overview=payload.overviews[index], label=overview.theme.replace(/[^a-zA-Z0-9äöüÄÖÜ_-]+/g,'_').slice(0,60);
+    const overview=payload.overviews[index], label=(overview.title || overview.theme).replace(/[^a-zA-Z0-9äöüÄÖÜ_-]+/g,'_').slice(0,60);
     return `Thema_${index+1}_${label}_${metricFor(overview.indices[0])}_${view}.png`;
   }
   const questionSections = new Map();
