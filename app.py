@@ -971,7 +971,8 @@ def create_app(instance=None):
         from report_themes import AFA_THEMES, topic_overviews
         theme_order={name:i for i,name in enumerate(AFA_THEMES)}
         themes=dict(sorted(themes.items(),key=lambda item:(theme_order.get(item[0],len(theme_order)),item[0])))
-        overviews=topic_overviews(cards,ctx['reference_wave'])
+        overviews=topic_overviews(cards,ctx['reference_wave'],
+                                  overview_groups=json.loads(ctx['p']['config']).get('overview_groups'))
         chart_library=(ROOT/'static/vendor/chart.umd.js').read_text(encoding='utf-8')
         chart_renderer=(ROOT/'static/report-charts.js').read_text(encoding='utf-8')
         payload=dict(project=ctx['p']['name'],unit=ctx['display_unit'],

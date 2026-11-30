@@ -1,9 +1,10 @@
 """Themenvorschlag und kompakte, skalenreine Berichtsübersichten."""
 
 
-def topic_overviews(cards, reference_wave, limit=5):
+def topic_overviews(cards, reference_wave, limit=5, overview_groups=None):
     """Gruppe nur vergleichbare Skalen; historische Werte ersetzen keine aktuellen."""
     groups = {}
+    definitions = overview_groups if isinstance(overview_groups, list) else []
     for index, card in enumerate(cards):
         if card['rows'][0]['type'] != 'scale':
             continue
@@ -11,11 +12,19 @@ def topic_overviews(cards, reference_wave, limit=5):
         if len(scales) != 1:
             continue
         minimum, maximum = next(iter(scales))
-        groups.setdefault((card['theme'], minimum, maximum), []).append(index)
+        title = ''
+        for definition in definitions:
+            if (isinstance(definition, dict) and definition.get('theme') == card['theme']
+                    and isinstance(definition.get('questions'), list)
+                    and isinstance(definition.get('title'), str)
+                    and card.get('canonical') in definition['questions']):
+                title = definition['title']
+                break
+        groups.setdefault((card['theme'], title, minimum, maximum), []).append(index)
     overviews = []
-    for (theme, minimum, maximum), indices in groups.items():
+    for (theme, title, minimum, maximum), indices in groups.items():
         for start in range(0, len(indices), limit):
-            overviews.append(dict(theme=theme, indices=indices[start:start+limit],
+            overviews.append(dict(theme=theme, title=title, indices=indices[start:start+limit],
                                   minimum=minimum, maximum=maximum,
                                   reference_wave=reference_wave,
                                   part=start//limit+1, parts=(len(indices)+limit-1)//limit))

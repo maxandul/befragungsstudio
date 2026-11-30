@@ -881,3 +881,23 @@ ausgewertet. Die bestehenden Regeln zum Ersetzen importierter Ergebnisse gelten 
 Export-/Importtests prüfen die Auslieferung beider Prompts sowie unveränderte Nutzdaten
 bei wiederholtem Download. Die tatsächliche Qualität der KI-Verdichtung muss anhand
 echter Antworten geprüft werden; diese Änderung führt keinen Modellaufruf aus.
+
+## Inhaltliche Gruppen innerhalb einer Themenübersicht
+
+Optional kann eine Befragung in `projects.config.overview_groups` benannte Gruppen
+für die Skalenübersichten hinterlegen, ohne die Berichtsabschnitte zu verändern.
+Jeder Eintrag enthält `theme` (exakter Abschnittsname), `title` (Zwischenüberschrift)
+und `questions` (Liste gemeinsamer Fragenkennungen). Innerhalb einer Gruppe bleibt
+die eingestellte Fragenreihenfolge erhalten. Nicht zugeordnete Skalenfragen erscheinen
+weiterhin in der normalen Themenübersicht. Unterschiedliche Skalen und die bestehende
+Grenze von fünf Fragen je Übersicht bleiben getrennt; jede Skalenfrage erscheint genau
+einmal. Ohne Konfiguration bleibt die bisherige Darstellung unverändert.
+
+Die Gruppentitel erscheinen im Bericht und in den PNG-Titeln und Dateinamen.
+Einzelberichte, HTML-Downloads und Berichtspakete verwenden dieselbe Gruppierung.
+Die Einstellung ist derzeit eine Datenbankkonfiguration, kein neues Feld der Fragenpflege.
+
+Bei Mehrfachauswahl müssen weiterhin alle vollständigen Antwortoptionen zeilenweise
+im Feld «Optionen» hinterlegt sein. Kommas innerhalb einer Option gehören zum Wortlaut;
+eine Liste aller Kommafragmente wäre keine gültige Optionsliste. Ausgeschlossene
+Frageversionen bleiben mit ihren Originalantworten erhalten.
