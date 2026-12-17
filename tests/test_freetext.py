@@ -49,8 +49,8 @@ class AnalysisTests(unittest.TestCase):
                                 (f'{area}-{team}-{i}-{role}',q,'Text mail@example.org',json.dumps(raw)))
 
     def bundle(self):
-        src, entries = wave_input(self.db,1,'W',DEFAULT_MISSING)
-        return next(iter(build(src,'W',entries).values()))
+        src, entries, invitations, issues = wave_input(self.db,1,'W',DEFAULT_MISSING)
+        return next(iter(build(src,'W',entries,invitations,issues).values()))
 
     def test_migration_and_restore(self):
         with self.db as c:
@@ -86,7 +86,20 @@ class AnalysisTests(unittest.TestCase):
             self.assertEqual(response.status_code,200)
             self.assertIn('n &lt; 5', response.text)
 
+    def add_invitations(self):
+        # A has six direct invitees, its own head and a team including the team head.
+        with self.db as c:
+            for code, team, n in [('dept','',7), ('team','T',6)]:
+                row = dict(OE_Kürzel=code, Amt='Office', Bereich='A', Team=team)
+                c.execute('INSERT INTO organisation VALUES(?,?)',(code,json.dumps(row)))
+                c.execute("INSERT INTO population_oe VALUES(1,'W',?,?)",(code,n))
+            c.execute("INSERT INTO grounds VALUES(1,'W','Bereich','A',13)")
+            c.execute("INSERT INTO grounds VALUES(1,'W','Team','T',6)")
+            c.execute("INSERT INTO ground_leaders VALUES(1,'W','Bereich','A',1)")
+            c.execute("INSERT INTO ground_leaders VALUES(1,'W','Team','T',1)")
+
     def test_exact_paths_direct_support_and_original_question(self):
+        self.add_invitations()
         group = self.bundle()
         units = {u['label']:k for k,u in group['reports'].items()}
         area = units['Office / A']
@@ -105,6 +118,87 @@ class AnalysisTests(unittest.TestCase):
         self.assertNotIn(team,rows['A-T-1-','c'])
         self.assertIn(area,rows['A-T-1-','c'])
         self.assertEqual(rows['B-T-0-','a'][units['Office / B']],'ad hoc')
+
+    def test_virtual_group_exists_before_any_response_and_is_never_an_export_scope_below_five(self):
+        before = self.bundle()
+        self.assertFalse(before['direct_groups'])
+        self.assertFalse(any(row['virtual'] for row in before['reports'].values()))
+        self.add_invitations()
+        group = self.bundle()
+        self.assertNotEqual(group['scope_hash'],before['scope_hash'])
+        direct, = group['direct_groups']
+        self.assertEqual((direct['invited'],direct['participants']),(6,5))
+        self.assertAlmostEqual(direct['rate'],500/6)
+        self.assertIn(direct['id'],group['reports'])
+        self.assertIn('83 %', self.client.get('/p/1/freitext').text)
+        for remaining in (4,0):
+            with self.db as c:
+                c.execute("DELETE FROM answers WHERE feedback LIKE 'A--_-' AND substr(feedback,4,1)>=?",
+                          (str(remaining),))
+            small = self.bundle()
+            entry, = small['direct_groups']
+            self.assertEqual(entry['invited'],6)
+            self.assertIsNone(entry['participants'])
+            self.assertIsNone(entry['rate'])
+            self.assertNotIn(entry['id'],small['reports'])
+            self.assertNotIn(entry['id'],prepare(small)['scopes'])
+            page = self.client.get('/p/1/freitext')
+            self.assertEqual(page.status_code,200)
+            self.assertIn('n &lt; 5',page.text)
+            self.assertNotIn('83 %',page.text)
+        with self.db as c:
+            c.execute('DELETE FROM answers')
+        page = self.client.get('/p/1/grounds')
+        self.assertIn('Office / A</td><td>6</td>',page.text)
+
+    def test_manual_grounds_use_children_including_heads_and_fail_closed(self):
+        self.add_invitations()
+        with self.db as c:
+            c.execute('DELETE FROM population_oe')
+            c.execute("INSERT INTO grounds VALUES(1,'Other','Bereich','A',99)")
+        entry, = self.bundle()['direct_groups']
+        self.assertEqual(entry['invited'],6)
+        with self.db as c:
+            c.execute("DELETE FROM grounds WHERE dimension='Team'")
+        self.assertFalse(self.bundle()['direct_groups'])
+        self.assertTrue(self.bundle()['issues'])
+
+    def test_missing_own_heads_and_overfull_groups_have_no_rate(self):
+        self.add_invitations()
+        with self.db as c:
+            c.execute("DELETE FROM ground_leaders WHERE dimension='Bereich'")
+        missing = self.bundle()
+        self.assertFalse(missing['direct_groups'])
+        self.assertTrue(missing['issues'])
+        with self.db as c:
+            c.execute("INSERT INTO ground_leaders VALUES(1,'W','Bereich','A',3)")
+        group = self.bundle()
+        entry, = group['direct_groups']
+        self.assertTrue(entry['inconsistent'])
+        self.assertIsNone(entry['rate'])
+        self.assertNotIn(entry['id'],group['reports'])
+
+    def test_conflicting_population_and_leadership_is_flagged(self):
+        self.add_invitations()
+        with self.db as c:
+            c.execute("UPDATE population_oe SET total=0 WHERE code='dept'")
+            c.execute("UPDATE grounds SET total=6 WHERE dimension='Bereich'")
+        group = self.bundle()
+        self.assertFalse(group['direct_groups'])
+        self.assertIn('Leitungsanteil',group['issues'][0][1])
+
+    def test_support_with_own_path_does_not_create_second_group(self):
+        self.add_invitations()
+        with self.db as c:
+            c.execute("INSERT INTO organisation VALUES('support',?)",
+                      (json.dumps(dict(OE_Kürzel='support',Amt='Office',Bereich='A',Team='Support')),))
+            c.execute("UPDATE population_oe SET total=1 WHERE code='dept'")
+            c.execute("INSERT INTO population_oe VALUES(1,'W','support',6)")
+            c.execute("INSERT INTO grounds VALUES(1,'W','Team','Support',6)")
+            c.execute("UPDATE answers SET raw=json_set(raw,'$.Team','Support') WHERE feedback LIKE 'A--_-'")
+        group = self.bundle()
+        self.assertFalse(group['direct_groups'])
+        self.assertEqual(sum(u['label'].endswith(' / Support') for u in group['reports'].values()),1)
 
     def test_cadre_normalization(self):
         for field in ['Kadertyp','Kadertyp (subject)']:

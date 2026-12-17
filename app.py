@@ -16,6 +16,7 @@ from core import MINIMUM, read_table, normalize, content_hash, aggregate
 from report_cockpit import display_options, editorial_values
 from report_filenames import report_filename, wave_period
 from organisation import tree, organisation_entries
+from population import direct_invitations
 import freetext_store
 from segment_preview import SegmentPreviews
 from survey_sources import SurveySources, install_source_revisions
@@ -585,13 +586,21 @@ def create_app(instance=None):
                     raise ValueError('Dieser Eintrag ist nicht mehr vorhanden. Bitte die Grundmengenübersicht neu öffnen.')
                 return render_template('ground_edit.html',p=p,g=ground,waves=waves,tab='grounds')
             grounds=c.execute(ground_query+' ORDER BY g.wave,g.dimension,g.unit',(pid,)).fetchall()
+            direct_groups = []
+            dates = dict(c.execute("SELECT wave,MIN(NULLIF(date,'')) FROM answers WHERE project=? GROUP BY wave",(pid,)))
+            for wave in sorted({g['wave'] for g in grounds}):
+                entries = organisation_entries(c, (dates.get(wave) or '')[:10])
+                counts, issues = direct_invitations(c,pid,wave,entries)
+                for path in sorted(counts.keys() | issues.keys()):
+                    direct_groups.append(dict(wave=wave, label=' / '.join(name for _,name in path),
+                                              invited=counts.get(path), issue=issues.get(path)))
             snapshots=[]
             for row in c.execute('SELECT * FROM population_snapshots WHERE project=? ORDER BY wave',(pid,)):
                 snapshot=dict(row)
                 snapshot['details']=json.loads(row['details'])
                 snapshot['oes']=[dict(r) for r in c.execute('SELECT code,total FROM population_oe WHERE project=? AND wave=? ORDER BY code',(pid,row['wave']))]
                 snapshots.append(snapshot)
-        return render_template('grounds.html',p=p,waves=waves,grounds=grounds,snapshots=snapshots,tab='grounds')
+        return render_template('grounds.html',p=p,waves=waves,grounds=grounds,snapshots=snapshots,direct_groups=direct_groups,tab='grounds')
 
     @app.route('/organisation',methods=['GET','POST'])
     def organisation():

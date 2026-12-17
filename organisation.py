@@ -42,8 +42,8 @@ def organisation_entries(c, date=''):
 DIRECT_LABEL = 'Direkt unterstellte Mitarbeitende'
 
 
-def report_units(nodes, origins, leaders, minimum):
-    """Return reportable paths and their participant sets, including virtual units."""
+def report_units(nodes, origins, leaders, minimum, invitations):
+    """Join invitation-defined virtual units to exact-path participation."""
     from collections import defaultdict
     members = defaultdict(set)
     direct = defaultdict(set)
@@ -57,11 +57,15 @@ def report_units(nodes, origins, leaders, minimum):
     for node in nodes:
         path = tuple(node['path'])
         participants = members[path]
-        if len(participants) < minimum:
-            continue
-        yield dict(node, virtual=False, members=participants)
-        if minimum <= len(direct[path]) < len(participants):
+        if len(participants) >= minimum:
+            yield dict(node, virtual=False, members=participants, reportable=True)
+        if path in invitations:
+            invited = invitations[path]
+            n = len(direct[path])
+            reportable = minimum <= n <= invited
             yield dict(id=node['id'] + '-direct', parent=node['id'],
                        dimension='__direct__', unit=DIRECT_LABEL, path=list(path),
                        depth=node['depth'] + 1, label=node['label'] + ' / ' + DIRECT_LABEL,
-                       virtual=True, members=direct[path])
+                       virtual=True, members=direct[path], invited=invited,
+                       reportable=reportable, inconsistent=n > invited,
+                       rate=100 * n / invited if reportable else None)

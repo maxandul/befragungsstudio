@@ -7,7 +7,7 @@
 </form>
 {% for office, group in groups.items() %}
 <section class="panel">
-<h3>{{(group.reports.values()|first).label}} · {{wave}}</h3>
+<h3>{{group.label}} · {{wave}}</h3>
 <p><strong>{{group.usable}} von {{group.sources|length}} Textantworten</strong> sind für mindestens eine der {{group.reports|length}} Berichtseinheiten zulässig.</p>
 <p>Die Mindestfallzahl von fünf gilt je Einheit für die ursprüngliche Frage. Berücksichtigt werden nur vollständige Gruppen nach Ausschluss der eigenen Leitung.</p>
 {% set active=namespace(found=false) %}
@@ -22,6 +22,20 @@
 <form method="post"><input type="hidden" name="csrf" value="{{session.csrf}}"><input type="hidden" name="office" value="{{office}}">
 <label>Paketgrösse<select name="size">{% for key, size in sizes.items() %}<option value="{{key}}" {{'selected' if key=='standard'}}>{{size[0]}} · bis {{size[1]}} Antworten</option>{% endfor %}</select></label>
 <button>Gesamtauftrag vorbereiten</button></form>
+{% endif %}
+{% if group.direct_groups or group.issues %}
+<details><summary>Direkt unterstellte Mitarbeitende · {{group.direct_groups|length}} Gruppen</summary>
+<p>Die Grundmenge umfasst die direkt eingeladenen Mitarbeitenden ohne eigene Leitung. Ein eigener Bericht setzt mindestens fünf Teilnehmende voraus.</p>
+{% if group.direct_groups %}
+<div class="table"><table><thead><tr><th>Einheit</th><th>Eingeladen</th><th>Teilnehmende</th><th>Rücklauf</th></tr></thead><tbody>
+{% for row in group.direct_groups %}<tr><td>{{row.label}}</td><td>{{row.invited}}</td>
+{% if row.inconsistent %}<td colspan="2">Zuordnung und Grundmenge prüfen</td>
+{% elif row.participants is none %}<td>n &lt; 5</td><td>–</td>
+{% else %}<td>{{row.participants}}</td><td>{{row.rate|round|int}} %</td>{% endif %}</tr>{% endfor %}
+</tbody></table></div>
+{% endif %}
+{% for label,reason in group.issues %}<p>{{label}} · {{reason}}</p>{% endfor %}
+</details>
 {% endif %}
 <details><summary>Interne Prüfung der Berichtseinheiten</summary>
 <div class="table"><table><thead><tr><th>Einheit</th><th>Teilnehmende</th><th>Zulässige Textantworten</th></tr></thead><tbody>

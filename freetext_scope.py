@@ -3,6 +3,7 @@ from collections import Counter, defaultdict
 from core import heads_unit, MINIMUM, respondent_dimensions
 from organisation import DIRECT_LABEL, oe_path, organisation_entries, report_units, tree
 from report_text_privacy import TextPartition
+from population import direct_invitations
 from survey_sources import load_sources
 from text_analysis import digest
 from wave_analysis import contextual_records
@@ -12,10 +13,12 @@ def wave_input(c, pid, wave, default_missing):
     sources, _ = load_sources(c, pid, wave, default_missing)
     date = c.execute("SELECT MIN(NULLIF(date,'')) FROM answers WHERE project=? AND wave=?",
                      (pid, wave)).fetchone()[0]
-    return sources, organisation_entries(c, (date or '')[:10])
+    entries = organisation_entries(c, (date or '')[:10])
+    invitations, issues = direct_invitations(c, pid, wave, entries)
+    return sources, entries, invitations, issues
 
 
-def build(sources, wave, entries=()):
+def build(sources, wave, entries=(), invitations=None, issues=None):
     records, questions, mappings, aliases, _, _ = sources
     rows = [r for r in records if r['wave'] == wave]
     dimensions = respondent_dimensions(rows, mappings, aliases)
@@ -23,7 +26,18 @@ def build(sources, wave, entries=()):
     leaders = {(wave, r['feedback']) for r in rows if heads_unit(r['raw'])}
     partition = TextPartition(origins, leaders, MINIMUM)
     nodes = tree(entries, dimensions.values())
-    units = list(report_units(nodes, origins, leaders, MINIMUM))
+    # Inventory and analysis are separate. Even a group with no replies exists
+    # for participation, but only eligible groups can ever enter an offline job.
+    inventory = defaultdict(list)
+    units = []
+    for node in report_units(nodes, origins, leaders, MINIMUM, invitations or {}):
+        if node['virtual']:
+            office = tuple(node['path'][:1])
+            inventory[office].append(dict(id=node['id'], label=node['label'].rsplit(' / ',1)[0],
+                invited=node['invited'], rate=node['rate'], inconsistent=node['inconsistent'],
+                participants=len(node['members']) if node['reportable'] else None))
+        if node['reportable']:
+            units.append(node)
     if origins and not any(origins.values()):
         # A survey without OE dimensions has precisely one common reporting scope.
         units = [dict(id='total', path=[], label='Gesamt', members=set(origins)-leaders,
@@ -80,7 +94,13 @@ def build(sources, wave, entries=()):
         office = origins[tuple(item['key'][:2])][:1]
         if office in offices:
             offices[office]['sources'].append(item)
+    for office in sorted(set(inventory) | {path[:1] for path in (issues or {})}):
+        offices.setdefault(office, dict(reports={}, sources=[]))
     for office, bundle in offices.items():
+        bundle['label'] = office[0][1] if office else 'Gesamt'
+        bundle['direct_groups'] = inventory[office]
+        bundle['issues'] = [(' / '.join(name for dim,name in path), reason)
+                            for path,reason in (issues or {}).items() if path[:1] == office]
         local = bundle['sources']
         bundle['content_hash'] = digest([{k:v for k,v in r.items() if k not in ('allowed','label')}
                                          for r in local])

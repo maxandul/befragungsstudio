@@ -13,8 +13,8 @@ from wave_analysis import BATCH_SIZES, batch_limits
 
 def register(app, db, project, missing):
     def bundles(c, pid, wave):
-        sources, entries = wave_input(c, pid, wave, missing)
-        return {digest(office): value for office, value in build(sources, wave, entries).items()}
+        sources, entries, invitations, issues = wave_input(c, pid, wave, missing)
+        return {digest(office): value for office, value in build(sources, wave, entries, invitations, issues).items()}
 
     @app.route('/p/<int:pid>/freitext', methods=['GET','POST'])
     def freitext(pid):
