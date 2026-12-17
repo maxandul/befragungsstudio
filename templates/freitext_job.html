@@ -4,7 +4,8 @@
 <h2>{{job.wave}} · Auftrag {{job.id[:8]}}</h2>
 {% if stale %}<p class="notice">Die Grundlage hat sich geändert. Dieser Auftrag ist veraltet.</p>{% endif %}
 {% if versions %}<section class="panel"><h3>Prüffassungen</h3>
-{% for v in versions %}<p>{{v.created}} · {{v.statements}} Aussagen · {{v.summaries}} Zusammenfassungen · {{v.pending}} Pflichtprüfungen</p>{% endfor %}
+{% for v in versions %}<p>{{v.created}} · {{v.statements}} Aussagen · {{v.summaries}} Zusammenfassungen · {{v.pending}} Pflichtprüfungen · {{'Aktiv' if v.state=='approved' else 'Archiviert' if v.state=='archived' else 'In Prüfung'}}
+{% if not stale %}<a class="button secondary small" href="{{url_for('freitext_review',pid=p.id,jid=job.id,vid=v.id)}}">Prüfübersicht öffnen</a>{% endif %}</p>{% endfor %}
 <p>Der Import gibt keine Inhalte für Berichte frei.</p></section>{% endif %}
 {% if not stale %}
 <form class="panel" method="post" action="{{request.path}}?page={{page}}">

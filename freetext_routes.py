@@ -9,12 +9,15 @@ from freetext_rules import VERSION
 from freetext_scope import build, wave_input
 from text_analysis import digest, redact
 from wave_analysis import BATCH_SIZES, batch_limits
+from freetext_review_routes import register as register_review
 
 
 def register(app, db, project, missing):
     def bundles(c, pid, wave):
         sources, entries, invitations, issues = wave_input(c, pid, wave, missing)
         return {digest(office): value for office, value in build(sources, wave, entries, invitations, issues).items()}
+
+    register_review(app, db, project, bundles)
 
     @app.route('/p/<int:pid>/freitext', methods=['GET','POST'])
     def freitext(pid):
@@ -111,7 +114,7 @@ def register(app, db, project, missing):
                 return redirect(url_for('freitext_job',pid=pid,jid=jid,page=page))
             versions = c.execute('''SELECT v.id,v.created,v.state,
                    (SELECT count(*) FROM ft_statements WHERE version=v.id) AS statements,
-                   (SELECT count(*) FROM ft_summaries WHERE version=v.id) AS summaries,
+                   (SELECT count(*) FROM ft_summaries WHERE version=v.id AND basis<>'') AS summaries,
                    (SELECT count(*) FROM ft_reviews WHERE version=v.id AND required=1 AND resolved=0) AS pending
                    FROM ft_versions v WHERE v.job=? ORDER BY v.rowid DESC''',(jid,)).fetchall()
         return render_template('freitext_job.html',p=p,job=job,stale=stale,versions=versions,

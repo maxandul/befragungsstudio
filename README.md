@@ -901,3 +901,28 @@ Bei Mehrfachauswahl müssen weiterhin alle vollständigen Antwortoptionen zeilen
 im Feld «Optionen» hinterlegt sein. Kommas innerhalb einer Option gehören zum Wortlaut;
 eine Liste aller Kommafragmente wäre keine gültige Optionsliste. Ausgeschlossene
 Frageversionen bleiben mit ihren Originalantworten erhalten.
+
+## Freitextanalyse · HR-Prüfung einer Welle
+
+Unter **Textauswertung** die Welle wählen, den Auftrag des Amtes öffnen und nach
+dem Import bei der gewünschten Fassung **Prüfübersicht öffnen** wählen.
+Die Statusfelder zählen alle Einträge, einschliesslich sensibler Quellen,
+Themen und Zusammenfassungen. Für die reine Aussagenliste den Filter
+**Eintrag** auf **Aussage** setzen.
+
+1. Zuerst die Pflichtprüfungen ansehen. Gesperrte Aussagen und Quellen bleiben
+   bis zur ausdrücklichen Freigabe ausgeschlossen. Empfehlungen und Stichproben
+   können separat bearbeitet werden.
+2. Beim Redigieren die Originalantworten prüfen. Die Zuordnung zu den Quellen
+   ist fest. **Auswirkungen prüfen** zeigt die Folgen pro Berichtseinheit.
+   Erst **Änderung speichern** übernimmt die Korrektur.
+3. Ab 17 zulässigen Aussagen je Einheit und Frage oder Thema offene
+   Zusammenfassungen bearbeiten. Die tragenden Aussagen pro Gedanke und drei
+   bis fünf Beispiele separat auswählen. Bei höchstens 16 Aussagen genügt die Liste.
+4. **Freigabe prüfen** zeigt die verfügbaren und zurückgehaltenen Einheiten.
+   **Fassung freigeben** aktiviert diese Auswertung. Eine bisher aktive Fassung
+   bleibt im Archiv. Änderungen an der aktiven Fassung wirken mit dem Speichern.
+   Offene Zusammenfassungen halten nur die betroffenen Einheiten zurück.
+
+Die Freigabe gilt für die Analysedaten. Die Anbindung an den Berichtsgenerator
+folgt separat. Bereits exportierte Dateien bleiben unverändert.
