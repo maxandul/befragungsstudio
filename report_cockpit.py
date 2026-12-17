@@ -6,7 +6,6 @@ from urllib.parse import urlencode
 
 from flask import abort, flash, redirect, render_template, request, url_for
 
-from report_views import prepare_text_views
 
 
 def display_options(args):
@@ -14,10 +13,7 @@ def display_options(args):
     print_mode=args.get('print_mode','full' if profile=='oe' else 'compact')
     if profile not in ('gl','oe') or print_mode not in ('compact','full'):
         raise ValueError('Bitte eine vorhandene Berichtsvorlage und Druckansicht wählen.')
-    summaries=args.get('include_summaries')=='1' or (
-        'profile' in args and 'text_options_set' not in args and 'include_summaries' not in args)
-    return dict(profile=profile,print_mode=print_mode,include_summaries=summaries,
-                include_evidence=args.get('include_evidence')=='1',include_texts=args.get('include_texts')=='1',
+    return dict(profile=profile,print_mode=print_mode,
                 include_children=args.get('include_children','1')=='1')
 
 
@@ -29,19 +25,13 @@ def editorial_values(c,pid,scope,wave,root_scope):
     def values(table,fields,key):
         return c.execute(f'SELECT {fields} FROM {table} WHERE project=? AND scope=? AND wave=?',(pid,key,wave))
     notes=dict(values('report_notes','theme,body',scope))
-    evidence=defaultdict(list)
-    for theme,token in values('report_evidence','theme,token',scope):
-        evidence[theme].append(token)
     if root_scope and scope:
-        for theme,token in values('report_evidence','theme,token',''):
-            if theme not in notes:
-                evidence[theme].append(token)
         for theme,body in values('report_notes','theme,body',''):
             notes.setdefault(theme,body)
-    return notes,evidence
+    return notes
 
 
-def register(app,db,project,report_outline,report_scope,report_data,approved_summaries):
+def register(app,db,project,report_outline,report_scope,report_data):
     with db() as c:
         c.execute("""CREATE TABLE IF NOT EXISTS report_presets(
             id INTEGER PRIMARY KEY AUTOINCREMENT, project INTEGER NOT NULL, name TEXT NOT NULL,
@@ -49,7 +39,7 @@ def register(app,db,project,report_outline,report_scope,report_data,approved_sum
 
     def settings(fields):
         keys=('profile','print_mode','focus_wave','oe','dimension','unit','include_children',
-              'text_options_set','include_summaries','include_evidence','include_texts','wave')
+              'wave')
         return {key:fields.getlist(key) for key in keys if key in fields}
 
     def link(endpoint,pid,params,**extra):
@@ -67,7 +57,8 @@ def register(app,db,project,report_outline,report_scope,report_data,approved_sum
                 if saved is None:
                     abort(404)
                 params=json.loads(saved['settings'])
-                params.pop('min_n',None)
+                for key in ('min_n','include_texts','include_summaries','include_evidence','text_options_set'):
+                    params.pop(key,None)
                 return redirect(link('view_results',pid,params,preset=saved['id']))
         try:
             selection=report_outline(pid,request.args)
@@ -151,19 +142,14 @@ def register(app,db,project,report_outline,report_scope,report_data,approved_sum
         flash('Berichtskonfiguration gespeichert.')
         return redirect(url_for('view_results',pid=pid,load=saved))
 
-    def editor_context(pid):
-        return report_data(pid,group_text_origins=True,for_editor=True)
-
     @app.get('/p/<int:pid>/report/editor')
     def report_editor(pid):
-        ctx=editor_context(pid)
-        summaries=approved_summaries(pid,dict(ctx,include_summaries=True))
-        views=prepare_text_views(summaries,'oe',ctx['text_disclosure'])
-        return render_template('report_editor.html',**ctx,text_views=views,tab='results',revision=revision)
+        ctx=report_data(pid)
+        return render_template('report_editor.html',**ctx,tab='results',revision=revision)
 
     @app.post('/p/<int:pid>/report/notes')
     def report_notes(pid):
-        ctx=editor_context(pid)
+        ctx=report_data(pid)
         bulk=request.form.get('bulk')=='1'
         if bulk and (request.form.get('scope')!=ctx['scope'] or request.form.get('reference_wave')!=ctx['reference_wave']):
             raise ValueError('Die Berichtsauswahl hat sich geändert. Bitte die Textredaktion erneut öffnen.')
@@ -174,22 +160,19 @@ def register(app,db,project,report_outline,report_scope,report_data,approved_sum
         for i,theme in enumerate(themes):
             suffix=f'_{i}' if bulk else ''
             body=request.form.get('body'+suffix)
-            tokens=set(request.form.getlist('evidence'+suffix))
-            if theme not in ctx['note_themes'] or body is None or not tokens.issubset(ctx['evidence_options'].get(theme,{})):
-                raise ValueError('Ein Abschnitt oder Textbeleg ist für diese Auswahl nicht mehr verfügbar. Bitte die Textredaktion erneut öffnen.')
-            updates.append((theme,body.strip(),tokens,request.form.get('revision'+suffix)))
+            if theme not in ctx['note_themes'] or body is None or any(k.startswith('evidence') for k in request.form):
+                raise ValueError('Ungültiger Abschnitt oder alter Textbeleg. Bitte die Textredaktion erneut öffnen.')
+            updates.append((theme,body.strip(),request.form.get('revision'+suffix)))
         scope,wave=ctx['scope'],ctx['reference_wave']
         with db() as c:
             c.execute('BEGIN IMMEDIATE')
-            current,quotes=editorial_values(c,pid,scope,wave,ctx['root_scope'])
-            for theme,body,tokens,original in updates:
-                if bulk and original!=revision(current.get(theme,''),quotes.get(theme,[])):
+            current=editorial_values(c,pid,scope,wave,ctx['root_scope'])
+            for theme,body,original in updates:
+                if bulk and original!=revision(current.get(theme,''),[]):
                     raise ValueError('Die Berichtstexte wurden inzwischen geändert. Bitte die Textredaktion erneut öffnen.')
-                if body==current.get(theme,'') and tokens==set(quotes.get(theme,[])):
+                if body==current.get(theme,''):
                     continue
                 c.execute('INSERT INTO report_notes VALUES(?,?,?,?,?) ON CONFLICT(project,scope,wave,theme) DO UPDATE SET body=excluded.body',
                           (pid,scope,wave,theme,body))
-                c.execute('DELETE FROM report_evidence WHERE project=? AND scope=? AND wave=? AND theme=?',(pid,scope,wave,theme))
-                c.executemany('INSERT INTO report_evidence VALUES(?,?,?,?,?)',[(pid,scope,wave,theme,t) for t in tokens])
-        flash('Berichtstexte und Belege gespeichert.')
+        flash('Berichtstexte gespeichert.')
         return redirect(url_for('report_editor' if bulk else 'view_results',pid=pid)+'?'+request.query_string.decode())

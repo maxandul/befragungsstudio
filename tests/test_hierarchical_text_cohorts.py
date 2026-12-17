@@ -1,12 +1,7 @@
 """Disclosure regressions across uneven hierarchies, scopes and leadership."""
-import json
 import unittest
 
-from organisation import tree
-from report_editorial import project_concerns
 from report_text_privacy import TextDisclosure
-from report_views import prepare_text_views
-import test_adhoc_texts as report_fixture
 
 
 class HierarchicalTextCohorts(unittest.TestCase):
@@ -97,26 +92,6 @@ class HierarchicalTextCohorts(unittest.TestCase):
             self.assertTrue(all(not filtered.allows_source(p, 'text') for p in a | b))
         self.assertEqual(self.disclosure(dimension='Amt', unit='AFA').adhoc_people, a | b)
 
-    def test_reviewed_claims_filter_protected_sources_before_counts_and_nuances(self):
-        a = self.add(4, Bereich='A', Team='Small')
-        b = self.add(4, Bereich='B', Team='Small')
-        c = self.add(5, Bereich='A', Team='Large')
-        index = {p[1]: dict(key=[*p, 'text'], canonical='text', topic='Thema',
-                           text='Privater Unterton' if p in a else 'Sichere Nuance', hash=p[1])
-                 for p in a | b | c}
-        concern = dict(canonical='text', topic='Thema', body='Gemeinsame Kernaussage', kind='key', sort_order=1,
-                       sources=json.dumps({k: v['hash'] for k, v in index.items()}))
-        eligible = {tuple(v['key']) for v in index.values() if tuple(v['key'][:2]) in a | c}
-        lower = self.disclosure((('Amt', 'AFA'), ('Bereich', 'A')))
-        output = project_concerns(index, [concern], eligible, {}, lower)
-        entry = output['text'][0]['statements'][0]
-        self.assertEqual(entry['people'], c)
-        self.assertEqual(entry['count'], 5)
-        self.assertEqual([n['text'] for n in entry['details']], ['Sichere Nuance'])
-        topic = prepare_text_views(output, 'oe', lower)['text'][0]
-        self.assertEqual(topic['count'], 5)
-        self.assertEqual(topic['rank_count'], 5)
-
     def test_partition_is_disjoint_order_independent_and_does_not_use_text_contents(self):
         for area in ('Operations', 'Support', 'Service'):
             for team, n in (('A', 2), ('B', 4), ('C', 5)):
@@ -154,34 +129,3 @@ class HierarchicalTextCohorts(unittest.TestCase):
         disclosure = self.disclosure((('Amt', 'AFA'), ('Bereich', 'Service')))
         self.assertEqual(len(disclosure.adhoc_people), 94)
         self.assertEqual(sorted(map(len, disclosure.partition.cohorts.values())), [6, 7, 8, 8, 8, 9, 10, 11, 13, 14])
-
-
-class HierarchicalReportOutputs(unittest.TestCase):
-    setUp = report_fixture.AdHocTextTests.setUp
-    db = report_fixture.AdHocTextTests.db
-    payload = report_fixture.AdHocTextTests.payload
-
-    def test_cousin_texts_and_selected_evidence_are_hidden_below_the_anchor_in_all_formats(self):
-        # Existing fixture: two small teams in different areas, pooled at AFA.
-        import hashlib
-        token = hashlib.sha256(json.dumps(['txt', 'Vertraulicher Text 0']).encode()).hexdigest()
-        with self.db() as connection:
-            connection.execute("INSERT INTO report_evidence VALUES(1,'','2026','Thema',?)", (token,))
-            # Keep each lower report above the numerical/text-question threshold.
-            for area in ('A', 'B'):
-                connection.execute("INSERT INTO organisation VALUES(?,?)", (area+'large', json.dumps(dict(Amt='AFA', Bereich=area, Team='Large'))))
-                for n in range(5):
-                    raw = json.dumps(dict(Amt='AFA', Bereich=area, Team='Large'))
-                    for source, answer in (('q', '3'), ('txt', 'Ordentlicher Text '+area+str(n))):
-                        connection.execute("INSERT INTO answers VALUES(1,'2026',?,?,?,'2026-10-01',?)",
-                                           (area+str(n), source, answer, raw))
-        nodes = tree([], [dict(Amt='AFA', Bereich=area) for area in ('A', 'B')])
-        for options in ('', '&include_children=0', '&profile=oe&download=1&print_mode=full'):
-            root, _ = self.payload('min_n=5&include_texts=1&include_evidence=1'+options)
-            self.assertIn('Vertraulicher Text 0', root.text[:root.text.index('<script id="chart-data"')])
-            self.assertIn('<td>ad hoc (Freitext)</td><td>5</td>', root.text)
-            for node in (n for n in nodes if n['dimension'] == 'Bereich'):
-                lower, _ = self.payload('min_n=5&include_texts=1&include_evidence=1&oe='+node['id']+options)
-                self.assertNotIn('Vertraulicher Text', lower.text)
-                self.assertNotIn('<td>ad hoc (Freitext)</td>', lower.text)
-                self.assertIn('Ordentlicher Text '+node['unit'], lower.text)

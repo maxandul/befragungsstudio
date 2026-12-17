@@ -1,0 +1,32 @@
+{% extends 'base.html' %}
+{% block content %}
+<link rel="stylesheet" href="{{url_for('static',filename='ft_review.css')}}">
+<div class="ft">
+<a href="{{url_for('freitext',pid=p.id,focus_wave=wave)}}">← Zur Textauswertung</a>
+<h2>Vorschau der Analysedaten · {{payload.einheit}} · {{wave}}</h2>
+<p>Die Vorschau zeigt die Daten für den späteren Bericht. Die Aussageverweise gelten jeweils innerhalb einer Frage oder eines Themas.</p>
+{% for case in payload.faelle %}
+<section class="panel">
+<small>{{case.typ}} · {{case.anzahl}} Aussagen{% if case.personen is defined %} · {{case.personen}} {{'Person' if case.personen==1 else 'Personen'}}{% endif %}</small>
+{% if case.skalenfrage %}<p>{{case.skalenfrage}}</p>{% endif %}
+<h3>{{case.titel}}</h3>
+{% if case.gedanken %}
+{% for thought in case.gedanken %}
+<p>{{thought.text}}</p>
+<details><summary>Zugehörige Aussagen ({{thought.aussagen|length}})</summary>
+<ul>{% for sid in thought.aussagen %}<li>{{case.aussagen|selectattr('id','equalto',sid)|map(attribute='text')|first}}</li>{% endfor %}</ul></details>
+{% endfor %}
+<h4>Beispiele</h4>
+<ul>{% for sid in case.beispiele %}<li>{{case.aussagen|selectattr('id','equalto',sid)|map(attribute='text')|first}}</li>{% endfor %}</ul>
+<details><summary>Alle Aussagen ({{case.anzahl}})</summary>
+{% endif %}
+{% for item in case.aussagen %}
+<blockquote><small>{{item.id}} · {{item.art}}{% if item.unterthema %} · {{item.unterthema}}{% endif %}{% if item.fuehrung %} · {{item.fuehrung}}{% endif %}{% if item.herkunft %} · Herkunft {{item.herkunft|join(', ')}}{% endif %}{% if item.personen is defined %} · {{item.personen}} {{'Person' if item.personen==1 else 'Personen'}}{% endif %}</small>
+<p>{{item.text}}</p></blockquote>
+{% endfor %}
+{% if case.gedanken %}</details>{% endif %}
+</section>
+{% else %}<p>Keine freigegebenen Aussagen.</p>{% endfor %}
+<details><summary>Datenobjekt anzeigen</summary><pre style="white-space:pre-wrap">{{payload|tojson(indent=2)}}</pre></details>
+</div>
+{% endblock %}

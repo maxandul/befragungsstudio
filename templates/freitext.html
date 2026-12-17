@@ -10,6 +10,14 @@
 <h3>{{group.label}} · {{wave}}</h3>
 <p><strong>{{group.usable}} von {{group.sources|length}} Textantworten</strong> sind für mindestens eine der {{group.reports|length}} Berichtseinheiten zulässig.</p>
 <p>Die Mindestfallzahl von fünf gilt je Einheit für die ursprüngliche Frage. Berücksichtigt werden nur vollständige Gruppen nach Ausschluss der eigenen Leitung.</p>
+{% if group.ready or group.held %}
+<section><h4>Analysedaten bereit · {{group.ready|length}} von {{group.reports|length}} Berichtseinheiten</h4>
+<p>Freitext ist im Bericht noch nicht verfügbar. Die interne Vorschau zeigt die freigegebenen Daten der gewählten Einheit.</p>
+<details><summary>Berichtseinheit auswählen</summary>
+<ul>{% for id,r in group.reports.items() %}<li>{% if id in group.ready %}
+<a href="{{url_for('freitext_preview',pid=p.id,wave=wave,unit=id)}}">{{r.label}}</a>
+{% else %}{{r.label}} · Zusammenfassung prüfen{% endif %}</li>{% endfor %}</ul></details></section>
+{% endif %}
 {% set active=namespace(found=false) %}
 {% for job in group.jobs %}
 {% if job.content_hash==group.content_hash and job.scope_hash==group.scope_hash %}

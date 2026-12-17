@@ -1,0 +1,203 @@
+{
+  "einheit": "Office",
+  "faelle": [
+    {
+      "id": "F1",
+      "typ": "Frage",
+      "titel": "Kommentar?",
+      "anzahl": 17,
+      "ansicht": "Zusammenfassung",
+      "aussagen": [
+        {
+          "id": "A1",
+          "text": "Gedanke 0",
+          "art": "Wunsch",
+          "personen": 1,
+          "herkunft": [
+            "A"
+          ]
+        },
+        {
+          "id": "A2",
+          "text": "Gedanke 1",
+          "art": "Wunsch",
+          "personen": 1,
+          "herkunft": [
+            "A"
+          ],
+          "unterthema": "Abläufe"
+        },
+        {
+          "id": "A3",
+          "text": "Gedanke 10",
+          "art": "Wunsch",
+          "personen": 1,
+          "herkunft": [
+            "A"
+          ]
+        },
+        {
+          "id": "A4",
+          "text": "Gedanke 11",
+          "art": "Wunsch",
+          "personen": 1,
+          "herkunft": [
+            "A"
+          ]
+        },
+        {
+          "id": "A5",
+          "text": "Gedanke 12",
+          "art": "Wunsch",
+          "personen": 1,
+          "herkunft": [
+            "A"
+          ]
+        },
+        {
+          "id": "A6",
+          "text": "Gedanke 13",
+          "art": "Wunsch",
+          "personen": 1,
+          "herkunft": [
+            "A"
+          ]
+        },
+        {
+          "id": "A7",
+          "text": "Gedanke 14",
+          "art": "Wunsch",
+          "personen": 1,
+          "herkunft": [
+            "A"
+          ]
+        },
+        {
+          "id": "A8",
+          "text": "Gedanke 15",
+          "art": "Wunsch",
+          "personen": 1,
+          "herkunft": [
+            "A"
+          ]
+        },
+        {
+          "id": "A9",
+          "text": "Gedanke 16",
+          "art": "Wunsch",
+          "personen": 1,
+          "herkunft": [
+            "A"
+          ]
+        },
+        {
+          "id": "A10",
+          "text": "Gedanke 2",
+          "art": "Wunsch",
+          "personen": 1,
+          "herkunft": [
+            "A"
+          ]
+        },
+        {
+          "id": "A11",
+          "text": "Gedanke 3",
+          "art": "Wunsch",
+          "personen": 1,
+          "herkunft": [
+            "A"
+          ]
+        },
+        {
+          "id": "A12",
+          "text": "Gedanke 4",
+          "art": "Wunsch",
+          "personen": 1,
+          "herkunft": [
+            "A"
+          ]
+        },
+        {
+          "id": "A13",
+          "text": "Gedanke 5",
+          "art": "Wunsch",
+          "personen": 1,
+          "herkunft": [
+            "A"
+          ]
+        },
+        {
+          "id": "A14",
+          "text": "Gedanke 6",
+          "art": "Wunsch",
+          "personen": 1,
+          "herkunft": [
+            "A"
+          ]
+        },
+        {
+          "id": "A15",
+          "text": "Gedanke 7",
+          "art": "Wunsch",
+          "personen": 1,
+          "herkunft": [
+            "A"
+          ]
+        },
+        {
+          "id": "A16",
+          "text": "Gedanke 8",
+          "art": "Wunsch",
+          "personen": 1,
+          "herkunft": [
+            "A"
+          ]
+        },
+        {
+          "id": "A17",
+          "text": "Gedanke 9",
+          "art": "Wunsch",
+          "personen": 1,
+          "herkunft": [
+            "A"
+          ]
+        }
+      ],
+      "personen": 1,
+      "gedanken": [
+        {
+          "text": "Bisheriger Text",
+          "aussagen": [
+            "A1",
+            "A2"
+          ]
+        }
+      ],
+      "beispiele": [
+        "A2",
+        "A10",
+        "A11"
+      ]
+    },
+    {
+      "id": "F2",
+      "typ": "Frage",
+      "titel": "Kommentar?",
+      "anzahl": 1,
+      "ansicht": "Liste",
+      "aussagen": [
+        {
+          "id": "A1",
+          "text": "Andere Frage",
+          "art": "Wunsch",
+          "personen": 15,
+          "herkunft": [
+            "A",
+            "ad hoc"
+          ]
+        }
+      ],
+      "personen": 15
+    }
+  ]
+}

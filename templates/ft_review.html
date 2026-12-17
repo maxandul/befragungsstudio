@@ -6,6 +6,7 @@
 {% if not current %}<form method="post" action="{{link(edit='release')}}">{{security()}}
 <button {{'disabled' if not rev.ready}}>Freigabe prüfen</button></form>{% endif %}
 </div>
+{% if current %}<p><a href="{{url_for('freitext',pid=p.id,focus_wave=job.wave)}}">Vorschau der freigegebenen Analysedaten öffnen</a></p>{% endif %}
 {% if rev.held %}<div class="notice">Offene Zusammenfassungen halten diese Berichte zurück. {{scope_list(rev.held)}}</div>{% endif %}
 <div class="ft-stats">
 {% for code,label in statuses.items() %}

@@ -54,6 +54,7 @@ class AnalysisTests(unittest.TestCase):
 
     def test_migration_and_restore(self):
         with self.db as c:
+            c.execute("""CREATE TABLE text_jobs(id,project,scope,wave,state,selection,fingerprint,records)""")
             c.execute("""INSERT INTO text_jobs(id,project,scope,wave,state,selection,fingerprint,records)
                          VALUES('old',1,'','W','approved','{}','ok','[]')""")
             c.execute('DROP TABLE ft_schema')

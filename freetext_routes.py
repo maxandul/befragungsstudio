@@ -6,7 +6,7 @@ from flask import abort, flash, redirect, render_template, request, send_file, u
 
 from freetext_exchange import export, prepare, import_version
 from freetext_rules import VERSION
-from freetext_scope import build, wave_input
+from freetext_output import bundles as wave_bundles, for_report, active_review
 from text_analysis import digest, redact
 from wave_analysis import BATCH_SIZES, batch_limits
 from freetext_review_routes import register as register_review
@@ -14,8 +14,18 @@ from freetext_review_routes import register as register_review
 
 def register(app, db, project, missing):
     def bundles(c, pid, wave):
-        sources, entries, invitations, issues = wave_input(c, pid, wave, missing)
-        return {digest(office): value for office, value in build(sources, wave, entries, invitations, issues).items()}
+        return wave_bundles(c,pid,wave,missing)
+
+    @app.get('/p/<int:pid>/freitext/vorschau/<unit>')
+    def freitext_preview(pid,unit):
+        p = project(pid)
+        wave = request.args.get('wave','')
+        with closing(db()) as c, c:
+            c.execute('BEGIN')
+            payload = for_report(c,pid,wave,unit,missing)
+            if payload is None:
+                abort(404)
+            return render_template('ft_output.html',p=p,tab='texts',wave=wave,payload=payload)
 
     register_review(app, db, project, bundles)
 
@@ -51,6 +61,9 @@ def register(app, db, project, missing):
                                  VALUES(?,?,?,?,?,?,?,?)''', (jid,*key,json.dumps(snapshot)))
                 return redirect(url_for('freitext_job',pid=pid,jid=jid))
             for office, group in groups.items():
+                active = active_review(c,pid,wave,office,group)
+                group['ready'] = {active.local[k] for k in active.ready} if active else set()
+                group['held'] = {active.local[k] for k in active.held} if active else set()
                 group['usable'] = sum(bool(item['allowed']) for item in group['sources'])
                 group['jobs'] = c.execute('''SELECT j.id, j.created, j.content_hash, j.scope_hash,
                         COUNT(v.id) AS versions FROM ft_jobs j LEFT JOIN ft_versions v ON v.job=j.id

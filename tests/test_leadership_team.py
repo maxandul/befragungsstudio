@@ -8,9 +8,7 @@ from urllib.parse import urlencode
 
 from app import create_app, DEFAULT_MISSING
 from organisation import tree
-from report_editorial import project_concerns
 from report_text_privacy import TextDisclosure
-import text_analysis as ta
 
 
 class LeadershipTeamTests(unittest.TestCase):
@@ -153,17 +151,6 @@ class LeadershipTeamTests(unittest.TestCase):
         html,payload=self.report(oe=root['id'])
         self.assertIn('<tr><td>Führungsteam</td><td>3</td><td>Leitungsanteil der Grundmenge fehlt</td><td>–</td></tr>',html)
 
-    def test_texts_use_collective_origin_and_participation_threshold(self):
-        html,_=self.report(include_texts=1,profile='oe',download=1)
-        self.assertIn('<summary>Führungsteam <span class="answer-count">3 Beiträge</span>',html)
-        for area in ('A','B','C'):self.assertIn('Text '+area+'-head',html)
-        with self.db() as c:
-            c.execute("UPDATE answers SET answer='Keine Antwort' WHERE wave='2026' AND feedback='C-head' AND source='text'")
-        html,_=self.report(include_texts=1,profile='oe')
-        for area in ('A','B'):self.assertIn('Text '+area+'-head',html)
-        self.assertNotIn('Text C-head',html)
-        self.assertIn('<summary>Führungsteam <span class="answer-count">2 Beiträge</span>',html)
-
     def test_reviewed_summaries_use_team_origin_and_participation_threshold(self):
         path=[('Amt','Amt')]
         people={('2026',area+'-head') for area in ('A','B','C')}
@@ -172,48 +159,7 @@ class LeadershipTeamTests(unittest.TestCase):
         mappings=[dict(wave='*',dimension=d,source=d) for d in ('Amt','Bereich')]
         disclosure=TextDisclosure((records,{},mappings,[],[],[]),'2026',3,[node],True,
                                   dict(node=node,people=people,text_questions={'text'}))
-        index={person:dict(canonical='text',key=['2026',person,'text'],topic='Thema',text='Gemeinsame Aussage') for _,person in people}
-        summary=project_concerns(index,[],{tuple(s['key']) for s in index.values()},{},disclosure)
-        entry=summary['text'][0]['statements'][0]
-        self.assertEqual(entry['origins'],['Führungsteam'])
-        self.assertEqual(entry['count'],3)
-        self.assertNotIn('A',entry['origins'])
-        # A report-local question threshold must not suppress an otherwise safe cohort.
+        self.assertEqual(disclosure.summarise({("2026","A-head")}),dict(origins=["Führungsteam"]))
         disclosure=TextDisclosure((records,{},mappings,[],[],[]),'2026',3,[node],True,
                                   dict(node=node,people=people,text_questions=set()))
-        sparse={key:value for key,value in index.items() if key=='A-head'}
-        projected=project_concerns(sparse,[],{tuple(s['key']) for s in sparse.values()},{},disclosure)
-        self.assertEqual(projected['text'][0]['statements'][0]['count'],1)
-        self.assertEqual(projected['text'][0]['statements'][0]['origins'],['Führungsteam'])
-
-    def test_approved_wave_report_reuses_sources_with_safe_leadership_attribution(self):
-        with self.db() as c:
-            c.row_factory=sqlite3.Row
-            records=[dict(r) for r in c.execute('SELECT * FROM answers')]
-            for r in records:r['raw']=json.loads(r['raw'])
-            questions={r['source']:dict(r) for r in c.execute('SELECT * FROM questions')}
-            mappings=[dict(r) for r in c.execute('SELECT * FROM mappings')]
-            sources=ta.collect((records,questions,mappings,[],[],[]),'2026',canonicals=['text'],exclude_leaders=False)
-            draft=ta.make_draft(sources)
-            selection=dict(wave='2026',canonicals=['text'],exclude_leaders=False)
-            result=dict(version=2,auftrag='job',teil='part',frage='question',antworten=[
-                dict(id=r['id'],aussagen=[dict(thema='Zusammenarbeit',aussage='Gemeinsame Führungsperspektive')],grund='')
-                for r in draft if r['key'][1] in ('A-head','B-head','C-head')])
-            # Other records remain explicitly accounted for in the approved result.
-            used={a['id'] for a in result['antworten']}
-            result['antworten'].extend(dict(id=r['id'],aussagen=[],grund='Ohne inhaltliche Aussage') for r in draft if r['id'] not in used)
-            c.execute('INSERT INTO wave_text_jobs(id,project,wave,selection,fingerprint) VALUES(?,1,?,?,?)',
-                      ('job','2026',json.dumps(selection),ta.digest(sources)))
-            c.execute('''INSERT INTO wave_text_parts(id,job,position,canonical,question_id,wording,label,count,state,records,result)
-                         VALUES('part','job',1,'text','question','Frage','text',?,'approved',?,?)''',
-                      (len(draft),json.dumps(draft),json.dumps(result)))
-        html,_=self.report(include_summaries=1,profile='oe',download=1)
-        self.assertIn('Gemeinsame Führungsperspektive',html)
-        self.assertIn('Herkunft Führungsteam · 3 Textantworten',html)
-        self.assertNotIn('Herkunft A, B, C',html)
-        html,_=self.report(include_summaries=1,include_children=0,profile='oe')
-        self.assertNotIn('Herkunft Führungsteam',html)
-        with self.db() as c:
-            c.execute("UPDATE answers SET answer='Keine Antwort' WHERE wave='2026' AND feedback='C-head' AND source='text'")
-        html,_=self.report(include_summaries=1,profile='oe')
-        self.assertNotIn('Gemeinsame Führungsperspektive',html)
+        self.assertEqual(disclosure.summarise({("2026","A-head")}),dict(origins=["Führungsteam"]))
