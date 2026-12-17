@@ -48,7 +48,7 @@ def register(app,db,project,report_outline,report_scope,report_data,approved_sum
             settings TEXT NOT NULL, updated INTEGER NOT NULL, UNIQUE(project,name))""")
 
     def settings(fields):
-        keys=('profile','print_mode','focus_wave','oe','dimension','unit','min_n','include_children',
+        keys=('profile','print_mode','focus_wave','oe','dimension','unit','include_children',
               'text_options_set','include_summaries','include_evidence','include_texts','wave')
         return {key:fields.getlist(key) for key in keys if key in fields}
 
@@ -66,7 +66,9 @@ def register(app,db,project,report_outline,report_scope,report_data,approved_sum
                     saved=c.execute('SELECT * FROM report_presets WHERE project=? ORDER BY updated DESC LIMIT 1',(pid,)).fetchone()
                 if saved is None:
                     abort(404)
-                return redirect(link('view_results',pid,json.loads(saved['settings']),preset=saved['id']))
+                params=json.loads(saved['settings'])
+                params.pop('min_n',None)
+                return redirect(link('view_results',pid,params,preset=saved['id']))
         try:
             selection=report_outline(pid,request.args)
             node,dimension,unit=report_scope(selection.nodes,request.args)

@@ -1,0 +1,246 @@
+from contextlib import closing
+from io import BytesIO
+import json
+from pathlib import Path
+import re
+import sqlite3
+import subprocess
+import sys
+import tempfile
+import unittest
+from zipfile import ZipFile
+
+from app import create_app, DEFAULT_MISSING
+from core import heads_unit, oe_leaders
+from freetext_scope import build, wave_input
+from freetext_exchange import prepare
+from freetext_rules import verify, encode
+
+
+class AnalysisTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.client = create_app(self.root).test_client()
+        self.csrf = self.client.get('/session/csrf').json['csrf']
+        self.db = self.enterContext(closing(sqlite3.connect(self.root/'studio.sqlite3')))
+        self.db.row_factory = sqlite3.Row
+        with self.db as c:
+            c.execute("INSERT INTO projects(id,name,kind,min_n) VALUES(1,'Projekt','other',1)")
+            for dim in ['Amt','Bereich','Team']:
+                c.execute("INSERT INTO mappings(project,wave,dimension,source) VALUES(1,'*',?,?)",(dim,dim))
+            for q in ['a','b','c']:
+                c.execute("""INSERT INTO questions(project,source,canonical,label,type,missing)
+                             VALUES(1,?,?,?,'text','')""",(q,q,q))
+            self.add(5, 'A','T')
+            self.add(5, 'A','')
+            self.add(4, 'B','T')
+            self.add(1, 'B','S')
+            self.add(1, 'A','','1000')
+            self.add(1, 'A','T','100')
+            c.execute("UPDATE answers SET answer='' WHERE source='c' AND feedback='A-T-0-'")
+
+    def add(self, n, area, team, role=''):
+        for i in range(n):
+            raw = dict(Amt='Office', Bereich=area, Team=team, Kadertyp=role, Question='Kommentar?')
+            for q in 'abc':
+                self.db.execute("INSERT INTO answers VALUES(1,'W',?,?,?,'2026-01-01',?)",
+                                (f'{area}-{team}-{i}-{role}',q,'Text mail@example.org',json.dumps(raw)))
+
+    def bundle(self):
+        src, entries = wave_input(self.db,1,'W',DEFAULT_MISSING)
+        return next(iter(build(src,'W',entries).values()))
+
+    def test_migration_and_restore(self):
+        with self.db as c:
+            c.execute("""INSERT INTO text_jobs(id,project,scope,wave,state,selection,fingerprint,records)
+                         VALUES('old',1,'','W','approved','{}','ok','[]')""")
+            c.execute('DROP TABLE ft_schema')
+            for name, in c.execute("SELECT name FROM sqlite_master WHERE name LIKE 'ft_%' AND type='trigger'").fetchall():
+                c.execute('DROP TRIGGER '+name)
+            for name, in c.execute("SELECT name FROM sqlite_master WHERE name LIKE 'ft_%' AND type='table'").fetchall():
+                c.execute('DROP TABLE '+name)
+        create_app(self.root)
+        create_app(self.root)
+        backup, = (self.root/'backups').glob('vor-freitext*')
+        with closing(sqlite3.connect(backup)) as prior:
+            self.assertEqual(prior.execute('SELECT count(*) FROM answers').fetchone()[0],51)
+            self.assertEqual(prior.execute("SELECT state FROM text_jobs").fetchone()[0],'approved')
+        self.assertEqual(self.db.execute('SELECT state FROM text_jobs').fetchone()[0],'approved')
+        self.assertEqual(self.db.execute('SELECT count(*) FROM ft_jobs').fetchone()[0],0)
+
+    def test_project_reuse_does_not_inherit_job(self):
+        with self.db as c:
+            c.execute("INSERT INTO ft_jobs VALUES('a',1,'W','O',4,'a','b','{}','now')")
+            c.execute('DELETE FROM projects')
+            c.execute("INSERT INTO projects(id,name,kind) VALUES(1,'Neu','other')")
+            self.assertIsNone(c.execute('SELECT project FROM ft_jobs').fetchone()[0])
+
+    def test_fixed_production_threshold(self):
+        page = self.client.get('/p/1/results?min_n=2')
+        self.assertNotIn('name="min_n"', page.text)
+        self.assertIn('Mindestfallzahl von 5',page.text)
+        for arg in ['1','10','bad','']:
+            response = self.client.get('/p/1/report?focus_wave=W&min_n='+arg)
+            self.assertEqual(response.status_code,200)
+            self.assertIn('n &lt; 5', response.text)
+
+    def test_exact_paths_direct_support_and_original_question(self):
+        group = self.bundle()
+        units = {u['label']:k for k,u in group['reports'].items()}
+        area = units['Office / A']
+        virtual = units['Office / A / Direkt unterstellte Mitarbeitende']
+        team = units['Office / A / T']
+        self.assertEqual(group['reports'][virtual]['participants'],5)
+        self.assertEqual(group['reports'][area]['participants'],11)
+        self.assertEqual(group['reports'][team]['participants'],5)
+        self.assertNotIn('Office / B / T',units)
+        rows = {(r['key'][1],r['key'][2]):r['allowed'] for r in group['sources']}
+        self.assertIn(virtual,rows['A--0-','a'])
+        self.assertNotIn(virtual,rows['A-T-1-','a'])
+        self.assertNotIn(area,rows['A--0-1000','a'])
+        self.assertNotIn(team,rows['A-T-0-100','a'])
+        self.assertIn(team,rows['A-T-1-','a'])
+        self.assertNotIn(team,rows['A-T-1-','c'])
+        self.assertIn(area,rows['A-T-1-','c'])
+        self.assertEqual(rows['B-T-0-','a'][units['Office / B']],'ad hoc')
+
+    def test_cadre_normalization(self):
+        for field in ['Kadertyp','Kadertyp (subject)']:
+            for code in ['100','1000','110','120','1010','']:
+                raw = {field:code, 'Kaderstufe (subject)':'1000','Amt':'O'}
+                row = dict(raw=raw,wave='W',feedback='P')
+                expected = code in ('100','1000')
+                self.assertEqual(heads_unit(raw),expected)
+                self.assertEqual(bool(oe_leaders([row],[dict(wave='*',dimension='Amt',source='Amt')],
+                                                  path=[('Amt','O')])),expected)
+                self.assertEqual(raw[field],code)
+
+    def test_typed_cases_block_sensitive_and_count_people(self):
+        snapshot = prepare(self.bundle())
+        m = snapshot['manifest']
+        refs = [ref for ref,r in snapshot['sources'].items() if r['key'][1]=='A-T-1-']
+        target = snapshot['questions']['a']
+        item = dict(art='Wunsch',text='Weniger Kontrolle',ziel=target,unterthema='',
+                    fuehrung='',quellen=refs,pruefung='',grund='')
+        data = dict(version=4,auftrag=m['auftrag'],ausgelassen={k:'leer' for k in m['quellen'] if k not in refs},
+                    sensible_quellen={},themen={},aussagen={'X':item},zusammenfassungen={})
+        totals,_ = verify(data,m)
+        for row in totals.values():
+            self.assertEqual(row,dict(personen=1,aussagen={'X':1}))
+        data['sensible_quellen'] = {ref:'sensibel' for ref in refs}
+        self.assertEqual(verify(data,m)[0],{})
+        data['sensible_quellen'] = {}
+        item.update(pruefung='sensibel',grund='Risiko')
+        self.assertEqual(verify(data,m)[0],{})
+
+    def test_cross_question_threshold_and_distinct_people(self):
+        manifest = dict(auftrag='job', fragen={'a':'Frage A','b':'Frage B'}, quellen={
+            'q1':dict(person='same',frage='a',berichte=['top','team']),
+            'q2':dict(person='same',frage='b',berichte=['top']),
+            'q3':dict(person='other',frage='b',berichte=['top'])})
+        data = dict(version=4,auftrag='job',ausgelassen={},sensible_quellen={},
+                    themen={'T':dict(titel='Neu',ziel=''), 'U':dict(titel='Gruppe',ziel='T')},
+                    aussagen={},zusammenfassungen={})
+        for n in range(17):
+            refs = ['q1','q2'] if n==0 else ['q1'] if n < 16 else ['q3']
+            data['aussagen'][str(n)] = dict(text=f'Gedanke {n}',art='Rückmeldung',
+                    unterthema='U' if n<7 else '',ziel='T',fuehrung='',quellen=refs,pruefung='',grund='')
+        totals, pending = verify(data,manifest,False)
+        self.assertEqual(pending,['top/T'])
+        self.assertEqual(totals['top/T']['personen'],2)
+        self.assertEqual(totals['top/T']['aussagen']['0'],1)
+        self.assertEqual(len(totals['team/T']['aussagen']),16)
+        with self.assertRaisesRegex(ValueError,'fehlen'):
+            verify(data,manifest)
+        summary = dict(gedanken=[dict(text='Überblick',aussagen=list(data['aussagen'])[:6])],
+                       beispiele=['0','9','16'])
+        data['zusammenfassungen']['top/T'] = summary
+        verify(data,manifest)
+        summary['gedanken'][0]['aussagen'].append('unknown')
+        with self.assertRaisesRegex(ValueError,'unzulässige Aussage'):
+            verify(data,manifest)
+        summary['gedanken'][0]['aussagen'].pop()
+        data['sensible_quellen']['q3']='gesperrt'
+        with self.assertRaisesRegex(ValueError,'unzulässige Zusammenfassung'):
+            verify(data,manifest)
+        data['zusammenfassungen'].clear()
+        totals,pending = verify(data,manifest)
+        self.assertEqual(pending,[])
+        self.assertEqual(totals['top/T'],totals['team/T'])
+
+    def test_real_zip_cli_and_atomic_import(self):
+        url = '/p/1/freitext?focus_wave=W'
+        page = self.client.get(url)
+        self.assertEqual(page.status_code,200)
+        office = re.search('name="office" value="(.*?)"',page.text)[1]
+        result = self.client.post(url,data=dict(csrf=self.csrf,office=office))
+        self.assertEqual(result.status_code,302)
+        job_url = result.location
+        page = self.client.get(job_url)
+        form = dict(re.findall(r'<textarea name="(.*?)" rows="\d+">(.*?)</textarea>',page.text))
+        form.update(csrf=self.csrf,action='download',revision=re.search('name="revision" value="(.*?)"',page.text)[1])
+        response = self.client.post(job_url,data=form)
+        self.assertEqual(response.status_code,200)
+        folder = self.root/'offline'
+        with ZipFile(BytesIO(response.data)) as archive:
+            for name in archive.namelist():
+                if name.endswith('.json'):
+                    content = archive.read(name).decode()
+                    for secret in ['Office','A-T-','mail@example.org','Kadertyp']:
+                        self.assertNotIn(secret,content)
+            archive.extractall(folder)
+        def run(*args):
+            subprocess.run([sys.executable,'pruefen.py',*args],cwd=folder,check=True,capture_output=True)
+        run('zwischenstand','--weiter','Teil 2')
+        with ZipFile(folder/'Zwischenstand.zip') as archive:
+            self.assertEqual(archive.read('WEITER.txt'),b'Teil 2')
+        data = json.loads((folder/'analyse.json').read_bytes())
+        m = json.loads((folder/'auftrag.json').read_bytes())
+        refs = list(m['quellen'])
+        target = next(iter(m['fragen']))
+        data['aussagen'] = {str(i):dict(art='Vorschlag',text=f'Idee {i}',ziel=target,
+                           unterthema='',fuehrung='',quellen=[ref],pruefung='',grund='')
+                           for i, ref in enumerate(refs)}
+        def write():
+            (folder/'analyse.json').write_bytes(encode(data))
+        write()
+        run('faelle')
+        pending = json.loads((folder/'faelle/offen.json').read_bytes())
+        self.assertTrue(pending)
+        for name in pending:
+            scope = name.split('/')[0]
+            keys = [str(i) for i,r in enumerate(refs) if scope in m['quellen'][r]['berichte']]
+            data['zusammenfassungen'][name] = dict(beispiele=keys[:3],
+                                     gedanken=[dict(text='Ideen',aussagen=keys[:6])])
+        write()
+        run('abschliessen')
+        archive = (folder/'Ergebnis.zip').read_bytes()
+        def upload(raw):
+            return self.client.post(job_url,data=dict(csrf=self.csrf,action='import',
+                                    file=(BytesIO(raw),'Ergebnis.zip')))
+        self.assertIn('Neue Prüffassung', self._follow(upload(archive)))
+        with self.db as c:
+            c.execute("UPDATE ft_statements SET body='HR' WHERE id='0'")
+        self.assertIn('Identische Rückgabe',self._follow(upload(archive)))
+        self.assertEqual(self.db.execute("SELECT body FROM ft_statements WHERE id='0'").fetchone()[0],'HR')
+        self.assertEqual(upload(b'bad').status_code,400)
+        def corrupt():
+            buf = BytesIO()
+            with ZipFile(buf,'w') as z:
+                z.writestr('analyse.json',encode(data))
+                z.writestr('zahlen.json','{}')
+            return upload(buf.getvalue())
+        self.assertIn('Fallzahlen',corrupt().text)
+        data['aussagen']['0']['quellen'].append('unknown')
+        self.assertIn('unbekannte Quelle unknown',corrupt().text)
+        self.assertEqual(self.db.execute('SELECT count(*) FROM ft_versions').fetchone()[0],1)
+        self.assertEqual(self.db.execute('SELECT count(*) FROM ft_active').fetchone()[0],0)
+        with self.db as c:
+            c.execute("UPDATE answers SET raw=json_set(raw,'$.Bereich','B') WHERE feedback='A-T-0-'")
+        self.assertIn('Veraltete Zuordnung', upload(archive).text)
+
+    def _follow(self,response):
+        self.assertEqual(response.status_code,302,response.text[:250])
+        return self.client.get(response.location).text

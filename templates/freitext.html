@@ -1,0 +1,32 @@
+{% extends 'base.html' %}
+{% block content %}
+<h2>Freitextanalyse</h2>
+<form class="panel" method="get">
+<label>Welle<select name="focus_wave">{% for w in waves %}<option {{'selected' if w==wave}}>{{w}}</option>{% endfor %}</select></label>
+<button>Welle anzeigen</button>
+</form>
+{% for office, group in groups.items() %}
+<section class="panel">
+<h3>{{(group.reports.values()|first).label}} · {{wave}}</h3>
+<p><strong>{{group.usable}} von {{group.sources|length}} Textantworten</strong> sind für mindestens eine der {{group.reports|length}} Berichtseinheiten zulässig.</p>
+<p>Die Mindestfallzahl von fünf gilt je Einheit für die ursprüngliche Frage. Berücksichtigt werden nur vollständige Gruppen nach Ausschluss der eigenen Leitung.</p>
+{% set active=namespace(found=false) %}
+{% for job in group.jobs %}
+{% if job.content_hash==group.content_hash and job.scope_hash==group.scope_hash %}
+{% set active.found=true %}
+<p><a class="button" href="{{url_for('freitext_job',pid=p.id,jid=job.id)}}">Auftrag öffnen</a> · {{job.versions}} Prüffassungen</p>
+{% else %}<p><a href="{{url_for('freitext_job',pid=p.id,jid=job.id)}}">Früherer Auftrag vom {{job.created}}</a> · Datenstand veraltet</p>{% endif %}
+{% endfor %}
+{% if not active.found and group.usable %}
+<p>Für Freitextberichte neu analysieren</p>
+<form method="post"><input type="hidden" name="csrf" value="{{session.csrf}}"><input type="hidden" name="office" value="{{office}}">
+<label>Paketgrösse<select name="size">{% for key, size in sizes.items() %}<option value="{{key}}" {{'selected' if key=='standard'}}>{{size[0]}} · bis {{size[1]}} Antworten</option>{% endfor %}</select></label>
+<button>Gesamtauftrag vorbereiten</button></form>
+{% endif %}
+<details><summary>Interne Prüfung der Berichtseinheiten</summary>
+<div class="table"><table><thead><tr><th>Einheit</th><th>Teilnehmende</th><th>Zulässige Textantworten</th></tr></thead><tbody>
+{% for report in group.reports.values() %}<tr><td>{{report.label}}</td><td>{{report.participants}}</td><td>{{report.usable}}</td></tr>{% endfor %}
+</tbody></table></div></details>
+</section>
+{% else %}<p class="panel">Für diese Welle gibt es noch keine auswertbaren Berichtseinheiten.</p>{% endfor %}
+{% endblock %}

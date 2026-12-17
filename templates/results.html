@@ -40,9 +40,10 @@
 <label>Berichtsvorlage<select name="profile"><option value="gl" {{'selected' if profile=='gl'}}>Kompakt</option><option value="oe" {{'selected' if profile=='oe'}}>OE ausführlich</option></select></label>
 <label>Druck / PDF<select name="print_mode"><option value="compact" {{'selected' if print_mode=='compact'}}>Kompakt</option><option value="full" {{'selected' if print_mode=='full'}}>Mit vollständigem Textanhang</option></select></label>
 <label>Ergebnisse direktunterstellter OEs anzeigen<select name="include_children"><option value="1" {{'selected' if include_children}}>Anzeigen</option><option value="0" {{'selected' if not include_children}}>Weglassen</option></select><small>Steuert den OE-Vergleich und die Herkunftsangaben bei Textantworten.</small></label>
-<label>Mindestfallzahl<input type="number" min="1" required name="min_n" value="{{minimum}}"></label></div>
+<p>Für alle Auswertungen gilt eine Mindestfallzahl von {{minimum}}.</p></div>
 <fieldset id="comparison-waves"><legend>Vergleichswellen bei eigener Wellenauswahl</legend>{% for w in available %}<label class="check"><input type="checkbox" name="wave" value="{{w}}" {{'checked' if w in selected}}>{{w}}</label>{% endfor %}<small>Ohne Auswahl werden alle Wellen berücksichtigt.</small></fieldset>
 <fieldset><legend>Freitext im Bericht</legend>
+<p class="notice">Entwicklungsstand · Diese Optionen verwenden noch die bisherige Analyse. Neue Prüffassungen stehen ausschliesslich in der Textauswertung zur Verfügung.</p>
 <label class="check"><input type="checkbox" name="include_summaries" value="1" {{'checked' if include_summaries}}> Geprüfte Textanalyse mit Themen, Kernaussagen, Nuancen und Einzelaussagen</label>
 <label class="check"><input type="checkbox" name="include_evidence" value="1" {{'checked' if include_evidence}}> Redaktionell ausgewählte Originalzitate</label>
 <label class="check"><input type="checkbox" name="include_texts" value="1" {{'checked' if include_texts}}> Vollständige Textantworten zum Aufklappen</label></fieldset>

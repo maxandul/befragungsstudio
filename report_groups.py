@@ -1,5 +1,5 @@
 """Additional report cohorts without changing OE totals or source assignments."""
-from core import aggregate, mapped_dimensions
+from core import heads_unit, aggregate, mapped_dimensions
 from organisation import oe_path
 
 
@@ -11,7 +11,7 @@ def leadership_team(sources, children, wave, parent_path=(), dimensions=None):
         if r['wave']!=wave:
             continue
         raw=r['raw']
-        if str(raw.get('Kadertyp (subject)',raw.get('Kadertyp',''))).strip()=='100':
+        if heads_unit(raw):
             person=(wave,r['feedback'])
             dims=dimensions[person] if dimensions is not None else mapped_dimensions(r,mappings,aliases)
             if oe_path(dims) in paths:

@@ -31,3 +31,37 @@ def oe_path(dimensions):
 
 def matches(dims, path):
     return all(dims.get(dimension) == value for dimension, value in path)
+
+
+def organisation_entries(c, date=''):
+    version=c.execute('SELECT entries FROM organisation_history WHERE valid_from<=? ORDER BY valid_from DESC LIMIT 1',
+                      (date or '9999-12-31',)).fetchone()
+    return json.loads(version[0]) if version else [json.loads(r[0]) for r in c.execute('SELECT attributes FROM organisation ORDER BY code')]
+
+
+DIRECT_LABEL = 'Direkt unterstellte Mitarbeitende'
+
+
+def report_units(nodes, origins, leaders, minimum):
+    """Return reportable paths and their participant sets, including virtual units."""
+    from collections import defaultdict
+    members = defaultdict(set)
+    direct = defaultdict(set)
+    for person, path in origins.items():
+        head = person in leaders
+        for depth in range(1, len(path) + 1 - int(head)):
+            members[path[:depth]].add(person)
+        if not head:
+            direct[path].add(person)
+
+    for node in nodes:
+        path = tuple(node['path'])
+        participants = members[path]
+        if len(participants) < minimum:
+            continue
+        yield dict(node, virtual=False, members=participants)
+        if minimum <= len(direct[path]) < len(participants):
+            yield dict(id=node['id'] + '-direct', parent=node['id'],
+                       dimension='__direct__', unit=DIRECT_LABEL, path=list(path),
+                       depth=node['depth'] + 1, label=node['label'] + ' / ' + DIRECT_LABEL,
+                       virtual=True, members=direct[path])

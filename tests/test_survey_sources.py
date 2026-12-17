@@ -12,6 +12,8 @@ from survey_sources import SurveySources, load_sources
 
 class SurveySourceTests(unittest.TestCase):
     def setUp(self):
+        from small_samples import small_samples
+        small_samples(self, 5)
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.path = Path(tmp.name) / 'studio.sqlite3'

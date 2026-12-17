@@ -18,6 +18,8 @@ from report_themes import topic_overviews
 
 class OrganisationReportTests(unittest.TestCase):
     def setUp(self):
+        from small_samples import small_samples
+        small_samples(self, 2)
         self.temp=tempfile.TemporaryDirectory();self.addCleanup(self.temp.cleanup)
         self.root=Path(self.temp.name)
         self.client=create_app(self.root).test_client()

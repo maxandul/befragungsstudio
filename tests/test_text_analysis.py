@@ -15,6 +15,8 @@ import text_analysis as ta
 
 class TextAnalysisTests(unittest.TestCase):
     def setUp(self):
+        from small_samples import small_samples
+        small_samples(self, 1)
         self.temp=tempfile.TemporaryDirectory(); self.addCleanup(self.temp.cleanup)
         self.root=Path(self.temp.name)
         self.app=create_app(self.root);self.app.testing=True

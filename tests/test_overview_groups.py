@@ -26,6 +26,8 @@ class OverviewGroupTests(unittest.TestCase):
         self.assertEqual([g['indices'] for g in topic_overviews(cards,'2026')],[[0,1,2,3,4],[5,6],[7]])
 
     def test_html_download_and_package_include_groups_and_multiple_choice(self):
+        from small_samples import small_samples
+        small_samples(self, 5)
         with tempfile.TemporaryDirectory() as temp:
             root=Path(temp);client=create_app(root).test_client()
             groups=[dict(theme='01 Zusammenarbeit und Kultur',title='Zusammenarbeit und Vernetzung',questions=['team','exchange','external']),

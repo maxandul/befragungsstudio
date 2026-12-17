@@ -12,10 +12,11 @@ from werkzeug.exceptions import HTTPException
 
 from flask import (Flask, abort, flash, redirect, render_template, request, send_file, jsonify,
                    session, url_for, g)
-from core import read_table, normalize, content_hash, aggregate
+from core import MINIMUM, read_table, normalize, content_hash, aggregate
 from report_cockpit import display_options, editorial_values
 from report_filenames import report_filename, wave_period
-from organisation import tree
+from organisation import tree, organisation_entries
+import freetext_store
 from segment_preview import SegmentPreviews
 from survey_sources import SurveySources, install_source_revisions
 
@@ -56,11 +57,16 @@ class ReportSelection(ReportOutline):
         return report_filename(period,unit)
 
 
+def report_minimum():
+    return MINIMUM
+
+
 def create_app(instance=None):
     app = Flask(__name__)
     report_icon='data:image/svg+xml,'+quote((ROOT/'static/favicon.svg').read_text(encoding='utf-8'))
     data_dir = Path(instance or ROOT / 'instance')
     data_dir.mkdir(parents=True, exist_ok=True)
+    freetext_store.back_up_before_upgrade(data_dir)
     key = data_dir / 'secret.key'
     if not key.exists():
         key.write_text(secrets.token_hex(32))
@@ -73,6 +79,7 @@ def create_app(instance=None):
     def db():
         conn = sqlite3.connect(data_dir / 'studio.sqlite3')
         conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA foreign_keys=ON")
         return conn
 
     with db() as c:
@@ -126,6 +133,7 @@ def create_app(instance=None):
         from report_themes import apply_afa_report_defaults
         apply_afa_report_defaults(c)
         install_source_revisions(c)
+        freetext_store.install(c)
 
     def project(pid):
         with db() as c:
@@ -585,11 +593,6 @@ def create_app(instance=None):
                 snapshots.append(snapshot)
         return render_template('grounds.html',p=p,waves=waves,grounds=grounds,snapshots=snapshots,tab='grounds')
 
-    def organisation_entries(c, date=''):
-        version=c.execute('SELECT entries FROM organisation_history WHERE valid_from<=? ORDER BY valid_from DESC LIMIT 1',
-                          (date or '9999-12-31',)).fetchone()
-        return json.loads(version[0]) if version else [json.loads(r[0]) for r in c.execute('SELECT attributes FROM organisation ORDER BY code')]
-
     @app.route('/organisation',methods=['GET','POST'])
     def organisation():
         from datetime import date
@@ -658,7 +661,7 @@ def create_app(instance=None):
         reference_wave=focus_wave or (selected[-1] if selected else '')
         sources,dimensions=survey_snapshot(pid)
         nodes,reference_nodes=report_tree(dimensions,(dated.get(reference_wave) or '')[:10])
-        return ReportOutline(p,available,focus_wave,selected,reference_wave,max(1,int(args.get('min_n',p['min_n']))),
+        return ReportOutline(p,available,focus_wave,selected,reference_wave,report_minimum(),
                              sources,dimensions,nodes,reference_nodes,dated)
 
     def prepare_report_selection(pid):
@@ -1037,6 +1040,8 @@ def create_app(instance=None):
         # PNGs und ZIP entstehen im Browser. Der bisherige Einstieg bleibt erhalten.
         return redirect(url_for('report',pid=pid)+'?'+request.query_string.decode()+'&zip=1')
 
+    from freetext_routes import register as register_freetext
+    register_freetext(app,db,project,DEFAULT_MISSING)
     from text_routes import register
     approved_summaries=register(app,db,project,report_data,result_sources)
 

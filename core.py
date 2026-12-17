@@ -168,13 +168,22 @@ def respondent_dimensions(records, mappings, aliases):
     return people
 
 
+MINIMUM = 5
+
+
+def heads_unit(raw):
+    """1000 is a known miscoding of Kadertyp 100. Kaderstufe is unrelated."""
+    value = raw.get('Kadertyp (subject)', raw.get('Kadertyp', ''))
+    return str(value).strip() in {'100', '1000'}
+
+
 def oe_leaders(records, mappings=(), aliases=(), dimension='', unit='', path=(), dimensions=None):
-    """Kadertyp 100 am exakten OE-Pfad; unterstellte Leitungen bleiben enthalten."""
+    """Kadertyp 100 (auch 1000) am exakten OE-Pfad; unterstellte Leitungen bleiben enthalten."""
     from organisation import LEVELS
     leaders=set()
     for r in records:
         raw=r['raw']
-        if str(raw.get('Kadertyp (subject)',raw.get('Kadertyp',''))).strip()!='100':
+        if not heads_unit(raw):
             continue
         dims=dimensions[(r['wave'],r['feedback'])] if dimensions is not None else mapped_dimensions(r,mappings,aliases)
         full=[(d,dims[d]) for d,_ in LEVELS if dims.get(d)]
