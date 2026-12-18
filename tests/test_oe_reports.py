@@ -92,7 +92,7 @@ class OrganisationReportTests(unittest.TestCase):
         self.assertEqual(card['rows'][-1]['mean'],3.4)
         self.assertEqual({r['unit']:r['n'] for r in card['children']},{'A':2,'B':3})
         _,payload=self.payload('min_n=3')
-        self.assertEqual([r['unit'] for r in payload['cards'][0]['children']],['B'])
+        self.assertEqual([r['unit'] for r in payload['cards'][0]['children']],[])  # Complementary suppression prevents subtraction.
         _,payload=self.payload('oe='+self.node('Bereich','A')['id'])
         self.assertEqual(payload['cards'][0]['comparisons'][0]['rows'][-1]['mean'],3.4)
         self.assertEqual(payload['cards'][0]['wording'],'Vollständiger Fragewortlaut')
@@ -151,14 +151,14 @@ class OrganisationReportTests(unittest.TestCase):
         participation=report.text.split('id="participation"',1)[1].split('</section>',1)[0]
         self.assertIn('<tr><td>2026</td><td>2</td><td>2</td><td>100.0 %',participation)
         # The 2024 ground cannot be assigned to the selected 2026 path.
-        self.assertIn('<tr><td>2024</td><td>0</td><td>Zuordnung nicht eindeutig</td>',participation)
+        self.assertIn('<tr><td>2024</td><td>Unter 2</td><td>Zuordnung nicht eindeutig</td>',participation)
 
     def test_current_wave_conflict_hides_child_ground_with_explicit_reason(self):
         with self.db() as c:
             c.execute("UPDATE answers SET raw=json_set(raw,'$.Amt','Anderes Amt') WHERE wave='2026' AND feedback='0'")
         report,_=self.payload('oe='+self.node('Amt','AFA')['id'])
         participation=report.text.split('id="participation"',1)[1].split('</section>',1)[0]
-        self.assertIn('<tr><td>A</td><td>n &lt; 2</td><td>Zuordnung nicht eindeutig</td>',participation)
+        self.assertIn('<tr><td>A</td><td>Unter 2</td><td>Zuordnung nicht eindeutig</td>',participation)
 
     def test_disable_direct_oes_in_preview_and_exports(self):
         oe=self.node('Bereich','A')['id']
@@ -235,8 +235,8 @@ class OrganisationReportTests(unittest.TestCase):
         report,_=self.payload()
         participation=report.get_data(as_text=True).split('id="participation"',1)[1].split('</section>',1)[0]
         self.assertNotIn('Ohne Eingeladene',participation)
-        self.assertIn('<tr><td>Ohne Grundmenge</td><td>n &lt; 2</td><td>Nicht hinterlegt</td>',participation)
-        self.assertIn('<tr><td>Nur Leitung</td><td>n &lt; 2</td><td>0</td>',participation)
+        self.assertIn('<tr><td>Ohne Grundmenge</td><td>Unter 2</td><td>Nicht hinterlegt</td>',participation)
+        self.assertIn('<tr><td>Nur Leitung</td><td>Unter 2</td><td>0</td>',participation)
 
     def test_old_text_options_are_ignored_notes_are_scoped_and_escaped(self):
         response,_=self.payload()

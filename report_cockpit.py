@@ -2,6 +2,7 @@
 import hashlib
 import json
 from collections import defaultdict
+from report_groups import in_report_branch
 from urllib.parse import urlencode
 
 from flask import abort, flash, redirect, render_template, request, url_for
@@ -75,7 +76,7 @@ def register(app,db,project,report_outline,report_scope,report_data):
         for siblings in branches.values():
             siblings.sort(key=lambda n:n['unit'].casefold())
         batch=set(request.args.getlist('report_oe'))
-        allowed={n['id'] for n in selection.nodes if not node or n['path'][:len(node['path'])]==node['path']}
+        allowed={n['id'] for n in selection.nodes if in_report_branch(node,n)}
         if batch-allowed:
             flash('Einzelne Paket-OEs sind in dieser Auswahl nicht mehr verfügbar.')
         roots=[n for n in selection.reference_nodes if not n['parent']]
@@ -84,7 +85,8 @@ def register(app,db,project,report_outline,report_scope,report_data):
             selected=selection.selected,focus_wave=selection.focus_wave,minimum=selection.minimum,
             single_root=roots[0] if len(roots)==1 else None,
             node=node,dimension=dimension,unit=unit,branches=branches,batch=batch & allowed,
-            presets=presets,selected_preset=selected_preset,**options)
+            presets=presets,selected_preset=selected_preset,
+            virtual_issue_count=len(selection.virtual_issues.get(selection.reference_wave,{})),**options)
 
     @app.post('/p/<int:pid>/report/design')
     def report_design(pid):
@@ -97,6 +99,17 @@ def register(app,db,project,report_outline,report_scope,report_data):
             params.pop('unit',None)
         batch=list(dict.fromkeys(form.getlist('report_oe')))
         action=form.get('action','preview')
+        if action=='refresh':
+            # Refresh the wave-specific inventory without saving the configuration.
+            selection=report_outline(pid,form)
+            available={n['id']:n for n in selection.nodes}
+            previous=form.get('oe','')
+            if previous and previous not in available:
+                parent=previous.removesuffix('-direct')
+                params['oe']=[parent] if parent in available else ['']
+                flash('Die bisherige OE ist in der gewählten Bezugswelle nicht verfügbar.')
+            params['report_oe']=[u for u in batch if u in available]
+            return redirect(link('view_results',pid,params,preset=form.get('preset','')))
         if action=='package':
             return redirect(link('report_package',pid,params),code=307)
         if action=='preview':
@@ -123,7 +136,7 @@ def register(app,db,project,report_outline,report_scope,report_data):
         selection=report_outline(pid,form)
         node,_,_=report_scope(selection.nodes,form)
         display_options(form)
-        allowed={n['id'] for n in selection.nodes if not node or n['path'][:len(node['path'])]==node['path']}
+        allowed={n['id'] for n in selection.nodes if in_report_branch(node,n)}
         if len(batch)>50 or set(batch)-allowed:
             raise ValueError('Bitte höchstens 50 Paket-OEs aus dem gewählten Organisationszweig auswählen.')
         params['report_oe']=batch

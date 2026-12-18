@@ -38,3 +38,34 @@ Die Gestaltungsreferenz und reale Daten bleiben ausserhalb des öffentlichen Rep
 - Freitext-Scope-Caching ist ausschliesslich auf die laufende Lesetransaktion beschränkt. Ein neuer Abruf liest den aktuellen Stand. Die quantitative Quellenaufbereitung wird pro Paket wiederverwendet; für konsistente Einzelberichte wird derzeit pro Anfrage neu geladen.
 - Virtuelle OEs, Rücklauf-Schutz, vollständige V5-Ansicht, Arbeitskopie und Präsentation sind **noch offen**. Die Übergangsansicht dient der Datenabnahme, nicht als endgültige Gestaltung.
 - Wenn zu einer Freitextfrage kein eindeutiger konfigurierter Skalenbezug besteht, bleibt sie eigenständig sichtbar. Eine Änderung von `text_parent` kann eine erneute Freitextfreigabe erfordern; keine heuristische Verknüpfung.
+
+## Etappe 2 – umgesetzt
+
+- Quantitative virtuelle Gruppen verwenden `organisation.report_units` und
+  `population.direct_invitations` mit wellenspezifischem exaktem Pfad und
+  Ausschluss der eigenen Leitung (auch 1000). Nur konsistente Gruppen ab
+  Mindestfallzahl sind als Bericht auswählbar; historische Punkte werden
+  ebenfalls pro Welle geprüft. In der übergeordneten Rücklauftabelle erscheinen
+  auch Gruppe ohne gültigen eigenen Bericht und Führungsteam getrennt.
+- Die OE-Auswahl kann nach Wechsel der Wellen aktualisiert werden. Dateinamen
+  virtueller Berichte enthalten den Namen ihrer übergeordneten OE; ein
+  virtuelles Paket umfasst nicht automatisch seine Geschwister/Eltern.
+- Unvollständig migrierte Besetzungsgrundlagen führen nicht zur Berechnung
+  einer Ersatzgrundmenge. Interne Zuordnungsprobleme sind in den Grundmengen
+  bzw. im Cockpit ersichtlich.
+- Teilnahmezahl und Einladungsgrundmenge stammen aus derselben Welle/Gruppe.
+  Kleine Teilnahme- und Einladungszahlen sind unterdrückt. Bei einem kleinen
+  rechnerischen Rest gegenüber der Gesamtsumme wird mindestens eine zusätzliche
+  Vergleichsgruppe (einschliesslich ihrer Chartwerte) unterdrückt. Eine
+  ergänzende Unterdrückung ist als «Nicht ausgewiesen» und nicht fälschlich als «Unter 5» markiert. Kleine Teilnehmendengruppen erscheinen als «Unter 5», die Quote als «Nicht ausgewiesen».
+  Dabei bleiben Führungsteam und virtuelle Gruppe bevorzugt erhalten, sofern
+  es eine reguläre Vergleichsgruppe gibt. Publizierte historische Quoten
+  behalten ihre eigene Definition. Die Schutzprüfung bezieht sich auf die
+  Angaben im jeweiligen Bericht; eine beliebige Kombination separater,
+  bereits verteilter Berichte oder sonstiges Zusatzwissen ist nicht kontrollierbar.
+- Reale Datenkopie: genaue direkte Gruppe, reguläres Supportteam ohne
+  Doppelzählung, Einladungen und Einzel-/Paketparität geprüft. Keine
+  produktiven Daten oder Berichte versioniert.
+- V5-Layout, kompakte Tabelle im neuen Überblick, Auswahl der Rücklauftabelle
+  als Folie und der vollständige Arbeitskopien-/Präsentationsexport bleiben
+  den Folgeetappen vorbehalten.
