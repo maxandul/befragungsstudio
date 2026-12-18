@@ -13,10 +13,14 @@
 <a class="ft-stat {{code}} {{'chosen' if filters.status==code}}" href="{{link(status=code if filters.status!=code else none,page=none,kind=none,target=none,scope=none,q=none,art=none)}}">
 <strong>{{counts[code]}}</strong> {{'Geprüft oder ohne Hinweis' if code=='ready' and current else label}}</a>
 {% endfor %}</div>
-<p class="hint">Die Zahlen umfassen Aussagen, sensible Quellen, Themen und Zusammenfassungen. Pflichtprüfungen zu Aussagen und Quellen schliessen die betroffenen Inhalte bis zur Klärung aus. Empfehlungen blockieren die Freigabe nicht.</p>
+<p class="hint">Prüfe zuerst markierte Originalantworten, dann die einzelnen Aussagen und zuletzt die Zusammenfassungen. Eine Empfehlung ist freiwillig. Nur HR kann Inhalte ausschliessen.</p>
+{% if counts.waiting %}<p class="notice">Bis HR über die markierten Originalantworten entscheidet, bleiben die davon abhängigen Aussagen zurückgestellt. <a href="{{link(kind='source',status='required',page=none,q=none,scope=none,target=none,art=none)}}">Originalantworten prüfen</a></p>{% endif %}
+{% if omitted %}<details class="panel"><summary>{{omitted|length}} Antworten ohne eigene Aussage ansehen</summary>
+<p>Hier hat die KI keinen eigenständigen Inhalt erkannt. Diese Antworten zählen separat.</p>
+{% for ref,reason in omitted.items() %}<blockquote><small>{{rev.snapshot.sources[ref].wording}}</small><p>{{rev.snapshot.sources[ref].text}}</p><small>{{reason}}</small></blockquote>{% endfor %}</details>{% endif %}
 <form class="panel ft-filter" method="get">
-<label>Suche<input type="search" name="q" value="{{filters.get('q','')}}" placeholder="Text, Kennung oder Prüfgrund"></label>
-{% for field,label,options in [('kind','Eintrag',types),('status','Prüfstatus',statuses),('scope','Berichtseinheit',rev.reports),('target','Frage oder Thema',rev.targets)] %}
+<label>Suche<input type="search" name="q" value="{{filters.get('q','')}}" placeholder="Text oder Prüfgrund"></label>
+{% for field,label,options in [('kind','Eintrag',types),('status','Status',statuses),('scope','Berichtseinheit',rev.reports),('target','Frage oder Thema',rev.targets)] %}
 <label>{{label}}<select name="{{field}}"><option value="">Alle</option>
 {% for k,title in options|dictsort(by='value') %}<option value="{{k}}" {{'selected' if filters.get(field)==k}}>{{title}}</option>{% endfor %}</select></label>
 {% endfor %}
@@ -27,7 +31,8 @@
 {% for row in rows %}
 <article>
 <div><span class="ft-tag {{row.status}}">{{'Ohne offene Prüfung' if current and row.status=='ready' else statuses[row.status]}}</span>
-{% if row.reason %}<p>{{row.reason}}</p>{% endif %}</div>
+{% if row.reason %}<p>{{row.reason}}</p>{% endif %}
+{% for ref in row.waiting %}<p><a href="{{link(edit='source',key=ref)}}">Originalantwort prüfen</a></p>{% endfor %}</div>
 <div><small>{{row.art or types[row.kind]}}{% if row.leadership %} · {{row.leadership}}{% endif %}{% if row.kind!='topic' %} · {{rev.targets[row.target]}}{% endif %}{% if row.sub %} · {{row.sub}}{% endif %}</small>
 <p><a href="{{link(edit=row.kind,key=row.key)}}">{{row.text}}</a></p></div>
 <div>{% if row.kind!='summary' %}{{scope_list(row.scopes)}}{% endif %}

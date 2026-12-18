@@ -3,8 +3,8 @@
 <link rel="stylesheet" href="{{url_for('static',filename='ft_review.css')}}">
 <div class="ft">
 <div class="ft-row">
-<a href="{{url_for('freitext_job',pid=p.id,jid=job.id)}}">← {{office}} · {{job.wave}} · Prüffassungen</a>
-<small>Fassung {{v.created}} · Stand {{v.revision}} · {{'Aktiv' if current else 'Archiviert' if v.state=='archived' else 'In Prüfung'}}</small>
+<a href="{{url_for('freitext_job',pid=p.id,jid=job.id)}}">← {{office}} · {{job.wave}} · Alle Auswertungen</a>
+<small>Import vom {{v.created}} · {{'Aktiv' if current else 'Archiviert' if v.state=='archived' else 'In Prüfung'}}</small>
 </div>
 {% block review %}{% endblock %}
 </div>

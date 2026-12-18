@@ -22,13 +22,13 @@
 {% for job in group.jobs %}
 {% if job.content_hash==group.content_hash and job.scope_hash==group.scope_hash %}
 {% set active.found=true %}
-<p><a class="button" href="{{url_for('freitext_job',pid=p.id,jid=job.id)}}">Auftrag öffnen</a> · {{job.versions}} Prüffassungen</p>
+<p><a class="button" href="{{url_for('freitext_job',pid=p.id,jid=job.id)}}">Auftrag öffnen</a> · {{job.versions}} importierte Auswertungen</p>
 {% else %}<p><a href="{{url_for('freitext_job',pid=p.id,jid=job.id)}}">Früherer Auftrag vom {{job.created}}</a> · Datenstand veraltet</p>{% endif %}
 {% endfor %}
 {% if not active.found and group.usable %}
-<p>Für Freitextberichte neu analysieren</p>
+<p>Bereite die Antworten für die KI vor. Du erhältst eine ZIP-Datei für das ganze Amt.</p>
 <form method="post"><input type="hidden" name="csrf" value="{{session.csrf}}"><input type="hidden" name="office" value="{{office}}">
-<label>Paketgrösse<select name="size">{% for key, size in sizes.items() %}<option value="{{key}}" {{'selected' if key=='standard'}}>{{size[0]}} · bis {{size[1]}} Antworten</option>{% endfor %}</select></label>
+<label>Antworten pro Teil des KI-Auftrags<select name="size">{% for key, size in sizes.items() %}<option value="{{key}}" {{'selected' if key=='standard'}}>{{size[0]}} · bis {{size[1]}} Antworten</option>{% endfor %}</select></label>
 <button>Gesamtauftrag vorbereiten</button></form>
 {% endif %}
 {% if group.direct_groups or group.issues %}

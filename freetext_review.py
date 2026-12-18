@@ -64,14 +64,15 @@ class Review:
             if case not in self.summaries:
                 self.pending[case] = 'Zusammenfassung und Beispiele fehlen'
             elif issue and not issue['resolved']:
-                self.pending[case] = issue['reason']
+                self.pending[case] = ('Die berücksichtigten Antworten haben sich geändert. Prüfe Text, Zahlen und Beispiele.'
+                                      if issue['reason']=='Belege oder Gewichtung geändert' else issue['reason'].replace('Geänderte Aussage in Gedanken ', 'Geänderte Aussage in Abschnitt '))
             elif self.bases[case] != basis(members):
                 self.pending[case] = 'Zusammensetzung der Aussagen hat sich geändert'
             else:
                 try:
                     check_summary(summary_key(case), self.summaries[case], members)
                 except ValueError:
-                    self.pending[case] = 'Belege oder Beispiele sind nicht mehr zulässig'
+                    self.pending[case] = 'Einzelne Aussagen oder Beispiele sind weggefallen. Prüfe die Auswahl.'
         self.held = {case[0] for case in self.pending}
         self.ready = set(self.reports) - self.held
 
@@ -106,7 +107,7 @@ class Review:
     def task(self, kind, key, text, target, scopes, pending=None):
         flag = self.flags.get((kind,key))
         status, reason = 'ready', ''
-        excluded = False
+        waiting = []
         if kind == 'summary':
             if pending:
                 status, reason = 'required', pending
@@ -114,12 +115,26 @@ class Review:
             status = 'required' if flag['required'] else 'recommended'
             reason = flag['reason']
         elif (kind == 'statement' and self.statements[key]['hidden']) or (flag and flag['resolved']==2):
-            status, reason, excluded = 'excluded','Ausgeschlossen',True
+            status = 'excluded'
+            reason = 'HR hat diese Antwort für alle Aussagen ausgeschlossen.' if kind=='source' else 'HR hat diese Aussage ausgeblendet.'
         row = self.statements.get(key,{}) if kind == 'statement' else {}
-        if kind == 'statement' and not excluded and status != 'required':
-            if not any(key in self.cases.get((scope,target),{}) for scope in scopes):
-                status, reason = 'excluded','Keine freigegebene Quelle'
-        return dict(kind=kind,key=key,text=text,target=target,scopes=scopes,status=status,
+        if kind == 'statement' and status != 'excluded':
+            blocked = {ref:self.flags['source',ref] for ref in row['refs']
+                       if ('source',ref) in self.flags and self.flags['source',ref]['resolved']!=1}
+            waiting = [ref for ref,f in blocked.items() if not f['resolved']]
+            if len(blocked)==len(row['refs']):
+                if waiting:
+                    note = 'Erst über die zugehörige Originalantwort entscheiden.'
+                    if status != 'required':
+                        status = 'waiting'
+                else:
+                    note = 'HR hat alle zugehörigen Originalantworten ausgeschlossen.'
+                    if status != 'required':
+                        status = 'excluded'
+                reason = (note + ' ' + reason).strip()
+            elif blocked:
+                reason = (reason + ' Ein Teil der Originalantworten wird aktuell nicht mitgezählt.').strip()
+        return dict(kind=kind,key=key,text=text,target=target,scopes=scopes,status=status,waiting=waiting,
                     reason=reason,art=row.get('kind',''),leadership=row.get('leadership',''),
                     sub=self.topics.get(row.get('subtopic'),{}).get('label',''))
 
@@ -155,12 +170,12 @@ def edit(c, before, kind, key, change):
         if flag and flag['resolved']==2 and not hidden:
             check(change['reviewed'], 'Bitte die erneute Freigabe ausdrücklich bestätigen.')
         if change['body'] != row['body']:
-            check(change['supported'], 'Bestätige, dass alle Originalantworten die neue Formulierung tragen.')
+            check(change['supported'], 'Du hast den Wortlaut geändert. Vergleiche ihn mit den Originalantworten und bestätige das Kästchen unter dem Text.')
         c.execute('''UPDATE ft_statements SET body=?, target=?, subtopic=?, kind=?, leadership=?, hidden=?
                      WHERE version=? AND id=?''',
                   (change['body'],change['target'],sub,change['kind'],change['leadership'],hidden,v,key))
     elif kind == 'source':
-        check(change['decision'] in ('clear','exclude'), 'Bitte über die sensible Quelle entscheiden.')
+        check(change['decision'] in ('clear','exclude'), 'Bitte entscheide, ob diese Originalantwort berücksichtigt werden soll.')
         c.execute("""UPDATE ft_reviews SET resolved=? WHERE version=? AND object_type='source'
                      AND object_id=?""",(1 if change['decision']=='clear' else 2,v,key))
     elif kind == 'topic':
@@ -202,9 +217,12 @@ def simulate(c, before, kind, key, change):
         elif kind == 'summary':
             action = 'Zusammenfassung bestätigt'
         elif len(old)<THRESHOLD:
-            reason = 'Neu ab 17 Aussagen'
+            reason = 'Ab 17 Aussagen braucht es eine Zusammenfassung mit Beispielen.'
         elif old != new:
-            reason = 'Belege oder Gewichtung geändert'
+            if old.keys() != new.keys():
+                reason = 'Aussagen sind hinzugekommen oder weggefallen. Prüfe den Text und die Beispiele.'
+            else:
+                reason = 'Andere Antworten zählen jetzt mit. Prüfe, ob der Text und die Personenzahlen noch stimmen.'
         elif kind == 'statement' and summary:
             prior = before.statements[key]
             classification_changed = any(prior[k] != change[k] for k in ('kind','leadership'))
@@ -212,7 +230,7 @@ def simulate(c, before, kind, key, change):
             content = prior['body'] != change['body'] or meaning
             positions = linked(summary,key)
             if content and positions:
-                reason = 'Geänderte Aussage in Gedanken ' + ', '.join(map(str,positions))
+                reason = 'Geänderte Aussage in Abschnitt ' + ', '.join(map(str,positions))
             # Examples reference the live wording. Editing that wording alone
             # requires no new decision about an unrelated thought.
             if meaning and key in summary['beispiele']:

@@ -7,13 +7,15 @@ import json
 from flask import abort, flash, redirect, render_template, request, url_for
 
 from freetext_review import Review, simulate
-from freetext_rules import KINDS, check, read_json
+from freetext_history import summary_changes
+from freetext_rules import KINDS, check, check_summary, read_json
 from text_analysis import digest
 
 
-STATUS = {'required':'Prüfung erforderlich','recommended':'Prüfung empfohlen',
-          'ready':'Bereit zur Freigabe','excluded':'Ausgeschlossen'}
-TYPES = {'statement':'Aussage','source':'Sensible Quelle','summary':'Zusammenfassung','topic':'Thema'}
+STATUS = {'required':'Prüfung erforderlich','waiting':'Antwort noch zu prüfen',
+          'recommended':'Prüfung empfohlen',
+          'ready':'Keine Prüfung offen','excluded':'Durch HR ausgeschlossen'}
+TYPES = {'statement':'Aussage','source':'Originalantwort','summary':'Zusammenfassung','topic':'Thema'}
 
 
 def parse_change(kind, form):
@@ -24,7 +26,7 @@ def parse_change(kind, form):
           'Unzulässige Bearbeitung. Die Originalquellen sind unveränderlich.')
     values = {k:form.get(k,'').strip().replace('\r\n','\n') for k in fields}
     if kind=='summary':
-        check(values['confirmed']=='on','Bitte die inhaltliche Deckung der Gedanken bestätigen.')
+        check(values['confirmed']=='on','Bitte bestätige unten, dass Text, Zahlen und Beispiele zu den ausgewählten Aussagen passen.')
         return read_json(values['summary'].encode())
     for field in ('reviewed','supported','meaning'):
         if field in values:
@@ -48,7 +50,7 @@ def filter_tasks(tasks, review, args):
             text.extend(t['text'] for t in summary.get('gedanken',[]))
         return query in ' '.join(text).casefold()
     return sorted(filter(matches,tasks),key=lambda r:(list(STATUS).index(r['status']),
-                  list(TYPES).index(r['kind']),r['text'].casefold(),r['key']))
+                  ('source','statement','summary','topic').index(r['kind']),r['text'].casefold(),r['key']))
 
 
 def register(app, db, project, bundles):
@@ -79,6 +81,8 @@ def register(app, db, project, bundles):
             counts = Counter(t['status'] for t in tasks)
             common = dict(p=p,tab='texts',job=job,v=version,rev=rev,counts=counts,current=current,
                           active=active,revision=revision,link=link,types=TYPES,statuses=STATUS,
+                          undecided=sum(1 for (k,_),f in rev.flags.items() if k in ('source','statement')
+                                        and f['required'] and not f['resolved']),
                           kinds=KINDS,filters=filters,office=group['label'])
             kind, key = args.get('edit'), args.get('key','')
             if not kind:
@@ -88,20 +92,64 @@ def register(app, db, project, bundles):
                 pages = max(1,(len(rows)+24)//25)
                 page = max(1,min(pages,args.get('page',1,type=int)))
                 return render_template('ft_review.html',**common,rows=rows[(page-1)*25:page*25],
-                                       matches=len(rows),page=page,pages=pages)
+                                       matches=len(rows),page=page,pages=pages,
+                                       omitted=json.loads(version['original'])['ausgelassen'])
             task = next((t for t in tasks if t['kind']==kind and t['key']==key),None)
             if not task and kind!='release':
                 abort(404)
+
+            def editor(draft=None, error=''):
+                draft = draft or {}
+                context = dict(error=error,draft=draft,task=task,kind=kind,key=key,flag=rev.flags.get((kind,key)))
+                if kind in ('source','statement'):
+                    refs = [key] if kind=='source' else rev.statements[key]['refs']
+                    originals = {tuple(r['key']):r for r in group['sources']}
+                    context['originals'] = [(ref,originals[tuple(rev.snapshot['sources'][ref]['key'])])
+                                            for ref in refs]
+                if kind=='summary':
+                    case = tuple(key.split('/'))
+                    context['summary'] = rev.summaries.get(case,dict(gedanken=[],beispiele=[]))
+                    if draft and draft.get('summary'):
+                        try:
+                            proposed = read_json(draft['summary'].encode())
+                            check_summary(key,proposed,rev.cases[case])
+                            context['summary'] = proposed
+                        except ValueError:
+                            pass
+                    history = summary_changes(c,rev,case,json.loads(version['original']))
+                    context['history'] = history
+                    changed = {entry['id']:entry['notes'] for entry in history['changes']}
+                    # Use local ordinal numbers for distinct counts within this editor.
+                    numbers = {}
+                    context['members'] = {}
+                    for sid, refs in rev.cases[case].items():
+                        ids = {rev.sources[ref]['person'] for ref in refs}
+                        context['members'][sid] = dict(
+                            body=rev.statements[sid]['body'], persons=len(ids), note=changed.get(sid,''),
+                            people=[numbers.setdefault(person,len(numbers)) for person in sorted(ids)],
+                            url=link(edit='statement',key=sid))
+
+                return render_template('ft_edit.html',**common,**context), 400 if error else 200
+
             if request.method=='POST':
                 check(request.form.get('revision')==revision,
-                      'Die Fassung wurde inzwischen geändert. Öffne die Prüfung erneut.')
-                change = parse_change(kind,request.form)
+                      'Die Auswertung hat sich inzwischen geändert. Öffne die Prüfung erneut.')
                 if kind=='release':
-                    check(not current,'Diese Fassung ist bereits aktiv.')
+                    change = parse_change(kind,request.form)
+                    check(not current,'Diese Auswertung ist bereits aktiv.')
                     check(rev.ready,'Keine Berichtseinheit ist bereit.')
                     effects = []
                 else:
-                    effects = simulate(c,rev,kind,key,change)
+                    if 'back' in request.form and 'confirm' not in request.form:
+                        return editor(request.form)
+                    try:
+                        change = parse_change(kind,request.form)
+                        effects = simulate(c,rev,kind,key,change)
+                    except ValueError as error:
+                        c.rollback()
+                        if 'confirm' in request.form:
+                            raise
+                        return editor(request.form,str(error))
                 signature = hmac.new(app.secret_key.encode(),
                     digest([revision,kind,key,change,effects]).encode(),sha256).hexdigest()
                 if 'confirm' not in request.form:
@@ -122,21 +170,8 @@ def register(app, db, project, bundles):
                 c.execute('INSERT INTO ft_changes(version,revision,changes) VALUES(?,?,?)',
                           (vid,version['revision']+1,json.dumps(dict(kind=kind,key=key,change=change))))
                 flash('Die gültigen Berichtseinheiten sind freigegeben.' if kind=='release'
-                      else 'Änderung gespeichert. Die betroffenen Fälle wurden neu berechnet.')
+                      else 'Änderung gespeichert. Offene Zusammenfassungen findest du unter «Prüfung erforderlich».')
                 return redirect(link(),code=303)
             if kind=='release':
                 return redirect(link())
-            context = dict(task=task,kind=kind,key=key,flag=rev.flags.get((kind,key)))
-            if kind in ('source','statement'):
-                refs = [key] if kind=='source' else rev.statements[key]['refs']
-                originals = {tuple(r['key']):r for r in group['sources']}
-                context['originals'] = [(ref,originals[tuple(rev.snapshot['sources'][ref]['key'])])
-                                        for ref in refs]
-            if kind=='summary':
-                case = tuple(key.split('/'))
-                context['summary'] = rev.summaries.get(case,dict(gedanken=[],beispiele=[]))
-                context['members'] = {k:dict(body=rev.statements[k]['body'],
-                                         persons=len({rev.sources[r]['person'] for r in refs}),
-                                         url=link(edit='statement',key=k))
-                                      for k,refs in rev.cases[case].items()}
-            return render_template('ft_edit.html',**common,**context)
+            return editor()

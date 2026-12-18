@@ -1,12 +1,12 @@
 {% extends 'base.html' %}
 {% block content %}
 <p><a href="{{url_for('freitext',pid=p.id,focus_wave=job.wave)}}">← Zur Welle</a></p>
-<h2>{{job.wave}} · Auftrag {{job.id[:8]}}</h2>
+<h2>{{job.wave}} · KI-Auftrag vom {{job.created}}</h2>
 {% if stale %}<p class="notice">Die Grundlage hat sich geändert. Dieser Auftrag ist veraltet.</p>{% endif %}
-{% if versions %}<section class="panel"><h3>Prüffassungen</h3>
-{% for v in versions %}<p>{{v.created}} · {{v.statements}} Aussagen · {{v.summaries}} Zusammenfassungen · {{v.pending}} Pflichtprüfungen · {{'Aktiv' if v.state=='approved' else 'Archiviert' if v.state=='archived' else 'In Prüfung'}}
+{% if versions %}<section class="panel"><h3>Importierte Auswertungen</h3>
+{% for v in versions %}<p>{{v.created}} · {{v.statements}} Aussagen · {{v.summaries}} Zusammenfassungen · {{v.pending}} offene Entscheidungen · {{'Aktiv' if v.state=='approved' else 'Archiviert' if v.state=='archived' else 'In Prüfung'}}
 {% if not stale %}<a class="button secondary small" href="{{url_for('freitext_review',pid=p.id,jid=job.id,vid=v.id)}}">Prüfübersicht öffnen</a>{% endif %}</p>{% endfor %}
-<p>Der Import gibt keine Inhalte für Berichte frei.</p></section>{% endif %}
+<p>Öffne die Prüfübersicht, um die Auswertung zu prüfen und freizugeben.</p></section>{% endif %}
 {% if not stale %}
 <form class="panel" method="post" action="{{request.path}}?page={{page}}">
 <input type="hidden" name="csrf" value="{{session.csrf}}"><input type="hidden" name="revision" value="{{revision}}">

@@ -42,3 +42,13 @@
 .ft li+li{margin-top:6px}
 @media(max-width:900px){.ft-filter,.ft-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.ft-list article{grid-template-columns:1fr;gap:10px}.ft-stat{padding:10px;font-size:14px}.ft .panel{padding:16px}.ft .formgrid{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:520px){.ft-filter{grid-template-columns:1fr}.ft-filter label:first-child{grid-column:auto}.ft-choices label{flex-wrap:wrap}.ft fieldset{padding:10px}}
+.ft .waiting{--ink:#185579;--wash:#e6f4ff}
+.ft .check[hidden],.ft [hidden]{display:none!important}
+.ft .ft-decision{border-left:4px solid #a96600;background:#fff7df;padding:12px;gap:10px}
+.ft .ft-change{background:#fff7df;border-left-color:#a96600}
+.ft fieldset{border:1px solid var(--line);margin:18px 0}
+.ft fieldset .ft-evidence{padding:12px 18px;background:#f4f7fa;border-radius:6px;margin:10px 0}
+.ft .ft-evidence ul{padding-left:18px}
+.ft .ft-evidence small{display:block}
+.ft .ft-evidence li{margin:10px 0}
+@media(min-width:901px){.ft-stats{grid-template-columns:repeat(5,minmax(0,1fr))}}

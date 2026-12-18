@@ -49,17 +49,27 @@ Ein eigenes Thema hat ein leeres `ziel`. Im Beispiel nennen Q3 und Q4 aus unters
 - `quellen` enthält mindestens eine gültige Quellenkennung, jede höchstens einmal je Aussage. Verwende hier weder Personen- noch Fragekennungen.
 - Ohne Prüfbedarf bleiben `pruefung` und `grund` leer. Sonst wähle einen Wert aus der Tabelle und benenne den konkreten Grund kurz und ohne identifizierende Details.
 
+### Wann braucht es HR?
+
+Der Regelfall ist `"pruefung":"","grund":""`. Du kannst HR auf einen konkreten Entscheid aufmerksam machen. Über einen Ausschluss entscheidet ausschliesslich HR. Beurteile zuerst die möglichst präzise, anonymisierte Aussage, dann das noch bestehende Risiko.
+
+1. Prüfe Frage, Antwort und Gegenstand. Bewahre den Fachbegriff der Frage, benannte Organisationseinheiten und Kürzel einschliesslich Ausnahmen. Eine kritisierte Organisationseinheit ist kein Personenname. Keine Prüfung allein wegen einer konkreten Stelle, einer Kritik oder eines persönlichen Erlebnisses.
+2. Ist der Gedanke verständlich, aber der Bezug bleibt trotz Frage offen, ergänze bei Bedarf einen knappen neutralen Klammerhinweis gemäss Sprachregeln. Erfasse die Aussage regulär. Fehlende Details veranlassen keine HR-Aufgabe. Erfinde keine Präzisierung.
+3. Entferne unnötige persönliche Einzelheiten. Prüfe, ob noch eine konkrete Person anhand der verbleibenden Merkmale erkennbar wäre und was dadurch über sie bekannt würde. Die theoretische Möglichkeit eines Rückschlusses reicht nicht. Mache weder aus einer Einzelmeinung eine allgemeine Erfahrung noch aus einer Selbstbeschreibung eine pauschale Freigabe.
+4. Verwende einen Prüfhinweis nur, wenn HR tatsächlich etwas entscheiden kann. Formuliere im Feld `grund` eine kurze konkrete Prüffrage ohne identifizierende Details. Nenne die verbleibende Schwierigkeit und eine mögliche Entscheidung.
+
 | prüfung | Wann | Wirkung |
 |---|---|---|
-| empfohlen | Unsichere Zuordnung oder Formulierung ohne konkretes Identifikationsrisiko | Aussage bleibt berücksichtigt |
-| erforderlich | Widersprüchliche Zuordnung oder konkretes Risiko eines Rückschlusses auf eine Person | Aussage bis zur HR-Prüfung gesperrt |
-| sensibel | Der Inhalt selbst erfordert Schutz | Ganze Aussage bis zur HR-Freigabe gesperrt |
+| empfohlen | Zwei fachlich plausible Zuordnungen mit unterschiedlichen Folgen lassen sich anhand der Frage nicht entscheiden. Nenne die Alternativen. | Wird berücksichtigt |
+| erforderlich | Ein konkreter, auch nach Reduktion noch erkennbarer Personenbezug erfordert einen Entscheid zur Formulierung oder eine wesentliche Zuordnung ist widersprüchlich. | Aussage wartet auf HR |
+| sensibel | Die verbleibende Aussage legt beispielsweise private Informationen oder schwerwiegende Vorwürfe über eine erkennbare Person offen. | Aussage wartet auf HR |
 
-Unterschiedliche Meinungen sind zulässig. Ein inhaltlicher Gegensatz zwischen zwei Antworten ist allein kein Prüfgrund. Wähle bei konkretem Schutzbedarf immer die sperrende Kennzeichnung, auch wenn die inhaltliche Zuordnung zusätzlich unsicher ist.
+Unterschiedliche Meinungen allein sind kein Prüfgrund. Bei konkretem Schutzbedarf hat der Schutz Vorrang. Wenn HR die Originalantwort nochmals lesen müsste, um denselben Mangel an Details festzustellen, entfällt die Prüfaufgabe.
 
 ### `sensible_quellen` und `ausgelassen`
 
-- Betrifft das Risiko eine ganze Originalantwort, trage ihre Kennung mit Grund in `sensible_quellen` ein, etwa `{"Q7":"Einzelfall mit erkennbarer Person"}`. Dieser Beleg entfällt überall. Eine unkritische gemeinsame Aussage bleibt nur mit den übrigen tragenden Belegen verwendbar. Betrifft das Risiko auch die gemeinsame Formulierung, sperre die Aussage selbst. Keine geschützten Einzelheiten in Titel, Unterthemen, Gründe oder Zusammenfassungen übernehmen.
+- Markiere bevorzugt nur die betroffene Aussage. `sensible_quellen` bleibt normalerweise leer. Nur wenn **jede Verwendung der gesamten Antwort** ein eigenständiges Risiko darstellt, trage ihre Kennung mit Grund dort ein. Dadurch entfällt dieser Beleg vorläufig überall, auch für andere Aussagen. Bestehen unabhängig nutzbare Gedanken, halte sie ohne diese Sperre fest. Markiere Quelle und Aussage nur bei zwei voneinander unabhängigen Risiken. Keine geschützten Details in Titel, Prüfgründe, Beispiele oder Zusammenfassungen übernehmen.
+- Verwende `ausgelassen` nie für Kritik, persönliche Erfahrungen, knappe inhaltliche Urteile oder unklare, aber erkennbare Gedanken. Auch bei einem Verweis auf eine andere Antwort ist jeder eigenständige Zusatz zu erfassen.
 - Trage eine ganz unergiebige Antwort mit konkretem Grund in `ausgelassen` ein, etwa `{"Q9":"Verneint die Frage nach weiteren Anmerkungen"}`. Jede Quelle muss entweder mindestens eine Aussage belegen **oder** begründet ausgelassen sein. Eine Markierung als sensible Quelle allein erfüllt diese Pflicht nicht.
 - Lass `zusammenfassungen` beim ersten Durchgang leer. Speichere die gesamte Analyse, bevor du die Fälle berechnest.
 
@@ -80,8 +90,8 @@ Dies ist ein separater Ausschnitt zu einer Sitzungsfrage F3 mit mindestens 17 Au
 
 ## 5 · Gegenprobe und Rückgabe
 
-1. Führe `python pruefen.py kontrollieren` aus. Prüfe die Fundstellen in `kontrolle.json` gegen die Quellen und die Sprachregeln. Die Gedanken sind ab 1 nummeriert. `personen_hinter_verweisen` zählt die verschiedenen Personen hinter den verknüpften Aussagen. Es sagt nichts darüber aus, ob alle den vollständigen Satz stützen oder weitere Belege fehlen. Die Hinweise sind Suchhilfen. Prüfe auch alle übrigen Aussagen und Zusammenfassungen selbst. Eine technisch gültige Datei kann inhaltlich falsch sein.
-2. Gehe die Schlussprüfung in **SPRACHREGELN.md** durch. Korrigiere Fehler, wiederhole bei Bedarf Schritt 4 und die Gegenprobe.
+1. Führe `python pruefen.py kontrollieren` aus. Prüfe die Fundstellen in `kontrolle.json` gegen die Quellen und die Sprachregeln. Die Gedanken sind ab 1 nummeriert. `personen_hinter_verweisen` zählt die verschiedenen Personen hinter den verknüpften Aussagen. Es sagt nichts darüber aus, ob alle den vollständigen Satz stützen oder weitere Belege fehlen. Die Hinweise sind Suchhilfen für deine eigene Korrektur. Bei einem fehlenden Kürzel prüfe die gesamte Antwort. Ergänze keine Personennamen oder Initialen. Erzeuge aus diesen Hinweisen keine automatischen HR-Aufgaben. Prüfe auch alle übrigen Aussagen und Zusammenfassungen selbst. Eine technisch gültige Datei kann inhaltlich falsch sein.
+2. Vergleiche alle Einträge mit Prüfhinweis, alle sensiblen Quellen und alle Auslassungen nochmals einzeln mit dem Original. Bei jedem Eintrag in `sensible_quellen` kontrolliere alle davon betroffenen Aussagen. Prüfe, ob eine engere Markierung genügt. Vergleiche zusätzlich alle benannten Einheiten und Ausnahmen mit den Texten. Gehe die Schlussprüfung in **SPRACHREGELN.md** durch. Korrigiere Fehler, wiederhole bei Bedarf Schritt 4 und die Gegenprobe.
 3. Führe `python pruefen.py abschliessen` aus. Liefere erst nach erfolgreichem Lauf ausschliesslich das frisch erzeugte **Ergebnis.zip** mit `analyse.json` und `zahlen.json`. Lass das Programm die Zahlen berechnen. Verpacke nichts selbst. Gib weder Originalantworten noch Arbeitsdateien im Chat wieder.
 
 Wenn du die Dateien nicht verarbeiten oder Python nicht ausführen kannst, melde die konkrete Einschränkung. Gib keine unvollständige Analyse als fertiges Ergebnis aus.
