@@ -69,3 +69,29 @@ Die Gestaltungsreferenz und reale Daten bleiben ausserhalb des öffentlichen Rep
 - V5-Layout, kompakte Tabelle im neuen Überblick, Auswahl der Rücklauftabelle
   als Folie und der vollständige Arbeitskopien-/Präsentationsexport bleiben
   den Folgeetappen vorbehalten.
+
+## Etappe 3 – umgesetzt
+
+- Ein gemeinsames Offline-Layout für Vorschau, HTML und Berichtspaket.
+  Überblick mit drei Kennzahlen und aufklappbarem Rücklauf (inklusive
+  Direktunterstellten), thematisch geordneten quantitativen Fragen,
+  Zustimmungsbalken, Mittelwert, gültigem n, Verlauf und Veränderung.
+  Mehrfachauswahl und optionale redaktionelle Texte bleiben sichtbar.
+- Die Veränderung bezieht sich auf die direkt vorherige ausgewählte Welle
+  und wird nur bei vergleichbarer Skala und Zustimmungsschwelle berechnet.
+  Geänderter Wortlaut wird markiert. Fehlende aktuelle Ergebnisse werden
+  nicht durch historische Ergebnisse ersetzt.
+- Getrennte Vertiefungsansicht, direkte Sprunglinks zu Einzelfragen,
+  bestehende Themen-/OE-Diagramme und optionale Konfidenzintervalle.
+  Verlaufsfenster von fünf Wellen im Überblick und sechs in der Vertiefung,
+  mit Navigation zu älteren Wellen. Fehlende Verlaufspunkte bleiben Lücken.
+  Die bestehenden PNG-/ZIP- und Druckpfade bleiben erhalten.
+- Die Freitext-Übergangsansicht folgt den quantitativen Übersichten;
+  ihre vollständige Überarbeitung ist Etappe 4. Folienauswahl,
+  Arbeitskopie und persistente Präsentationsoptionen folgen in Etappe 5.
+- 163 automatisierte Tests erfolgreich, darunter Referenzwellenlogik,
+  Navigation, Wellenfenster und bestehende Exportregressionen.
+  Lokale HTML-Erzeugung für AFM und AFA erfolgreich; Sprungziele und eindeutige
+  IDs geprüft. Die visuelle Browserabnahme konnte nicht durchgeführt
+  werden, da keine lauffähige Chromium-Installation verfügbar war.
+  Layout, Diagrammgrössen und Druckdarstellung sind noch visuell zu prüfen.

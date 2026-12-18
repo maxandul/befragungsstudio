@@ -992,6 +992,8 @@ def create_app(instance=None):
         themes=dict(sorted(themes.items(),key=lambda item:(theme_order.get(item[0],len(theme_order)),item[0])))
         overviews=topic_overviews(cards,ctx['reference_wave'],
                                   overview_groups=json.loads(ctx['p']['config']).get('overview_groups'))
+        from report_overview import overview_cards
+        overview_models=overview_cards(cards,ctx['selected'],ctx['reference_wave'])
         chart_library=(ROOT/'static/vendor/chart.umd.js').read_text(encoding='utf-8')
         chart_renderer=(ROOT/'static/report-charts.js').read_text(encoding='utf-8')
         payload=dict(project=ctx['p']['name'],unit=ctx['display_unit'],
@@ -999,6 +1001,9 @@ def create_app(instance=None):
                      selected=ctx['selected'],reference_wave=ctx['reference_wave'])
         html=render_template('report.html',**ctx,report_icon=report_icon,cards=cards,chart_library=chart_library,
                              chart_renderer=chart_renderer,chart_payload=payload,freitext=freitext,
+                             overview_models=overview_models,
+                             layout_css=(ROOT/'static/report-v5.css').read_text(encoding='utf-8'),
+                             layout_script=(ROOT/'static/report-v5.js').read_text(encoding='utf-8'),
                              auto_zip=request.args.get('zip')=='1',themes=themes,overviews=overviews,
                              standalone=bool(request.args.get('download')),
                              app_url=request.url_root.rstrip('/')+url_for('view_results',pid=pid)+'?'+request.query_string.decode())

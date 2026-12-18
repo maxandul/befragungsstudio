@@ -97,11 +97,18 @@
 
   function config(card, metric = 'mean', layout = 'screen', view = 'history') {
     const scale = card.rows[0].type === 'scale', latest = card.rows[card.rows.length - 1];
+    // Keep the reference metadata for child comparisons and multiple choice.
+    // Missing waves are gaps, never numerical zero or substituted historical values.
+    if(scale && view==='history' && window.reportWaveWindow){
+      const waves=window.reportWaveWindow('detail');
+      if(waves.length)card={...card,rows:waves.map(w=>card.rows.find(r=>r.wave===w) ||
+          {wave:w,n:null,mean:null,top2:null,wording:null})};
+    }
     const small = layout === 'half', exporting = layout !== 'screen', top = metric === 'top2';
     const manyOptions=!scale && Object.keys(latest.counts).length>10;
     const fontSize = exporting ? (manyOptions ? (small ? 14 : 18) : (small ? 22 : 25)) : 14;
     const options=Object.entries(latest.counts || {}).sort((a,b)=>b[1]-a[1] || a[0].localeCompare(b[0],'de'));
-    const labels = scale ? card.rows.map(r => wrap(`${r.wave} · n=${r.n}`, small ? 17 : 29))
+    const labels = scale ? card.rows.map(r => wrap(`${r.wave} · n=${r.n ?? '–'}`, small ? 17 : 29))
       : options.map(([s]) => wrap(s, manyOptions ? (small ? 37 : 60) : (small ? 22 : (exporting ? 38 : 35))));
     const values = scale ? card.rows.map(r => top ? r.top2 : r.mean)
       : options.map(([,n]) => 100 * n / latest.n);
@@ -114,7 +121,11 @@
         data: children ? card.children.map(r => top ? r.top2 : r.mean) : values,
         borderColor:'#0070b4',backgroundColor:'#0070b4',borderWidth:3,
         pointRadius:exporting ? 7 : 5,pointHoverRadius:7,tension:0,maxBarThickness:30,
-        showLine:!children}];
+        showLine:!children,
+        ...(scale && !children ? {spanGaps:false,segment:{borderDash:ctx=>{
+          const a=card.rows[ctx.p0DataIndex],b=card.rows[ctx.p1DataIndex];
+          return a?.wording&&b?.wording&&a.wording!==b.wording?[5,4]:undefined;
+        }}} : {})}];
     if (scale && document.getElementById('show-comparisons')?.checked !== false) {
       (card.comparisons || []).filter(comparisonVisible).forEach(comp => datasets.push({id:comp.kind || comp.label,
         label:comp.label + (exporting ? ' · n=' + (children ? [latest] : card.rows).map(row=>comp.rows.find(r=>r.wave===row.wave)?.n ?? '–').join('/') : ''),
@@ -170,7 +181,7 @@
     // Rotated squares and triangles extend beyond their radius at scale endpoints.
     // Explicit scale limits otherwise cause Chart.js to clip them at the axis.
     const markerPadding=Math.ceil((exporting ? 9 : 6)*Math.SQRT2+3);
-    const series = view === 'history' ? [...payload.selected].reverse().map(wave=>({id:'wave-'+wave,label:wave,
+    const series = view === 'history' ? [...(window.reportWaveWindow?.('detail') || payload.selected)].reverse().map(wave=>({id:'wave-'+wave,label:wave,
         rows:cards.map(card=>card.rows.find(r=>r.wave===wave))}))
       : [{id:'selected',label:payload.unit,rows:cards.map(card=>card.rows.find(r=>r.wave===overview.reference_wave))},
         ...[...new Set(cards.flatMap(c=>c.children.map(r=>r.unit)))].map(unit=>({id:'child-'+unit,label:unit,
@@ -409,6 +420,7 @@
       });
       drawOverviews();
       for (const id of ['report-metric','show-comparisons','show-parent','show-total']) document.getElementById(id)?.addEventListener('change',()=>{redrawOpenQuestions();drawOverviews();});
+      document.addEventListener?.('report-wave-window',event=>{if(event.detail==='detail'){redrawOpenQuestions();drawOverviews();}});
       document.getElementById('show-ci')?.addEventListener('change',()=>{
         redrawOpenQuestions();
         const note=document.getElementById('ci-note');if(note)note.hidden=!intervalsEnabled();

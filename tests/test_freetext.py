@@ -85,7 +85,7 @@ class AnalysisTests(unittest.TestCase):
         for arg in ['1','10','bad','']:
             response = self.client.get('/p/1/report?focus_wave=W&min_n='+arg)
             self.assertEqual(response.status_code,200)
-            self.assertIn('n &lt; 5', response.text)
+            self.assertIn('Unter 5', response.text)
 
     def add_invitations(self):
         # A has six direct invitees, its own head and a team including the team head.
