@@ -1,3 +1,4 @@
+from v5_helpers import participation as report_participation, rows as participation_rows
 import io
 import json
 import re
@@ -107,13 +108,13 @@ class OrganisationReportTests(unittest.TestCase):
         for extra in ('','&download=1'):
             report,after=self.payload('oe='+area+extra)
             self.assertEqual(before['cards'],after['cards'])
-            self.assertIn('<tr><td>2024</td><td>–</td><td>–</td><td>90.0 %<br><small>'+note,report.text)
-            self.assertIn('<tr><td>2026</td><td>2</td><td>2</td><td>100.0 %',report.text)
+            self.assertIn(['2024','–','–','90.0 % · '+note],participation_rows(report.text))
+            self.assertTrue(any(r[:3]==['2026', '2', '2'] and r[3].startswith('100.0 %') for r in participation_rows(report.text)))
         settings=self.client.get('/p/1/results?oe='+area)
         self.assertEqual(settings.status_code,200)
         self.assertNotIn('90.0 %',settings.text)
         report=self.client.get('/p/1/report?focus_wave=2024&oe='+self.node('Amt','AFA')['id'])
-        self.assertIn('<tr><td>A</td><td>–</td><td>–</td><td>90.0 %',report.text)
+        self.assertTrue(any(r[:3]==['A', '–', '–'] and r[3].startswith('90.0 %') for r in participation_rows(report.text)))
         suppressed=self.client.get('/p/1/report?focus_wave=2024&min_n=3&oe='+self.node('Amt','AFA')['id'])
         self.assertNotIn('90.0 %',suppressed.text)
         with self.db() as c:
@@ -127,8 +128,8 @@ class OrganisationReportTests(unittest.TestCase):
                       (1,'2024','Bereich','A','omit',None,'Historische Quote nicht vergleichbar.'))
         report,after=self.payload('oe='+area)
         self.assertEqual(before['cards'],after['cards'])
-        self.assertIn('<tr><td>2024</td><td>2</td><td>–</td><td>–<br><small>Historische Quote nicht vergleichbar.',report.text)
-        self.assertIn('<tr><td>2026</td><td>2</td><td>2</td><td>100.0 %',report.text)
+        self.assertTrue(any(r[:3]==['2024', '2', '–'] and r[3].startswith('– · Historische Quote nicht vergleichbar.') for r in participation_rows(report.text)))
+        self.assertTrue(any(r[:3]==['2026', '2', '2'] and r[3].startswith('100.0 %') for r in participation_rows(report.text)))
 
     def test_historical_rate_requires_valid_percentage_and_definition(self):
         for mode,rate,note in [('published',101,'Quelle'),('published',None,'Quelle'),('published',90,''),('omit',90,'Quelle')]:
@@ -145,20 +146,20 @@ class OrganisationReportTests(unittest.TestCase):
             c.execute('INSERT INTO organisation_history VALUES(?,?)',('2026-01-01',json.dumps(self.entries)))
         for query in ('', 'download=1'):
             report,_=self.payload(query)
-            participation=report.text.split('id="participation"',1)[1].split('</section>',1)[0]
-            self.assertIn('<tr><td>A</td><td>2</td><td>2</td><td>100.0 %</td></tr>',participation)
+            participation=participation_rows(report.text)
+            self.assertIn(['A', '2', '2', '100.0 %'], participation)
         report,_=self.payload('oe='+self.node('Bereich','A')['id'])
-        participation=report.text.split('id="participation"',1)[1].split('</section>',1)[0]
-        self.assertIn('<tr><td>2026</td><td>2</td><td>2</td><td>100.0 %',participation)
+        participation=participation_rows(report.text)
+        self.assertTrue(any(r[:3]==['2026', '2', '2'] and r[3].startswith('100.0 %') for r in participation))
         # The 2024 ground cannot be assigned to the selected 2026 path.
-        self.assertIn('<tr><td>2024</td><td>Unter 2</td><td>Zuordnung nicht eindeutig</td>',participation)
+        self.assertTrue(any(r[:3]==['2024', 'Unter 2', 'Zuordnung nicht eindeutig'] for r in participation))
 
     def test_current_wave_conflict_hides_child_ground_with_explicit_reason(self):
         with self.db() as c:
             c.execute("UPDATE answers SET raw=json_set(raw,'$.Amt','Anderes Amt') WHERE wave='2026' AND feedback='0'")
         report,_=self.payload('oe='+self.node('Amt','AFA')['id'])
-        participation=report.text.split('id="participation"',1)[1].split('</section>',1)[0]
-        self.assertIn('<tr><td>A</td><td>Unter 2</td><td>Zuordnung nicht eindeutig</td>',participation)
+        participation=participation_rows(report.text)
+        self.assertTrue(any(r[:3]==['A', 'Unter 2', 'Zuordnung nicht eindeutig'] for r in participation))
 
     def test_disable_direct_oes_in_preview_and_exports(self):
         oe=self.node('Bereich','A')['id']
@@ -176,9 +177,9 @@ class OrganisationReportTests(unittest.TestCase):
         with zipfile.ZipFile(io.BytesIO(batch.data)) as archive:
             packaged=archive.read(archive.namelist()[0])
         for html in (preview.data,download.data,packaged):
-            participation=html.split(b'id="participation"',1)[1].split(b'</section>',1)[0]
-            self.assertIn(b'Direktunterstellte Einheiten',participation)
-            self.assertIn(b'<tr><td>Gleich</td><td>2</td>',participation)
+            participation=participation_rows(html)
+            self.assertTrue(report_participation(html)['children'])
+            self.assertTrue(any(r[:2]==['Gleich', '2'] for r in participation))
             self.assertNotIn(b'class="chart-container child-chart"',html)
             self.assertNotIn(b'class="text-answer-oe"',html)
             self.assertNotIn(b'Vertraulicher Text 0',html)
@@ -233,10 +234,10 @@ class OrganisationReportTests(unittest.TestCase):
             c.execute("INSERT INTO grounds VALUES(1,'2026','Bereich','Nur Leitung',1)")
             c.execute("INSERT INTO ground_leaders VALUES(1,'2026','Bereich','Nur Leitung',1)")
         report,_=self.payload()
-        participation=report.get_data(as_text=True).split('id="participation"',1)[1].split('</section>',1)[0]
-        self.assertNotIn('Ohne Eingeladene',participation)
-        self.assertIn('<tr><td>Ohne Grundmenge</td><td>Unter 2</td><td>Nicht hinterlegt</td>',participation)
-        self.assertIn('<tr><td>Nur Leitung</td><td>Unter 2</td><td>0</td>',participation)
+        participation=participation_rows(report.text)
+        self.assertNotIn('Ohne Eingeladene',[r[0] for r in participation])
+        self.assertTrue(any(r[:3]==['Ohne Grundmenge', 'Unter 2', 'Nicht hinterlegt'] for r in participation))
+        self.assertTrue(any(r[:3]==['Nur Leitung', 'Unter 2', '0'] for r in participation))
 
     def test_old_text_options_are_ignored_notes_are_scoped_and_escaped(self):
         response,_=self.payload()
@@ -249,7 +250,7 @@ class OrganisationReportTests(unittest.TestCase):
         r=self.client.post('/p/1/report/notes?'+query,data=dict(csrf=self.csrf,theme='Thema',body='<script>redaktionell</script>'))
         self.assertEqual(r.status_code,302)
         response,_=self.payload('oe='+self.node('Bereich','A')['id'])
-        self.assertIn(b'&lt;script&gt;redaktionell&lt;/script&gt;',response.data)
+        self.assertNotIn(b'redaktionell',response.data)  # Legacy editorial notes are not part of V5.
         response,_=self.payload('oe='+self.node('Bereich','B')['id'])
         self.assertNotIn(b'redaktionell',response.data)
 
@@ -258,7 +259,7 @@ class OrganisationReportTests(unittest.TestCase):
         response=self.client.post('/organisation',data=dict(csrf=self.csrf,valid_from='2027-01-01',file=(io.BytesIO(csv.encode()),'oe.csv')))
         self.assertEqual(response.status_code,302)
         response,_=self.payload('oe='+self.node('Bereich','A')['id'])
-        self.assertIn(b'Direktunterstellte Einheiten',response.data)
+        self.assertTrue(report_participation(response.data)['children'])
         with self.db() as c:
             old=json.loads(c.execute("SELECT entries FROM organisation_history WHERE valid_from='' ").fetchone()[0])
             self.assertEqual(len(old),2)
@@ -273,7 +274,7 @@ class OrganisationReportTests(unittest.TestCase):
         self.assertIn(b'name="oe"',r.data)
         self.assertNotIn(b'name="dimension"',r.data)
         self.assertIn(b'target="_blank"',r.data)
-        self.assertIn(b'Berichtstexte bearbeiten',r.data)
+        self.assertNotIn(b'Berichtstexte bearbeiten',r.data)
         self.assertNotIn(b'Ergebnisse auf einen Blick',r.data)
         self.assertNotIn(b'Teilnahme und R',r.data)
         self.assertEqual(self.client.get('/organisation').status_code,200)
@@ -289,12 +290,12 @@ class OrganisationReportTests(unittest.TestCase):
 
     def test_download_omits_app_link_brand_and_duplicate_n_but_explains_agreement(self):
         preview,_=self.payload()
-        self.assertIn('← Zur App'.encode(),preview.data)
+        self.assertNotIn('← Zur App'.encode(),preview.data)
         download,_=self.payload('download=1')
         self.assertNotIn('← Zur App'.encode(),download.data)
         self.assertNotIn('BEFRAGUNGSSTUDIO · AUSWERTUNG'.encode(),download.data)
         self.assertNotIn(b'G\xc3\xbcltige Antworten:',download.data)
-        self.assertIn(b'Werte 4 (trifft zu) oder 5 (trifft voll zu)',download.data)
+        self.assertIn('Die Zustimmung umfasst die Werte 4 und 5'.encode(),download.data)
 
     def test_ground_count_can_be_corrected_and_deleted_without_touching_answers(self):
         identity=dict(original_wave='2026',original_dimension='',original_unit='',original_total='5')
@@ -441,7 +442,7 @@ class OrganisationReportTests(unittest.TestCase):
         _,hidden=self.payload('oe='+self.node('Team','Gleich','B')['id']+'&min_n=3')
         self.assertEqual(hidden['cards'],[])
         response,_=self.payload('download=1')
-        self.assertIn(b'id="show-ci" type="checkbox">',response.data) # Standard aus.
+        self.assertIn(b'ci:false',response.data) # Standard aus.
 
     def test_complete_population_per_question_wave_and_scope(self):
         response,payload=self.payload()
@@ -450,9 +451,6 @@ class OrganisationReportTests(unittest.TestCase):
             self.assertTrue(row['complete_population'])
             self.assertIsNone(row['mean_ci95'])
             self.assertIsNone(row['top2_ci95'])
-        self.assertEqual(response.text.count('<strong>Sternchen (*)</strong>'),1)
-        methodology=response.text.split('<summary>So liest du die Ergebnisse</summary>',1)[1].split('<section class="report-section"',1)[0]
-        self.assertIn('<strong>Sternchen (*)</strong>',methodology)
         _,area=self.payload('oe='+self.node('Bereich','A')['id'])
         self.assertTrue(area['cards'][0]['comparisons'][0]['rows'][-1]['complete_population'])
         _,team=self.payload('oe='+self.node('Team','Gleich','A')['id'])
@@ -502,9 +500,9 @@ class OrganisationReportTests(unittest.TestCase):
         response,payload=self.payload('min_n=1')
         row=payload['cards'][0]['rows'][-1]
         self.assertEqual((row['n'],row['abstentions'],row['missing']),(1,1,2))
-        self.assertIn('Enthaltungen:',response.text)
+        self.assertIn('Enthaltungen zählen nicht dazu.',response.text)
         self.assertNotIn('Ohne auswertbare Antwort:',response.text)
-        self.assertIn('Die Antworten der Leitung der gewählten Organisationseinheit bleiben ausgeschlossen.',response.text)
+        self.assertIn('Die Leitung der ausgewerteten Einheit bleibt ausgeschlossen.',response.text)
 
     @unittest.skipUnless(shutil.which('node'),'Optionaler Entwicklungstest benötigt Node.js')
     def test_print_chart_snapshots_and_restore(self):
@@ -516,19 +514,19 @@ class OrganisationReportTests(unittest.TestCase):
         response,payload=self.payload('oe='+root['id'])
         self.assertEqual(payload['cards'][0]['comparisons'],[])
         self.assertNotIn('id="show-total"',response.text)
-        self.assertLess(response.text.index('<summary>So liest du'),response.text.index('id="participation"'))
+        self.assertIn("B('Lesehilfe','drawer(1)'",response.text)
         self.assertNotIn('<strong>Rücklauf:</strong>',response.text)
         self.assertNotIn('Vollständige Textantworten sind ausgeblendet.',response.text)
         self.assertEqual(payload['unit'],'AFA')
         with self.db() as c:c.execute("INSERT INTO report_notes VALUES(1,'','2026','Nächste Schritte','Bisherige Redaktion')")
         response,_=self.payload('oe='+root['id'])
-        self.assertIn('Bisherige Redaktion',response.text)
+        self.assertNotIn('Bisherige Redaktion',response.text)
         _,area=self.payload('oe='+self.node('Bereich','A')['id'])
         self.assertEqual([x['kind'] for x in area['cards'][0]['comparisons']],['parent'])
         self.assertEqual(area['cards'][0]['comparisons'][0]['label'],'Übergeordnete OE: AFA')
         form=self.client.get('/p/1/results?focus_wave=2026').text
         self.assertNotIn('>Gesamtbefragung</option>',form)
-        self.assertIn('>Kompakt</option>',form)
+        self.assertNotIn('>Kompakt</option>',form)
 
     @unittest.skipUnless(shutil.which('node'),'Optionaler Entwicklungstest benötigt Node.js')
     def test_sorted_choices_and_child_reference_lines(self):
@@ -543,23 +541,22 @@ class OrganisationReportTests(unittest.TestCase):
         response,payload=self.payload()
         row=payload['cards'][0]['rows'][-1]
         self.assertEqual((row['n'],row['unanswered'],row['missing'],row['invalid']),(2,2,1,1))
-        self.assertIn(b'Enthaltungen:',response.data)
+        self.assertIn('Enthaltungen zählen nicht dazu.'.encode(),response.data)
         self.assertEqual(row['abstentions'],0)
-        self.assertIn(b'Nicht zuordenbare Antworten',response.data)
+        self.assertEqual(row['invalid'],1)
 
     def test_topic_overviews_keep_suppressed_current_results_empty(self):
         # Die Frage hat historisch genügend Antworten, aktuell aber nur eine.
         with self.db() as c:
             c.execute("DELETE FROM answers WHERE source='q' AND wave='2026' AND feedback!='0'")
         response,payload=self.payload()
-        self.assertEqual(payload['overviews'][0]['reference_wave'],'2026')
-        self.assertEqual(payload['overviews'][0]['indices'],[0])
+        self.assertEqual(payload['reference_wave'],'2026')
+        self.assertEqual(payload['groups'][0]['scale'],[0])
         self.assertEqual([r['wave'] for r in payload['cards'][0]['rows']],['2024'])
         self.assertEqual(payload['cards'][0]['children'],[])
         self.assertNotIn(b'Vertraulicher Text',response.data)
-        self.assertIn(b'data-topic="0"',response.data)
-        self.assertIn(b'<details class="question-details">',response.data)
-        self.assertIn(b'Einzelfragen und Details',response.data)
+        self.assertNotIn('overviews',payload)
+        self.assertIn(b'function overview(',response.data)
 
     def test_topic_overviews_separate_scales_and_limit_slide_size(self):
         def card(minimum=1,maximum=5,typ='scale'):
@@ -578,9 +575,9 @@ class OrganisationReportTests(unittest.TestCase):
         self.assertEqual([c['kind'] for c in comparisons],['parent','total'])
         self.assertEqual(comparisons[0]['rows'][-1]['mean'],1)
         self.assertEqual(comparisons[1]['rows'][-1]['mean'],3.4)
-        for marker in [b'id="show-parent"',b'id="show-total"',b'id="overview-children-0"']:
-            self.assertIn(marker,response.data)
-        self.assertIn('Übergeordnete OE: A'.encode(),response.data)
+        self.assertIn(b'OE-Vergleich in der Vertiefung',response.data)
+        self.assertNotIn(b'id="show-parent"',response.data)
+        self.assertEqual(comparisons[0]['label'],'Übergeordnete OE: A')
         self.assertEqual(comparisons[1]['label'],'AFA')
 
     @unittest.skipUnless(shutil.which('node'),'Optionaler Entwicklungstest benötigt Node.js')

@@ -72,3 +72,6 @@ h2 .question:hover{text-decoration-color:var(--b)}
  .plotleft .trend.dense{min-width:420px}
 }
 @media print{.chartctrl{display:none}}
+
+/* Zusatz gemäss V5-Auftrag: Rücklauf nach Einheit. */
+dialog:has(#participation-heading){width:min(780px,calc(100vw - 32px));max-width:calc(100vw - 32px)}

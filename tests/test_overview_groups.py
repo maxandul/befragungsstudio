@@ -54,10 +54,10 @@ class OverviewGroupTests(unittest.TestCase):
             self.assertEqual(by_key['improve']['rows'][0]['n'],6)
             self.assertEqual(by_key['strength']['rows'][0]['counts']['Klarheit, Ziele und Erwartungen'],3)
             self.assertEqual(by_key['strength']['rows'][0]['invalid'],0)
-            self.assertEqual([o['title'] for o in payload['overviews']],['Zusammenarbeit und Vernetzung','Kultur und Umgang'])
-            self.assertEqual([len(o['indices']) for o in payload['overviews']],[3,3])
-            for title in ['Zusammenarbeit und Vernetzung','Kultur und Umgang']:
-                self.assertIn(('<h3>'+title+'</h3>').encode(),response.data)
+            self.assertNotIn('overviews',payload)
+            grouped={g['name']:g for g in payload['groups']}
+            self.assertEqual(len(grouped['01 Zusammenarbeit und Kultur']['scale']),6)
+            self.assertEqual(len(grouped['02 Führung']['mc']),2)
             self.assertNotIn(b'Teil 2/2',response.data)
             # The same report builder supplies bulk HTML downloads.
             from organisation import tree
@@ -69,5 +69,5 @@ class OverviewGroupTests(unittest.TestCase):
             with zipfile.ZipFile(io.BytesIO(package.data)) as archive:
                 self.assertEqual(len(archive.namelist()),1)
                 html=archive.read(archive.namelist()[0])
-                self.assertIn(b'<h3>Zusammenarbeit und Vernetzung</h3>',html)
+                self.assertEqual(json.loads(re.search(rb'<script id="chart-data" type="application/json">(.*?)</script>',html,re.S)[1])['groups'],payload['groups'])
                 self.assertIn(b'Klarheit, Ziele und Erwartungen',html)

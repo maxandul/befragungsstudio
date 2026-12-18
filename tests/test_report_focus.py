@@ -1,3 +1,4 @@
+from v5_helpers import payload as report_payload
 import json
 from pathlib import Path
 import re
@@ -71,7 +72,7 @@ class ReportFocusTests(unittest.TestCase):
         self.assertIn(b'"cards": []',small.data)
         download=self.client.get('/p/1/report?focus_wave=A-Bezug&min_n=1&download=1')
         self.assertEqual(download.status_code,200)
-        self.assertIn(b'Bericht zur Welle A-Bezug',download.data)
+        self.assertEqual(report_payload(download.data)['reference_wave'],'A-Bezug')
         zip_route=self.client.get('/p/1/charts.zip?focus_wave=A-Bezug&min_n=1')
         self.assertIn('focus_wave=A-Bezug',zip_route.location)
         page=self.client.get('/p/1/results?focus_wave=A-Bezug&min_n=1')

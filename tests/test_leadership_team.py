@@ -1,3 +1,4 @@
+from v5_helpers import participation as report_participation, rows as participation_rows
 import json
 import re
 import sqlite3
@@ -67,14 +68,11 @@ class LeadershipTeamTests(unittest.TestCase):
         self.assertEqual(card['rows'][-1]['n'],16) # Only the own root head is excluded.
         self.assertEqual(card['rows'][-1]['mean'],(3*5+3*1+9*2+1)/16)
         self.assertNotIn('Führungsteam',[r['unit'] for r in self.card(payload,'other')['children']])
-        self.assertIn('<tr><td>Führungsteam</td><td>3</td><td>Leitungsanteil der Grundmenge fehlt</td><td>–</td></tr>',html)
-        guide=html.split('<summary>So liest du die Ergebnisse</summary>',1)[1].split('</details>',1)[0]
-        self.assertIn('Die Leitungspersonen der direktunterstellten Einheiten',guide)
-        self.assertNotIn('berührer',guide)
+        self.assertIn(['Führungsteam', '3', 'Leitungsanteil der Grundmenge fehlt', '–'], participation_rows(html))
+        self.assertIn('Die Leitung der ausgewerteten Einheit bleibt ausgeschlossen.',html)
         hidden_html,hidden=self.report(include_children=0)
         self.assertEqual(self.card(hidden)['children'],[])
-        hidden_guide=hidden_html.split('<summary>So liest du die Ergebnisse</summary>',1)[1].split('</details>',1)[0]
-        self.assertIn('Die Leitungspersonen der direktunterstellten Einheiten',hidden_guide)
+        self.assertEqual(report_participation(html),report_participation(hidden_html))
         _,small=self.report(min_n=4)
         self.assertNotIn('Führungsteam',[r['unit'] for r in self.card(small)['children']])
 
@@ -98,14 +96,14 @@ class LeadershipTeamTests(unittest.TestCase):
                 c.execute("INSERT INTO grounds VALUES(1,'2026','Bereich',?,6)",(area,))
                 c.execute("INSERT INTO ground_leaders VALUES(1,'2026','Bereich',?,?)",(area,count))
         html,payload=self.report()
-        self.assertIn('<tr><td>Führungsteam</td><td>3</td><td>4</td><td>75.0 %</td></tr>',html)
+        self.assertIn(['Führungsteam', '3', '4', '75.0 %'], participation_rows(html))
         team=next(r for r in self.card(payload)['children'] if r['unit']=='Führungsteam')
         self.assertFalse(team['complete_population'])
         self.assertIsNotNone(team['top2_ci95'])
         with self.db() as c:
             c.execute("UPDATE ground_leaders SET total=1 WHERE unit='A'")
         html,payload=self.report(min_n=1)
-        self.assertIn('<tr><td>Führungsteam</td><td>3</td><td>3</td><td>100.0 %</td></tr>',html)
+        self.assertIn(['Führungsteam', '3', '3', '100.0 %'], participation_rows(html))
         team=next(r for r in self.card(payload)['children'] if r['unit']=='Führungsteam')
         self.assertTrue(team['complete_population'])
         self.assertIsNone(team['mean_ci95'])
@@ -122,14 +120,14 @@ class LeadershipTeamTests(unittest.TestCase):
                 c.execute("INSERT INTO ground_leaders VALUES(1,'2026','Bereich',?,1)",(area,))
         shown,_=self.report(include_texts=1)
         hidden,payload=self.report(include_children=0,include_texts=1)
-        participation=lambda text:text.split('id="participation"',1)[1].split('</section>',1)[0]
+        participation=participation_rows
         self.assertEqual(participation(shown),participation(hidden))
-        self.assertIn('<tr><td>Führungsteam</td><td>3</td><td>3</td><td>100.0 %</td></tr>',participation(hidden))
+        self.assertIn(['Führungsteam', '3', '3', '100.0 %'], participation(hidden))
         self.assertTrue(all(not card['children'] for card in payload['cards']))
         self.assertNotIn('<summary>Führungsteam <span',hidden)
         small,_=self.report(include_children=0,min_n=4,download=1)
-        self.assertIn('<tr><td>Führungsteam</td><td>Unter 4</td><td>Nicht ausgewiesen</td><td>Nicht ausgewiesen</td></tr>',participation(small))
-        self.assertNotIn('<td>100.0 %</td>',participation(small).split('<td>Führungsteam</td>',1)[1])
+        self.assertIn(['Führungsteam', 'Unter 4', 'Nicht ausgewiesen', 'Nicht ausgewiesen'], participation(small))
+        self.assertNotEqual(next(r for r in participation(small) if r[0]=='Führungsteam')[3],'100.0 %')
 
     def test_missing_or_ambiguous_basis_never_uses_partial_sum_or_published_rate(self):
         with self.db() as c:
@@ -139,7 +137,7 @@ class LeadershipTeamTests(unittest.TestCase):
             c.execute("DELETE FROM ground_leaders WHERE unit='C'")
             c.execute("INSERT INTO participation_policies VALUES(1,'2026','Bereich','C','published',100,'Historisch')")
         html,payload=self.report()
-        self.assertIn('<tr><td>Führungsteam</td><td>3</td><td>Leitungsanteil der Grundmenge fehlt</td><td>–</td></tr>',html)
+        self.assertIn(['Führungsteam', '3', 'Leitungsanteil der Grundmenge fehlt', '–'], participation_rows(html))
         team=next(r for r in self.card(payload)['children'] if r['unit']=='Führungsteam')
         self.assertFalse(team['complete_population'])
         with self.db() as c:
@@ -149,7 +147,7 @@ class LeadershipTeamTests(unittest.TestCase):
                       (json.dumps(dict(Amt='Other',Bereich='A',Kadertyp='100')),))
         root=next(n for n in self.nodes if n['dimension']=='Amt')
         html,payload=self.report(oe=root['id'])
-        self.assertIn('<tr><td>Führungsteam</td><td>3</td><td>Leitungsanteil der Grundmenge fehlt</td><td>–</td></tr>',html)
+        self.assertIn(['Führungsteam', '3', 'Leitungsanteil der Grundmenge fehlt', '–'], participation_rows(html))
 
     def test_reviewed_summaries_use_team_origin_and_participation_threshold(self):
         path=[('Amt','Amt')]

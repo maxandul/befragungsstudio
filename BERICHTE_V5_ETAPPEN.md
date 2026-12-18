@@ -275,3 +275,35 @@ erfolgt erst nach dieser Prüfung und ausdrücklicher Freigabe.
 - Die visuelle und interaktive Browserabnahme bleibt erforderlich:
   Chromium-Wrapper ist vorhanden, das ausführbare Chromium fehlt jedoch.
   Der Browser-Prüfpfad ist auf die neue Navigation aktualisiert.
+
+## Verbindliche V5-Basis – Abnahme 18.12.2026
+
+Der vorherige CSS-Adapter-Ansatz ist abgelöst. Der mit echten AFM-Zahlen
+generierte HTML-Bericht auf Basis des **Originalentwurfs (CSS und
+JavaScript)** wurde vom Anwender visuell bestätigt. Diese Fassung ist
+die verbindliche Grundlage für weitere Anpassungen; keine Beimischung
+der alten Berichtsfunktionen (Themenvergleich, PNG, Druck/PDF,
+redaktionelle Abschnitte). Die alten internen Daten werden dabei nicht
+gelöscht. Der alte PNG-ZIP-Endpunkt leitet auf die Vorschau um.
+
+- Quantitative Daten und freigegebene Freitexte werden ausschliesslich
+  über die geprüfte Empfängerprojektion eingebettet. Fragen ohne
+  Skalenverknüpfung sind über den Freitextüberblick und das Verzeichnis
+  zugänglich. Nicht freigegebene und veraltete Freitextdaten fehlen
+  vollständig.
+- Rücklauf nach direkt unterstellten Einheiten bleibt erhalten; die
+  historische Definition bereits kommunizierter Quoten bleibt getrennt
+  von den heutigen Teilnehmerzahlen.
+- Alle 171 Tests erfolgreich (unittest discovery); alte
+  DOM- und Export-Erwartungen auf die neue V5-Ausgabe übertragen,
+  fachliche Daten- und Datenschutzprüfungen beibehalten. Neuer
+  Node-Prüfpfad für die echten Rendering-Funktionen mit freigegebener
+  synthetischer Analyse, fehlender Freigabe, Filterung, Wellenfenster,
+  Folienauswahl, Löschen/Wiederherstellen, Arbeitskopie und
+  selektivem Export. Der Browser-Prüfpfad wurde ebenfalls an V5 angepasst.
+- AFM: Die alte Freigabe passt nach der Organisationskorrektur nicht
+  mehr zur Datenbasis; reale Freitextabnahme nach erneuter Freigabe
+  offen. Keine Freigaben in der realen Datenbank ausgelöst.
+- Der automatisierte Browserlauf war weiterhin durch das fehlende
+  Chromium-Programm blockiert. Die visuelle Bestätigung durch den
+  Anwender ersetzt nicht die automatisierte Browserprüfung.

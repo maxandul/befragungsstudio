@@ -38,8 +38,8 @@ class VirtualReportTests(TestCase):
         row=data['cards'][0]['rows'][-1]
         self.assertEqual((row['n'],row['mean']),(5,5))
         self.assertEqual(data['cards'][0]['children'],[])
-        self.assertIn('<td>W</td><td>5</td><td>6</td><td>83.3 %',page.text)
-        self.assertNotIn('id="participation-units"',page.text)
+        self.assertEqual(data['participation']['current'],['5','6','83.3 %'])
+        self.assertEqual(data['participation']['children'],[])
         self.assertEqual(data['cards'][0]['comparisons'][0]['rows'][-1]['n'],11)
         self.assertIn(direct,self.client.get('/p/1/results?focus_wave=W').text)
         response=self.client.post('/p/1/reports.zip?focus_wave=W&oe='+area,
@@ -58,8 +58,8 @@ class VirtualReportTests(TestCase):
             c.execute("DELETE FROM answers WHERE feedback='A--0-'")
         self.assertNotIn(direct,self.client.get('/p/1/results?focus_wave=W').text)
         self.assertEqual(self.client.get('/p/1/report?focus_wave=W&oe='+direct).status_code,400)
-        page,_=self.report(area)
-        self.assertIn('Direkt unterstellte Mitarbeitende</td><td>Unter 5',page.text)
+        page,data=self.report(area)
+        self.assertTrue(any(r[:2]==['Direkt unterstellte Mitarbeitende','Unter 5'] for r in data['participation']['children']))
         with self.db as c:
             c.execute("DELETE FROM answers WHERE feedback LIKE 'A--_-'")
         self.assertEqual(self.client.get('/p/1/report?focus_wave=W&oe='+direct).status_code,400)

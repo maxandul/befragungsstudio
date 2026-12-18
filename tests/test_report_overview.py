@@ -24,7 +24,7 @@ class OverviewModelTests(TestCase):
         self.assertIsNone(missing['delta'])
 
     def test_offline_layout_navigation_and_wave_windows(self):
-        result=subprocess.run(['node',str(Path(__file__).with_name('check_report_v5.cjs'))],
+        result=subprocess.run(['node',str(Path(__file__).with_name('check_original_v5.cjs'))],
                               capture_output=True,text=True)
         self.assertEqual(result.returncode,0,result.stdout+result.stderr)
 
@@ -37,26 +37,20 @@ class OverviewReportTests(TestCase):
 
     def test_separate_pages_and_direct_question_links(self):
         response,payload=self.payload()
-        self.assertIn('id="overview-page"',response.text)
-        self.assertIn('id="detail-page"',response.text)
-        self.assertIn('class="v5-stats"',response.text)
-        self.assertIn('class="v5-meter"',response.text)
-        self.assertIn('href="#q1"',response.text)
-        self.assertIn('class="v5-question-stats"',response.text)
-        self.assertLess(response.text.index('id="quantitative-overview"'),response.text.index('id="detail-page"'))
+        self.assertIn('<div id="app"></div>',response.text)
+        self.assertIn('function number(i)',response.text)
+        self.assertIn('class="hero"',response.text)
+        self.assertIn('function numbers()',response.text)
+        self.assertTrue(payload['groups'][0]['scale'])
 
     def test_prototype_shell_uses_drawers_and_discrete_workspaces(self):
         response,payload=self.payload()
         source=response.text
-        self.assertIn('class="report-top"',source)
-        self.assertIn('class="hero"',source)
-        self.assertIn('<dialog id="report-drawer"',source)
-        self.assertIn('data-drawer="reading-help"',source)
-        self.assertIn('data-drawer="save-options"',source)
-        self.assertIn('id="detail-question"',source)
-        self.assertIn('data-detail-question id="q1"',source)
-        self.assertIn('id="slides-page"',source)
-        self.assertIn('id="slide-pick"',source)
+        self.assertIn('<dialog id="drawer">',source)
+        self.assertIn("B('Lesehilfe','drawer(1)'",source)
+        self.assertIn('function deck()',source)
         self.assertNotIn('Interner Test · B&V',source)
         self.assertNotIn('Entwurf 05',source)
-        self.assertIn('id="overview-title">Ergebnisse im Überblick',source)
+        self.assertNotIn('Themenvergleich',source)
+        self.assertNotIn('PNG',source)
+        self.assertIn('Ergebnisse im Überblick',source)

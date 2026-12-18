@@ -14,14 +14,13 @@ class SlidesTests(TestCase):
 
     def test_offline_composer_and_work_copy_state(self):
         page,payload=self.payload()
-        self.assertIn('id="report-save"',page.text)
-        self.assertIn('id="report-workcopy-state"',page.text)
-        self.assertIn('id="slides-preview"',page.text)
-        self.assertIn('data-slide-add="q:0"',page.text)
-        self.assertIn('id="slides-export"',page.text)
+        self.assertIn('function work()',page.text)
+        self.assertIn('function preview(',page.text)
+        self.assertIn('function publish()',page.text)
+        self.assertIn('function pick(',page.text)
         self.assertTrue(payload['filename'].endswith('.html'))
         self.assertNotIn('Vertraulicher Text',page.text)
 
     def test_selected_only_projection_and_safe_workcopy_state(self):
-        result=subprocess.run(['node',str(Path(__file__).with_name('check_report_slides.cjs'))],capture_output=True,text=True)
+        result=subprocess.run(['node',str(Path(__file__).with_name('check_original_v5.cjs'))],capture_output=True,text=True)
         self.assertEqual(result.returncode,0,result.stdout+result.stderr)

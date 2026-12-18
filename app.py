@@ -999,32 +999,22 @@ def create_app(instance=None):
         themes={}
         for index,card in enumerate(cards):
             themes.setdefault(card['theme'],[]).append(dict(card,index=index))
-        from report_themes import AFA_THEMES, topic_overviews
+        from report_themes import AFA_THEMES
+        from report_v5_data import participation_data
         theme_order={name:i for i,name in enumerate(AFA_THEMES)}
         themes=dict(sorted(themes.items(),key=lambda item:(theme_order.get(item[0],len(theme_order)),item[0])))
-        overviews=topic_overviews(cards,ctx['reference_wave'],
-                                  overview_groups=json.loads(ctx['p']['config']).get('overview_groups'))
-        from report_overview import overview_cards
-        overview_models=overview_cards(cards,ctx['selected'],ctx['reference_wave'])
-        chart_library=(ROOT/'static/vendor/chart.umd.js').read_text(encoding='utf-8')
-        chart_renderer=(ROOT/'static/report-charts.js').read_text(encoding='utf-8')
         payload=dict(project=ctx['p']['name'],unit=ctx['display_unit'],
-                     focus_wave=ctx['focus_wave'],cards=cards,overviews=overviews,
+                     focus_wave=ctx['focus_wave'],cards=cards,
+                     groups=[dict(name=theme,scale=[c['index'] for c in group if c['rows'][0]['type']=='scale'],
+                                  mc=[c['index'] for c in group if c['rows'][0]['type']!='scale'])
+                             for theme,group in themes.items()],
                      selected=ctx['selected'],reference_wave=ctx['reference_wave'],
-                     filename=selection.filename(ctx['display_unit']))
-        html=render_template('report.html',**ctx,report_icon=report_icon,cards=cards,chart_library=chart_library,
-                             chart_renderer=chart_renderer,chart_payload=payload,freitext=freitext,
-                             overview_models=overview_models,
+                     filename=selection.filename(ctx['display_unit']),
+                     participation=participation_data(ctx),freitext=freitext if freitext and freitext.get('faelle') else None)
+        html=render_template('report.html',title=ctx['p']['name']+' · '+ctx['display_unit'],
+                             report_icon=report_icon,payload=payload,
                              prototype_css=(ROOT/'static/report-prototype.css').read_text(encoding='utf-8'),
-                             layout_css=(ROOT/'static/report-v5.css').read_text(encoding='utf-8'),
-                             layout_script=(ROOT/'static/report-v5.js').read_text(encoding='utf-8'),
-                             freetext_css=(ROOT/'static/report-freetext.css').read_text(encoding='utf-8'),
-                             freetext_script=(ROOT/'static/report-freetext.js').read_text(encoding='utf-8'),
-                             slides_css=(ROOT/'static/report-slides.css').read_text(encoding='utf-8'),
-                             slides_script=(ROOT/'static/report-slides.js').read_text(encoding='utf-8'),
-                             auto_zip=request.args.get('zip')=='1',themes=themes,overviews=overviews,
-                             standalone=bool(request.args.get('download')),
-                             app_url=request.url_root.rstrip('/')+url_for('view_results',pid=pid)+'?'+request.query_string.decode())
+                             prototype_logic=(ROOT/'static/report-original-v5.js').read_text(encoding='utf-8'))
         return send_file(io.BytesIO(html.encode()),mimetype='text/html',as_attachment=bool(request.args.get('download')),
                          download_name=selection.filename(ctx['display_unit']))
 
@@ -1080,8 +1070,8 @@ def create_app(instance=None):
 
     @app.route('/p/<int:pid>/charts.zip')
     def charts(pid):
-        # PNGs und ZIP entstehen im Browser. Der bisherige Einstieg bleibt erhalten.
-        return redirect(url_for('report',pid=pid)+'?'+request.query_string.decode()+'&zip=1')
+        # Alte Links führen zur V5-Berichtsvorschau ohne PNG-Export.
+        return redirect(url_for('report',pid=pid)+'?'+request.query_string.decode())
 
     from freetext_routes import register as register_freetext
     register_freetext(app,db,project,DEFAULT_MISSING)

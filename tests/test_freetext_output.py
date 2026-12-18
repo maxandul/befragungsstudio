@@ -1,3 +1,4 @@
+from v5_helpers import payload as report_payload
 """Integration checks at the public projection and retired report boundaries."""
 import io
 from pathlib import Path
@@ -163,7 +164,7 @@ class OutputTests(TestCase):
         for suffix in ('/report'+query,'/report'+query+'&download=1','/report/editor'+query):
             page=self.client.get('/p/1'+suffix)
             self.assertEqual(page.status_code,200)
-            self.assertIn('Einordnung',page.text)
+            self.assertEqual('Einordnung' in page.text,'/editor' in suffix)
             self.assertNotIn('mail@example.org',page.text)
             if '/editor' in suffix:
                 self.assertNotIn('Gedanke 0',page.text)
@@ -178,12 +179,12 @@ class OutputTests(TestCase):
 
     def test_report_uses_reference_wave_and_live_release_only(self):
         url='/p/1/report?wave=W'
-        self.assertNotIn('id="freitext"', self.client.get(url).text)
+        self.assertIsNone(report_payload(self.client.get(url).text)['freitext'])
         self.commit('release','')
         for suffix in ('', '&download=1', '&oe='+self.unit(), '&dimension=Amt&unit=Office'):
             page=self.client.get(url+suffix)
             self.assertEqual(page.status_code,200)
-            self.assertIn('id="freitext"', page.text)
+            self.assertTrue(report_payload(page.text)['freitext']['faelle'])
             self.assertIn('Gedanke 0', page.text)
             self.assertIn('Zugehörige Aussagen',page.text)
             self.assertNotIn('mail@example.org',page.text)
@@ -191,10 +192,10 @@ class OutputTests(TestCase):
         other=self.client.get(url+'&oe='+self.unit('Office / B')).text
         self.assertNotIn('Gedanke 0',other)
         self.commit('statement','4',**self.statement('4',visibility='hide'))
-        self.assertNotIn('Gedanke 4</p>',self.client.get(url).text)
+        self.assertNotIn('Gedanke 4',self.client.get(url).text)
         with self.db as c:
             c.execute("UPDATE answers SET answer='Geändert' WHERE feedback='A-T-1-'")
-        self.assertNotIn('id="freitext"',self.client.get(url).text)
+        self.assertIsNone(report_payload(self.client.get(url).text)['freitext'])
 
     def test_package_reuses_wave_projection(self):
         from unittest.mock import patch
@@ -291,5 +292,4 @@ class ScaleLinkTests(TestCase):
             self.assertFalse(any('skalenkarte' in f for f in invisible['faelle']))
         page=self.client.get('/p/1/report?wave=W')
         self.assertEqual(page.status_code,200)
-        self.assertIn('href="#q1">Zur Skalenfrage',page.text)
-        self.assertEqual(page.text.count('href="#q1">Zur Skalenfrage'),2)
+        self.assertEqual(report_payload(page.text)['freitext'],result)

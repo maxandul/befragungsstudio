@@ -1,3 +1,4 @@
+from v5_helpers import payload as report_payload
 import io
 import tempfile
 import unittest
@@ -164,7 +165,7 @@ class StudioTests(unittest.TestCase):
         import re,json
         payload=json.loads(re.search(r'<script id="chart-data" type="application/json">(.*?)</script>',page,re.S)[1])
         self.assertEqual([c['label'] for c in payload['cards']],['Frage alt','Frage neu'])
-        self.assertEqual(payload['overviews'][0]['indices'],[0,1])
+        self.assertEqual(payload['groups'][0]['scale'],[0,1])
         f['sort_order_0']='1.5'
         self.assertEqual(self.client.post('/p/1/questions',data=f).status_code,400)
         with sqlite3.connect(Path(self.temp.name)/'studio.sqlite3') as c:
@@ -288,15 +289,15 @@ class StudioTests(unittest.TestCase):
         self.assertIn(b'50.0 %',r.data)
         self.assertIn(b'"mean": 4.0',r.data)
         suppressed=self.client.get(f'/p/{pid}/report?min_n=5')
-        self.assertNotIn(b'<canvas id="chart-',suppressed.data)
+        self.assertEqual(report_payload(suppressed.data)['cards'],[])
         r=self.client.get(f'/p/{pid}/report?min_n=1&download=1')
         self.assertEqual(r.status_code,200,r.data)
-        self.assertIn(b'<canvas id="chart-0"',r.data)
-        self.assertIn(b'Chart.js v4.4.8',r.data)
+        self.assertTrue(report_payload(r.data)['cards'])
+        self.assertNotIn(b'Chart.js v4.4.8',r.data)
         self.assertNotIn(b'<script src=',r.data)
         r=self.client.get(f'/p/{pid}/charts.zip?min_n=1',follow_redirects=True)
         self.assertEqual(r.status_code,200)
-        self.assertIn(b'data-auto-zip="true"',r.data)
+        self.assertNotIn(b'data-auto-zip="true"',r.data)
         for endpoint in ['questions','segments','grounds','results','']:
             self.assertEqual(self.client.get(f'/p/{pid}/{endpoint}'.rstrip('/')).status_code,200)
 
