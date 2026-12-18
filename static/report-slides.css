@@ -9,3 +9,13 @@
 [data-slide-add]{font-size:13px;padding:4px 9px;margin:3px 0}.v5-navigation button{font-size:14px;margin:0;padding:7px 10px}
 @media(max-width:760px){.slides-workspace{grid-template-columns:1fr}}
 @media print{#slides,[data-slide-add],#report-save{display:none!important}}
+/* The deck is a separate V5 workspace, with preview before editing. */
+.slides-editor{margin:0;padding:0;border:0;background:transparent}.slides-editor>summary{display:none}
+.slides-workspace{grid-template-columns:230px minmax(0,1fr);gap:24px;margin-top:12px}
+.slides-sidebar.rail{background:#fff;border:1px solid var(--l);padding:15px}
+.slides-sidebar.rail button{width:auto;white-space:normal}.slides-sidebar.rail .slides-list-row button:first-child{width:100%}
+.slides-sidebar.rail label{font-weight:400}.slides-main.editing{min-width:0}
+#slides-preview{aspect-ratio:16/10;border:0;border-radius:0;box-shadow:0 2px 12px #092c4310}
+.slide-editor-options{margin:18px 0}.slides-block-row{border:0;border-top:1px solid var(--l);border-radius:0;padding:12px 0}
+#slide-pick .dest{margin:10px 0}#msg{z-index:40}
+@media(max-width:880px){.slides-workspace{grid-template-columns:1fr}.slides-sidebar.rail{position:static;display:block;max-height:unset}}

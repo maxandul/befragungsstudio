@@ -73,8 +73,12 @@ def run(directory, headed=False, executable=None):
         expect(record).to_have_count(1)
         record.check()
         marked = record.get_attribute('data-ft-select')
+        page.locator('[data-detail-mode="text"]').click()
+        page.locator('[data-case-link="'+case['id']+'"]').click()
+        expect(page.locator('#freitext-'+case['id'])).to_be_visible()
         page.locator('[data-slide-add="thought:'+case['id']+':0"]').click()
-        expect(page.locator('#slides')).to_have_attribute('open','')
+        page.locator('[data-page="slides"]').first.click()
+        expect(page.locator('#slides')).to_be_visible()
         page.locator('#slides-title').fill('Zusammenfassung')
         page.locator('#slides-text').click()
         page.locator('#slides-blocks textarea').fill('Eigener Text <Test>')
@@ -84,6 +88,8 @@ def run(directory, headed=False, executable=None):
         page.locator('#slides-blocks textarea').fill('Schluss')
         page.locator('#slides-count').select_option('2')
         page.locator('#slides-ci').check()
+        page.locator('[data-drawer="save-options"]').click()
+        expect(page.locator('#report-drawer')).to_be_visible()
         workcopy = save(page.locator('#report-save'), 'arbeitskopie.html')
         original = workcopy.read_text(encoding='utf-8')
         assert 'Sensibler Hinweis' not in original and 'mail@example.org' not in original
@@ -116,12 +122,22 @@ def run(directory, headed=False, executable=None):
 
         page.goto(quant.as_uri())
         page.locator('[data-page="detail"]').click()
-        details = page.locator('.question-details').first
-        if not details.evaluate('(el)=>el.open'):
-            details.locator('summary').click()
+        expect(page.locator('#q1')).to_be_visible()
+        expect(page.locator('#q2')).not_to_be_visible()
+        page.locator('#detail-question').select_option('q2')
+        expect(page.locator('#q2')).to_be_visible()
+        expect(page.locator('#q1')).not_to_be_visible()
+        page.locator('#detail-question').select_option('q1')
         png = save(page.locator('[data-index="0"][data-png="wide"]:not([data-view])').first,'chart.png')
         assert png.read_bytes().startswith(b'\x89PNG\r\n\x1a\n')
+        page.locator('[data-drawer="view-options"]').click()
+        expect(page.locator('#report-drawer')).to_be_visible()
+        expect(page.locator('#view-options')).to_be_visible()
+        expect(page.locator('#reading-help')).not_to_be_visible()
+        page.locator('[data-drawer-close]').click()
+        page.locator('[data-drawer="save-options"]').click()
         archive = save(page.locator('#all-charts'),'charts.zip')
+        page.locator('[data-drawer-close]').click()
         with ZipFile(archive) as z:
             assert z.namelist() and all(n.endswith('.png') for n in z.namelist())
         if not headed:

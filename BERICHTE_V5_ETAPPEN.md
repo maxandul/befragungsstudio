@@ -252,3 +252,26 @@ Manuelle Sichtprüfung (reale Berichte ausschliesslich lokal):
 
 Der technische Stand ist bereit zur lokalen Abnahme; ein Merge auf main
 erfolgt erst nach dieser Prüfung und ausdrücklicher Freigabe.
+
+## Korrektur nach Praxisfeedback – Oberfläche des V5-Originalentwurfs
+
+- Nur das Stylesheet der abgestimmten Originaldatei wurde übernommen, ohne
+  Demonstrationsdaten oder Annahmen aus dem Prototyp-Skript. Der gemeinsame
+  datensichere Serverrenderer, Chart.js-Exporte und die selektive
+  Folienprojektion bleiben bestehen. Der CSS-Adapter verbindet die
+  vorhandenen geprüften Daten-/Exportselektoren mit dem V5-Layout.
+- Kompakte Navigation, Kopfbereich mit Teilnahme, Übersichtstabellen und
+  seitliche Dialoge für Ansicht, Lesehilfe und Speichern. Vertiefung jeweils
+  einer ausgewählten Einzelfrage, eines Themenvergleichs, einer Freitextfrage
+  oder des Aussagenverzeichnisses. Freitextübersicht als Tabelle, Fragenleiste,
+  Beispiele und vollständige Liste als getrennte Ansichten der gleichen
+  freigegebenen Daten. Eigener Folienarbeitsbereich mit Auswahl-Dialog
+  und Vorschau vor den Bearbeitungsoptionen.
+- Reale lokale AFM-/AFA-Berichte generiert; eindeutige HTML-IDs, gültige
+  Sprungziele, Teilnahme und bestehende Datenschutz-/Exportregressionen
+  überprüft. Nach der fachlichen AFM-Korrektur ist die frühere
+  Freitextfreigabe nicht mehr aktuell; die neue Freitextansicht wurde
+  deshalb mit synthetisch freigegebenen Daten geprüft.
+- Die visuelle und interaktive Browserabnahme bleibt erforderlich:
+  Chromium-Wrapper ist vorhanden, das ausführbare Chromium fehlt jedoch.
+  Der Browser-Prüfpfad ist auf die neue Navigation aktualisiert.

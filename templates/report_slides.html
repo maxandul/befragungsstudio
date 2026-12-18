@@ -1,17 +1,20 @@
-<details class="report-section slides-editor" id="slides">
+<details class="slides-editor" id="slides" open>
   <summary>Folien gestalten</summary>
-  <p class="v5-note">Wähle Inhalte für die aktuelle Folie. Du kannst mehrere Inhalte kombinieren und eigene Texte ergänzen. Die exportierte Präsentation enthält nur die ausgewählten Bausteine; die Arbeitskopie enthält den vollständigen Bericht.</p>
+  <div class="row split"><h1>Meine Folien</h1><div class="row"><button type="button" onclick="document.getElementById('report-save').click()">Arbeitskopie speichern</button><button type="button" id="slides-present">Vorschau</button><button type="button" id="slides-export" class="primary">Präsentation exportieren</button></div></div>
+  <div class="row split tools"><a href="#overview-page" class="link">‹ Weitere Inhalte auswählen</a><button type="button" id="slides-new">+ Eigene Folie</button></div>
   <div class="slides-workspace">
-    <div class="slides-sidebar">
-      <h3>Folien</h3><div id="slides-list"></div><button type="button" id="slides-new">+ Neue Folie</button>
+    <aside class="slides-sidebar rail deckrail">
+      <div class="cap">Reihenfolge</div><div id="slides-list"></div>
       <h3>Inhalt hinzufügen</h3>
       <label>Berichtsinhalte durchsuchen<input type="search" id="slides-search" placeholder="Frage, Thema oder Aussage"></label>
       <label>Inhalt<select id="slides-catalog" size="6"></select></label>
       <button type="button" id="slides-add" class="primary">+ Auf aktuelle Folie</button>
       {% if freitext and freitext.faelle %}<button type="button" id="slides-marked">Vorgemerkte Aussagen übernehmen</button>{% endif %}
       <button type="button" id="slides-text">+ Eigener Text</button>
-    </div>
-    <div class="slides-main">
+    </aside>
+    <div class="slides-main editing">
+      <iframe id="slides-preview" title="Vorschau der aktuellen Folie" sandbox="allow-scripts" allowfullscreen></iframe>
+      <section class="slide-editor-options"><h2>Folie bearbeiten</h2>
       <div class="slides-options">
         <label class="slides-title">Folientitel<input type="text" id="slides-title"></label>
         <label>Metrik<select id="slides-metric"><option value="top2">Zustimmung</option><option value="mean">Mittelwert</option></select></label>
@@ -22,10 +25,10 @@
         <p id="slides-window" class="v5-note"></p>
       </div>
       <h3>Ausgewählte Inhalte</h3><div id="slides-blocks"></div>
-      <h3>Vorschau</h3><iframe id="slides-preview" title="Vorschau der aktuellen Folie" sandbox="allow-scripts" allowfullscreen></iframe>
-      <div class="slides-actions"><button type="button" id="slides-export" class="primary">Präsentation als HTML speichern</button><button type="button" onclick="document.getElementById('report-save').click()">Arbeitskopie speichern</button></div>
+      </section>
       <p id="slides-status" class="v5-note" role="status"></p>
     </div>
   </div>
 </details>
+<dialog id="slide-pick" aria-label="Auf welche Folie?"><div class="row split"><h2>Auf welche Folie?</h2><button type="button" class="link" id="slide-pick-close">Schliessen</button></div><p id="slide-pick-label"></p><div id="slide-pick-choices" class="spaced"></div></dialog>
 <script id="report-workcopy-state" type="application/json">{}</script>

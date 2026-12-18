@@ -44,3 +44,19 @@ class OverviewReportTests(TestCase):
         self.assertIn('href="#q1"',response.text)
         self.assertIn('class="v5-question-stats"',response.text)
         self.assertLess(response.text.index('id="quantitative-overview"'),response.text.index('id="detail-page"'))
+
+    def test_prototype_shell_uses_drawers_and_discrete_workspaces(self):
+        response,payload=self.payload()
+        source=response.text
+        self.assertIn('class="report-top"',source)
+        self.assertIn('class="hero"',source)
+        self.assertIn('<dialog id="report-drawer"',source)
+        self.assertIn('data-drawer="reading-help"',source)
+        self.assertIn('data-drawer="save-options"',source)
+        self.assertIn('id="detail-question"',source)
+        self.assertIn('data-detail-question id="q1"',source)
+        self.assertIn('id="slides-page"',source)
+        self.assertIn('id="slide-pick"',source)
+        self.assertNotIn('Interner Test · B&V',source)
+        self.assertNotIn('Entwurf 05',source)
+        self.assertIn('id="overview-title">Ergebnisse im Überblick',source)

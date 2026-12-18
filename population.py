@@ -56,7 +56,7 @@ def direct_invitations(connection, project, wave, entries):
     """
     import json
     from collections import defaultdict
-    from organisation import LEVELS, tree
+    from organisation import LEVELS, tree, EMBEDDED_LEADERS, embedded_leader_count
 
     nodes = tree(entries)
     paths = [tuple(node['path']) for node in nodes]
@@ -123,6 +123,14 @@ def direct_invitations(connection, project, wave, entries):
                 issues[path] = 'Grundmenge einer Untereinheit fehlt oder ist mehrdeutig'
                 continue
             gross = total - sum(grounds[p[-1]][0] for p in branches)
+        # A head physically assigned to a child is already included in that
+        # child's ground. Do not subtract that same person from the residual.
+        if EMBEDDED_LEADERS.get(path) in branches:
+            overlap = embedded_leader_count(path, {k:v[1] for k,v in grounds.items()})
+            if overlap is None:
+                issues[path] = 'Leitungsanteile von Amt und Amtsleitungs-OE müssen übereinstimmen'
+                continue
+            heads -= overlap
         if heads is not None and (gross < heads or heads < 0):
             issues[path] = 'Direkte Besetzung und Leitungsanteil widersprechen sich'
             continue

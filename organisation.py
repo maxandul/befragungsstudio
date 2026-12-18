@@ -6,6 +6,31 @@ import json
 LEVELS = [('Amt','Amt'), ('Bereich','Bereich'), ('RAV Gruppe','RAV_Gruppe'),
           ('Abteilung','Abteilung'), ('RAV','RAV'), ('Team','Team')]
 
+# AFM: Amtsleitung und Assistenz sind gemeinsam in AFM AL (520AL) erfasst.
+# Nur die Amtsleitung gehört fachlich zur Leitungsrolle des Amtes.
+EMBEDDED_LEADERS = {
+    (('Amt','AFM'),): (('Amt','AFM'), ('Abteilung','AFM AL')),
+}
+
+
+def effective_leader_dimensions(dimensions):
+    """The physical assignment of non-leaders and imported data stays intact."""
+    path = oe_path(dimensions)
+    for parent, child in EMBEDDED_LEADERS.items():
+        if path == child:
+            return {k:v for k,v in dimensions.items() if k not in {d for d,_ in child[len(parent):]}}
+    return dimensions
+
+
+def embedded_leader_count(path, ground_leaders):
+    """Confirmed overlap of parent and child head counts, or unknown (None)."""
+    child = EMBEDDED_LEADERS.get(tuple(path))
+    if child is None:
+        return 0
+    parent_count = ground_leaders.get(tuple(path)[-1])
+    child_count = ground_leaders.get(child[-1])
+    return parent_count if parent_count == child_count == 1 else None
+
 
 def tree(entries, observed=()):
     nodes = {}

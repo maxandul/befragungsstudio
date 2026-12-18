@@ -84,7 +84,7 @@
     byId('ft-result-count').textContent=matches.length+' von '+rows.length+' Aussagen';
     byId('ft-page').textContent='Seite '+(page+1)+' von '+result.pages;
     byId('ft-prev').disabled=page===0;byId('ft-next').disabled=page+1>=result.pages;
-    syncSelections();
+    syncSelections();window.reportSyncSlideButtons?.();
   }
   function reset(){
     for(const [name,el] of Object.entries(controls))el.value=name==='sort'?'case':'';
@@ -93,13 +93,12 @@
   const caseFilter=section=>{
     const kind=section.querySelector('[data-ft-case-filter]').value;
     let count=0;
-    section.querySelectorAll('[data-ft-record]').forEach(el=>{
-      const row=byKey.get(el.dataset.case+':'+el.dataset.statement);
-      el.hidden=!!kind&&row.item.art!==kind;
-      if(!el.hidden)count++;
+    section.querySelectorAll('[data-ft-art]').forEach(el=>{
+      el.hidden=!!kind&&el.dataset.ftArt!==kind;
+      if(!el.hidden&&el.hasAttribute('data-ft-record'))count++;
     });
     const total=data.faelle.find(f=>f.id===section.dataset.ftCase).anzahl;
-    section.querySelector('[data-ft-case-count]').textContent=count+' von '+total+' Aussagen';
+    section.querySelector('[data-ft-case-count]').textContent=kind?count+' von '+total+' Aussagen in der vollständigen Liste':'';
   };
   function reveal(hash){
     const target=byId(hash.slice(1));

@@ -149,7 +149,7 @@
     return '<article class="slide-block">'+title+sub+body+'</article>';
   }
   function slideHTML(slide){return '<h1>'+esc(slide.title)+'</h1><div class="slide-blocks">'+slide.blocks.map(blockHTML).join('')+'</div>';}
-  const deckCSS='*{box-sizing:border-box}body{margin:0;font:18px/1.4 Arial,sans-serif;background:#182530;color:#141414} .deck-nav{display:flex;gap:12px;align-items:center;justify-content:center;padding:12px;flex-wrap:wrap;color:white} .deck-nav button,.deck-nav select{background:white;border:1px solid #b8c6d0;border-radius:5px;padding:9px;font:inherit;color:#172c3b} .deck-stage{width:min(96vw,calc(86vh * 16 / 9));height:min(86vh,calc(96vw * 9 / 16));margin:auto;background:white;overflow:auto;padding:3%;border-radius:4px} .deck-stage[hidden]{display:none} .deck-stage>h1{font:900 clamp(20px,3vw,40px)/1.15 Arial Black,Arial,sans-serif;margin:0 0 18px;border-bottom:3px solid #0070b4;padding-bottom:12px} .slide-blocks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px;align-items:start} .slide-block{min-width:0;margin:0;padding:8px;overflow-wrap:anywhere} .slide-block h2{font:900 1.15em/1.2 Arial Black,Arial,sans-serif;margin:0 0 8px;color:#111} .slide-caption,.slide-block small{font-size:.76em;color:#465763;display:block;margin:3px 0} .slide-kind{color:#005b92;font-size:.85em} .slide-text{white-space:pre-wrap;margin:8px 0;line-height:1.45} .slide-bars{display:grid;gap:7px} .slide-bar-row{display:grid;grid-template-columns:minmax(80px,1.2fr) minmax(45px,1fr) auto;gap:8px;align-items:center;font-size:.85em} .slide-track{height:12px;background:#e5edf2;position:relative} .slide-bar{height:100%;background:#0070b4;display:block;border-radius:2px} .slide-ci{position:absolute;height:2px;background:#243746;top:5px;border-left:1px solid;border-right:1px solid} .slide-ci:before,.slide-ci:after{content:"";position:absolute;width:1px;height:10px;top:-4px;background:#243746}.slide-ci:after{right:0} .slide-line{width:100%;font:12px Arial,sans-serif;color:#243746} .slide-legend{display:flex;gap:10px;font-size:.78em;flex-wrap:wrap} .slide-table{overflow:auto} .slide-block table{border-collapse:collapse;width:100%;font-size:.8em;margin:0} .slide-block th,.slide-block td{padding:7px;text-align:left;border-bottom:1px solid #dce4eb} .slide-block th{background:#eef3f6} @media print{body{background:white}.deck-nav{display:none}.deck-stage,.deck-stage[hidden]{display:block;width:100%;height:auto;min-height:90vh;break-after:page;overflow:visible;border-radius:0}}';
+  const deckCSS='*{box-sizing:border-box}body{margin:0;font:18px/1.4 Arial,sans-serif;background:#182530;color:#141414} .deck-nav{display:flex;gap:12px;align-items:center;justify-content:center;padding:12px;flex-wrap:wrap;color:white} .deck-nav button,.deck-nav select{background:white;border:1px solid #b8c6d0;border-radius:5px;padding:9px;font:inherit;color:#172c3b} .deck-stage{width:min(96vw,calc(86vh * 16 / 9));height:min(86vh,calc(96vw * 9 / 16));margin:auto;background:white;overflow:auto;padding:3%;border-top:8px solid #0070b4;border-radius:0} .deck-stage[hidden]{display:none} .deck-stage>h1{font:900 clamp(20px,3vw,40px)/1.15 Arial Black,Arial,sans-serif;margin:0 0 18px;border-bottom:3px solid #0070b4;padding-bottom:12px} .slide-blocks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px;align-items:start} .slide-block{min-width:0;margin:0;padding:8px;overflow-wrap:anywhere} .slide-block h2{font:900 1.15em/1.2 Arial Black,Arial,sans-serif;margin:0 0 8px;color:#111} .slide-caption,.slide-block small{font-size:.76em;color:#465763;display:block;margin:3px 0} .slide-kind{color:#005b92;font-size:.85em} .slide-text{white-space:pre-wrap;margin:8px 0;line-height:1.45} .slide-bars{display:grid;gap:7px} .slide-bar-row{display:grid;grid-template-columns:minmax(80px,1.2fr) minmax(45px,1fr) auto;gap:8px;align-items:center;font-size:.85em} .slide-track{height:12px;background:#e5edf2;position:relative} .slide-bar{height:100%;background:#0070b4;display:block;border-radius:2px} .slide-ci{position:absolute;height:2px;background:#243746;top:5px;border-left:1px solid;border-right:1px solid} .slide-ci:before,.slide-ci:after{content:"";position:absolute;width:1px;height:10px;top:-4px;background:#243746}.slide-ci:after{right:0} .slide-line{width:100%;font:12px Arial,sans-serif;color:#243746} .slide-legend{display:flex;gap:10px;font-size:.78em;flex-wrap:wrap} .slide-table{overflow:auto} .slide-block table{border-collapse:collapse;width:100%;font-size:.8em;margin:0} .slide-block th,.slide-block td{padding:7px;text-align:left;border-bottom:1px solid #dce4eb} .slide-block th{background:#eef3f6} @media print{body{background:white}.deck-nav{display:none}.deck-stage,.deck-stage[hidden]{display:block;width:100%;height:auto;min-height:90vh;break-after:page;overflow:visible;border-radius:0}}';
   function deckDocument(slides,meta){
     const title=meta.project+' · '+meta.unit+' · '+meta.wave;
     const nav='<nav class="deck-nav"><button id="prev">‹ Zurück</button><select id="jump" aria-label="Folie">'+slides.map((s,i)=>'<option value="'+i+'">'+(i+1)+' · '+esc(s.title)+'</option>').join('')+'</select><button id="next">Weiter ›</button><button id="full">Vollbild</button><span id="count" aria-live="polite"></span></nav>';
@@ -209,10 +209,23 @@
   function swap(arr,i,j){if(j<0||j>=arr.length)return;[arr[i],arr[j]]=[arr[j],arr[i]];}
   const current=()=>slides[active];
   const status=message=>{byId('slides-status').textContent=message;};
+  function syncPickButtons(){
+    const ids=new Set(slides.flatMap(s=>s.blocks.map(b=>b.id).filter(Boolean)));
+    document.querySelectorAll('[data-slide-add]').forEach(el=>{
+      if(!el.dataset.originalLabel)el.dataset.originalLabel=el.textContent;
+      const selected=ids.has(el.dataset.slideAdd);
+      el.textContent=selected?'✓ Ausgewählt':el.dataset.originalLabel;
+      el.classList.toggle('chosen',selected);el.setAttribute('aria-pressed',String(selected));
+    });
+  }
+  window.reportSyncSlideButtons=syncPickButtons;
   function renderPreview(){
+    syncPickButtons();
     const s=projectSlide(current(),items,data);
     preview.srcdoc=deckDocument([s],meta);
     byId('slides-export').disabled=!slides.some(s=>s.blocks.length);
+    if(byId('slides-present'))byId('slides-present').disabled=!slides.some(s=>s.blocks.length);
+    const count=byId('deck-count');if(count)count.textContent=' · '+slides.filter(s=>s.blocks.length).length;
     byId('slides-window').textContent=waveWindow(data.selected,current().end,current().count).join(' · ');
   }
   let previewTimer;
@@ -246,6 +259,9 @@
   }
   function add(id){
     if(!items.has(id))return;
+    if(!current().blocks.length&&current().title==='Ergebnisse'){
+      const source=items.get(id);current().title=source.fall?.titel||source.card?.label||source.label;
+    }
     current().blocks.push(makeBlock(id));render();
     status('Inhalt zur aktuellen Folie hinzugefügt.');
   }
@@ -263,22 +279,50 @@
   for(const id of controlIds)byId(id).addEventListener('change',()=>{
     const s=current();s.title=byId('slides-title').value;s.metric=byId('slides-metric').value;s.ci=byId('slides-ci').checked;s.comparisons=byId('slides-comparisons').checked;s.end=Number(byId('slides-end').value);s.count=Number(byId('slides-count').value);render();
   });
+  const picker=byId('slide-pick');
+  byId('slide-pick-close')?.addEventListener('click',()=>picker.close());
+  let messageTimer;
+  function notify(message){
+    const el=byId('msg');if(!el)return;
+    el.textContent=message;clearTimeout(messageTimer);messageTimer=setTimeout(()=>el.textContent='',3200);
+  }
+  function pick(id){
+    if(!items.has(id))return;
+    const previous=slides.findIndex(s=>s.blocks.some(b=>b.id===id));
+    if(previous>=0){active=previous;render();window.reportShowPage?.('slides');return;}
+    const occupied=slides.some(s=>s.blocks.length);
+    if(!occupied){add(id);notify('Auf Folie 1 übernommen');return;}
+    if(!picker){add(id);return;}
+    byId('slide-pick-label').textContent=items.get(id).label;
+    const choice=(label,action,primary=false)=>{const b=button(label,()=>{picker.close();action();notify('Auf Folie '+(active+1)+' übernommen');});b.className='dest'+(primary?' primary':'');return b;};
+    const destinations=[choice('Neue Folie',()=>{slides.push(newSlide());active=slides.length-1;add(id);},true)];
+    for(const [i,s] of slides.entries())destinations.push(choice((i+1)+' · '+s.title,()=>{active=i;add(id);}));
+    byId('slide-pick-choices').replaceChildren(...destinations);
+    picker.showModal();
+  }
   document.addEventListener('click',event=>{
     const el=event.target.closest('[data-slide-add]');if(!el)return;
-    add(el.dataset.slideAdd);byId('slides').open=true;byId('slides').scrollIntoView({block:'start'});
+    pick(el.dataset.slideAdd);
   });
   function download(content,suffix){
     const name=(data.filename||'Puls_Bericht.html').replace(/\.html$/i,'')+'_'+suffix+'.html';
     const url=URL.createObjectURL(new Blob([content],{type:'text/html;charset=utf-8'}));
     const a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
   }
+  byId('slides-present')?.addEventListener('click',()=>{
+    const selected=slides.filter(s=>s.blocks.length).map(s=>projectSlide(s,items,data));
+    if(!selected.length)return;
+    const url=URL.createObjectURL(new Blob([deckDocument(selected,meta)],{type:'text/html;charset=utf-8'}));
+    const win=window.open(url,'_blank');if(!win)notify('Vorschau konnte nicht geöffnet werden. Bitte Präsentation exportieren.');
+    setTimeout(()=>URL.revokeObjectURL(url),60000);
+  });
   byId('slides-export').addEventListener('click',()=>{
     const selected=slides.filter(s=>s.blocks.length).map(s=>projectSlide(s,items,data));
     if(!selected.length)return;
     download(deckDocument(selected,meta),'Praesentation');status('Präsentation mit '+selected.length+' Folien erstellt.');
   });
   function capture(){
-    const viewControls=['report-metric','show-ci','show-parent','show-total','show-comparisons'].flatMap(id=>{
+    const viewControls=['report-metric','show-ci','show-parent','show-total','show-comparisons','show-oe'].flatMap(id=>{
       const e=byId(id);return e?[[id,e.type==='checkbox'?e.checked:e.value]]:[];
     });
     return {version:1,slides,active,view:Object.fromEntries(viewControls),layout:window.reportLayoutState?.(),freetext:window.reportFreetextState?.(),
@@ -289,6 +333,9 @@
     get('report-workcopy-state').textContent=jsonSafe(state);
     clone.querySelector('body').dataset.autoZip='false';
     get('report-app-back')?.remove();
+    for(const dialog of clone.querySelectorAll('dialog'))dialog.removeAttribute('open');
+    get('slide-pick-choices')?.replaceChildren();
+    if(get('msg'))get('msg').textContent='';
     for(const id of ['slides-list','slides-blocks','slides-catalog','slides-end','ft-directory-results'])get(id)?.replaceChildren();
     get('slides-preview')?.removeAttribute('srcdoc');
     for(const id of ['ft-result-count','ft-selected-count','ft-page','slides-status','export-status'])if(get(id))get(id).textContent='';
@@ -301,10 +348,10 @@
     clone.querySelectorAll('.print-chart-ready,.print-hide').forEach(el=>el.classList.remove('print-chart-ready','print-hide'));
     return '<!doctype html>\n'+clone.outerHTML;
   }
-  byId('report-save').addEventListener('click',()=>{download(workcopy(),'Arbeitskopie');status('Arbeitskopie gespeichert. Sie enthält den vollständigen freigegebenen Bericht.');});
+  byId('report-save').addEventListener('click',()=>{download(workcopy(),'Arbeitskopie');status('Arbeitskopie gespeichert. Sie enthält den vollständigen freigegebenen Bericht.');byId('report-drawer')?.close();notify('Arbeitskopie gespeichert');});
   // Restore the settings only in this document, never by looking up another report.
   for(const [id,v] of Object.entries(saved.view||{})){
-    if(!['report-metric','show-ci','show-parent','show-total','show-comparisons'].includes(id))continue;
+    if(!['report-metric','show-ci','show-parent','show-total','show-comparisons','show-oe'].includes(id))continue;
     const el=byId(id);if(!el)continue;
     if(el.type==='checkbox')el.checked=v===true;else if(['mean','top2'].includes(v))el.value=v;
     el.dispatchEvent(new Event('change',{bubbles:true}));

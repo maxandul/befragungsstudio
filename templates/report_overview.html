@@ -1,35 +1,32 @@
 {% macro meter(value) -%}
 {% if value is not none %}<div class="v5-meter"><meter min="0" max="100" value="{{value}}" aria-label="{{'%.1f'|format(value)}} Prozent"></meter><strong>{{'%.1f'|format(value)}} %</strong></div>{% else %}–{% endif %}
 {%- endmacro %}
-<section id="quantitative-overview" aria-labelledby="overview-title">
-  <div class="v5-section-head"><h2 id="overview-title">Ergebnisse im Überblick</h2><span>{{reference_wave}}</span></div>
+<div id="quantitative-overview" aria-labelledby="overview-title">
   {% if selected|length > 1 %}<p class="v5-note">Veränderungen in Prozentpunkten gegenüber der direkt vorherigen ausgewählten Welle. † kennzeichnet einen geänderten Fragewortlaut.</p>{% endif %}
   {% if selected|length > 5 %}<div class="v5-wave-controls" data-wave-window="overview"><button type="button" id="overview-earlier">‹ Älter</button><span id="overview-window" aria-live="polite"></span><button type="button" id="overview-later">Neuer ›</button><button type="button" id="overview-latest">Aktuell</button></div>{% endif %}
   {% for theme,theme_cards in themes.items() %}
-  <section class="report-section v5-overview-group">
-    <h3>{{theme}}</h3>
-    {% set scale_cards=theme_cards|selectattr('rows.0.type','equalto','scale')|list %}
-    {% if scale_cards %}
+  {% set scale_cards=theme_cards|selectattr('rows.0.type','equalto','scale')|list %}
+  {% if scale_cards %}<section class="report-section v5-overview-group">
+    <div class="row split"><h2>{{theme}}</h2><div class="row">{% for overview in overviews if overview.theme==theme %}<button type="button" data-slide-add="theme:{{overviews.index(overview)}}">+ Folie{% if overview.parts>1 %} · {{overview.title or overview.part}}{% endif %}</button>{% endfor %}</div></div>
     <div class="table-wrap"><table class="v5-results">
       <thead><tr><th scope="col">Frage</th><th scope="col">Zustimmung</th>{% if selected|length>1 %}<th scope="col" data-overview-col="history">Verlauf</th><th scope="col" data-overview-col="delta">Δ</th>{% endif %}<th scope="col" data-overview-col="mean">Ø</th><th scope="col" data-overview-col="n">n</th></tr></thead>
       <tbody>{% for card in scale_cards %}{% set model=overview_models[card.index] %}{% set r=model.current %}
-      <tr><th scope="row"><a href="#q{{card.index+1}}" title="{{r.wording if r else card.wording}}">{{r.label if r else card.label}} <span aria-hidden="true">›</span></a><button type="button" data-slide-add="q:{{card.index}}" aria-label="Frage auf Folie">+</button></th>
+      <tr><th scope="row"><a href="#q{{card.index+1}}" title="{{r.wording if r else card.wording}}">{{r.label if r else card.label}} <span aria-hidden="true">›</span></a></th>
         <td>{{meter(r.top2 if r else none)}}{% if r and r.complete_population %}<small>* Vollerhebung</small>{% endif %}</td>
         {% if selected|length>1 %}<td data-overview-col="history"><div class="v5-spark" data-spark="{{card.index}}"></div></td><td data-overview-col="delta">{% if model.delta is not none %}<span class="v5-delta {{'positive' if model.delta>0 else 'negative' if model.delta<0 else ''}}">{{'%+.1f'|format(model.delta)}} PP{% if model.changed %} †{% endif %}</span><small class="v5-prev">{{model.previous}}</small>{% else %}–{% endif %}</td>{% endif %}
         <td data-overview-col="mean">{{'%.2f'|format(r.mean) if r and r.mean is not none else '–'}}{% if r and r.complete_population %}*{% endif %}</td><td data-overview-col="n">{{r.n if r else '–'}}</td></tr>
       {% endfor %}</tbody>
     </table></div>
-    {% endif %}
+    </section>{% endif %}
     {% for card in theme_cards if card.rows[0].type!='scale' %}
     {% set r=overview_models[card.index].current %}
-    <div class="v5-choice"><h4><a href="#q{{card.index+1}}">{{r.label if r else card.label}} ›</a> <button type="button" data-slide-add="q:{{card.index}}">+ Auf Folie</button></h4>
+    <section class="v5-choice">{% if not scale_cards %}<div class="cap">{{theme}}</div>{% endif %}<h4><a href="#q{{card.index+1}}">{{r.label if r else card.label}} ›</a> <button type="button" data-slide-add="q:{{card.index}}">+ Auf Folie</button></h4>
     {% if r %}
     {% if r.wording!=r.label %}<p class="v5-note">{{r.wording}}</p>{% endif %}
     <div class="table-wrap"><table class="v5-results"><thead><tr><th>Antwortoption</th><th>Anteil</th><th>Anzahl</th></tr></thead><tbody>
     {% for item in r.counts|dictsort(by='value',reverse=true) %}<tr><th scope="row">{{item[0]}}</th><td>{{meter(100*item[1]/r.n)}}</td><td>{{item[1]}}</td></tr>{% endfor %}
     </tbody></table></div><p class="v5-note">{{r.wave}} · n = {{r.n}}{% if r.type=='choice_multiple' %} · Mehrfachnennungen möglich{% endif %}</p>
-    {% else %}<p class="v5-note">Kein ausweisbares Ergebnis für {{reference_wave}}.</p>{% endif %}</div>
+    {% else %}<p class="v5-note">Kein ausweisbares Ergebnis für {{reference_wave}}.</p>{% endif %}</section>
     {% endfor %}
-  </section>
   {% endfor %}
-</section>
+</div>

@@ -86,7 +86,10 @@ def register(app,db,project,report_outline,report_scope,report_data):
             single_root=roots[0] if len(roots)==1 else None,
             node=node,dimension=dimension,unit=unit,branches=branches,batch=batch & allowed,
             presets=presets,selected_preset=selected_preset,
-            virtual_issue_count=len(selection.virtual_issues.get(selection.reference_wave,{})),**options)
+            virtual_issues=[dict(label=' / '.join(u for _,u in path),reason=reason)
+                            for path,reason in selection.virtual_issues.get(selection.reference_wave,{}).items()],
+            reference_wave=selection.reference_wave,
+            draft_preset_name=request.args.get('draft_preset_name'),**options)
 
     @app.post('/p/<int:pid>/report/design')
     def report_design(pid):
@@ -109,7 +112,8 @@ def register(app,db,project,report_outline,report_scope,report_data):
                 params['oe']=[parent] if parent in available else ['']
                 flash('Die bisherige OE ist in der gewählten Bezugswelle nicht verfügbar.')
             params['report_oe']=[u for u in batch if u in available]
-            return redirect(link('view_results',pid,params,preset=form.get('preset','')))
+            return redirect(link('view_results',pid,params,preset=form.get('preset',''),
+                                 draft_preset_name=form.get('preset_name','')))
         if action=='package':
             return redirect(link('report_package',pid,params),code=307)
         if action=='preview':

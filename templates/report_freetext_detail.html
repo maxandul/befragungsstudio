@@ -1,29 +1,34 @@
 {% macro statement(item,fall,canonical=false) %}
-<article class="ft-statement{% if item.art in ('Wunsch','Vorschlag') %} ft-action{% endif %}"
+<article data-ft-art="{{item.art}}" class="ft-statement{% if item.art in ('Wunsch','Vorschlag') %} ft-action{% endif %}"
 {% if canonical %} id="freitext-{{fall.id}}-{{item.id}}" data-ft-record data-case="{{fall.id}}" data-statement="{{item.id}}"{% endif %}>
   {% if item.art in ('Wunsch','Vorschlag') %}<strong class="ft-kind">{{item.art}} aus der Befragung</strong>{% endif %}
   <p class="ft-body">{{item.text}}</p>
   <div class="ft-metadata">
     {% if item.unterthema %}<span><b>Unterthema:</b> {{item.unterthema}}</span>{% endif %}
     {% if item.fuehrung %}<span><b>Angesprochene Führungsebene:</b> {{item.fuehrung}}</span>{% endif %}
-    {% if item.herkunft %}<span><b>Herkunft:</b> {{item.herkunft|join(', ')}}</span>{% endif %}
-    {% if item.personen is defined %}<span>{{item.personen}} {{'Person' if item.personen==1 else 'Personen'}}</span>{% endif %}
+    {% if item.herkunft %}<span class="ft-meta-optional"><b>Herkunft:</b> {{item.herkunft|join(', ')}}</span>{% endif %}
+    {% if item.personen is defined %}<span class="ft-meta-optional">{{item.personen}} {{'Person' if item.personen==1 else 'Personen'}}</span>{% endif %}
   </div>
-  <div class="ft-statement-actions"><label><input type="checkbox" data-ft-select="{{fall.id}}:{{item.id}}"> Für Folien vormerken</label>{% if not canonical %}<a href="#freitext-{{fall.id}}-{{item.id}}" data-ft-reveal>Zur Aussage ›</a>{% endif %}</div>
+  <div class="ft-statement-actions"><label><input type="checkbox" data-ft-select="{{fall.id}}:{{item.id}}"> Vormerken</label><button type="button" class="add" data-slide-add="statement:{{fall.id}}:{{item.id}}">+ Folie</button>{% if not canonical %}<a href="#freitext-{{fall.id}}-{{item.id}}" data-ft-reveal>Zur Aussage ›</a>{% endif %}</div>
 </article>
 {%- endmacro %}
 {% if freitext and freitext.faelle %}
-<section class="report-section ft-detail" id="freitext-details">
-  <div class="ft-heading"><h2>Freitext – Vertiefung</h2><a href="#freitext">Zum Überblick ›</a><a href="#aussagenverzeichnis">Aussagenverzeichnis ›</a></div>
-  <details class="ft-reading"><summary>So liest du die Freitexte</summary><p>Eine Aussage ist eine freigegebene, aufbereitete Rückmeldung, ein Wunsch oder ein Vorschlag. Die Personenzahl und die Herkunft werden nur angegeben, wenn diese Angaben zulässig sind. Herkunft und angesprochene Führungsebene sind unterschiedliche Informationen. Eine Zusammenfassung bezieht sich auf alle Aussagen ihrer Frage oder ihres Themas. Die Beispiele sind eine separate Auswahl.</p></details>
-  <nav class="ft-links" aria-label="Freitextfragen und Themen">{% for fall in freitext.faelle %}<a href="#freitext-{{fall.id}}">{{fall.titel}}</a>{% endfor %}</nav>
+<div class="ft-detail layout" id="freitext-details">
+  <aside class="rail ft-rail" aria-label="Freitextfragen und Themen">
+    {% for typ,title in [('Frage','Fragen'),('Thema','Eigenständige Themen')] %}
+      {% set cases=freitext.faelle|selectattr('typ','equalto',typ)|list %}
+      {% if cases %}<div class="cap">{{title}}</div>{% for fall in cases %}<a class="link" href="#freitext-{{fall.id}}" data-case-link="{{fall.id}}">{{fall.titel}}</a>{% endfor %}{% endif %}
+    {% endfor %}
+  </aside>
+  <div class="ft-case-content">
+    <select id="detail-text-question" class="menu" aria-label="Frage oder Thema">{% for fall in freitext.faelle %}<option value="{{fall.id}}">{{fall.titel}}</option>{% endfor %}</select>
   {% for fall in freitext.faelle %}
-  <section class="ft-case" id="freitext-{{fall.id}}" data-ft-case="{{fall.id}}">
-    <div class="ft-heading"><div><small>{{fall.typ}}</small><h3>{{fall.titel}}</h3></div><a href="#aussagenverzeichnis" data-ft-dir-case="{{fall.id}}">Im Verzeichnis ›</a></div>
+  <div class="ft-case" id="freitext-{{fall.id}}" data-ft-case="{{fall.id}}">
+    <div class="cap">{{fall.typ}} · {{display_unit}}</div><h1>{{fall.titel}}</h1>
     {% if fall.skalenfrage %}<p class="v5-note">Zugehörige Skalenfrage: {{fall.skalenfrage}}{% if fall.skalenkarte %} · <a href="#{{fall.skalenkarte}}">Zur Skalenfrage ›</a>{% endif %}</p>{% endif %}
-    <p class="ft-count">{{fall.anzahl}} {{'Aussage' if fall.anzahl==1 else 'Aussagen'}}{% if fall.personen is defined %} · {{fall.personen}} {{'Person' if fall.personen==1 else 'Personen'}}{% endif %}</p>
+    <div class="row split"><p class="ft-count cnt">{{fall.anzahl}} {{'Aussage' if fall.anzahl==1 else 'Aussagen'}}{% if fall.personen is defined %} · {{fall.personen}} {{'Person' if fall.personen==1 else 'Personen'}}{% endif %}</p><a class="link" href="#aussagenverzeichnis" data-ft-dir-case="{{fall.id}}">Im Verzeichnis öffnen ›</a></div>
     {% if fall.ansicht=='Zusammenfassung' %}
-      <h4>Zusammenfassung</h4>
+      <div class="summary"><h2>Zusammenfassung</h2>
       <p class="v5-note">Bezieht sich auf alle {{fall.anzahl}} Aussagen, unabhängig von der gewählten Filterung.</p>
       {% for gedanke in fall.gedanken %}
         <div class="ft-thought"><p class="ft-body">{{gedanke.text}}</p><button type="button" data-slide-add="thought:{{fall.id}}:{{loop.index0}}">+ Abschnitt auf Folie</button>
@@ -31,20 +36,21 @@
           <ul>{% for id in gedanke.aussagen %}<li><a href="#freitext-{{fall.id}}-{{id}}" data-ft-reveal>{{(fall.aussagen|selectattr('id','equalto',id)|first).text}}</a></li>{% endfor %}</ul>
         </details></div>
       {% endfor %}
-      <h4>Beispiele</h4>
-      <div class="ft-examples">{% for id in fall.beispiele %}{{statement(fall.aussagen|selectattr('id','equalto',id)|first,fall)}}{% endfor %}</div>
+      </div><section class="ft-examples-panel"><div class="switch"><button type="button" data-ft-view="examples" class="on">Beispiele ({{fall.beispiele|length}})</button><button type="button" data-ft-view="all">Alle Aussagen ({{fall.anzahl}})</button></div>
+      <div class="ft-filter-row"><label>Art <select data-ft-case-filter><option value="">Alle Arten</option>{% for art in ['Rückmeldung','Wunsch','Vorschlag'] %}<option>{{art}}</option>{% endfor %}</select></label><span data-ft-case-count aria-live="polite"></span></div><div class="ft-examples">{% for id in fall.beispiele %}{{statement(fall.aussagen|selectattr('id','equalto',id)|first,fall)}}{% endfor %}</div>
       <details class="ft-full-list" id="freitext-list-{{fall.id}}"><summary>Alle Aussagen ({{fall.anzahl}})</summary>
     {% else %}
-      <div id="freitext-list-{{fall.id}}" class="ft-full-list"><h4>Alle Aussagen</h4>
+      <section id="freitext-list-{{fall.id}}" class="ft-full-list"><h2>Alle Aussagen</h2><div class="ft-filter-row"><label>Art <select data-ft-case-filter><option value="">Alle Arten</option>{% for art in ['Rückmeldung','Wunsch','Vorschlag'] %}<option>{{art}}</option>{% endfor %}</select></label><span data-ft-case-count aria-live="polite"></span></div>
     {% endif %}
-      <div class="ft-filter-row"><label>Art <select data-ft-case-filter><option value="">Alle Arten</option>{% for art in ['Rückmeldung','Wunsch','Vorschlag'] %}<option>{{art}}</option>{% endfor %}</select></label><span data-ft-case-count aria-live="polite">{{fall.anzahl}} Aussagen</span></div>
+
       <div class="ft-list">{% for item in fall.aussagen %}{{statement(item,fall,true)}}{% endfor %}</div>
-    {% if fall.ansicht=='Zusammenfassung' %}</details>{% else %}</div>{% endif %}
-  </section>
+    {% if fall.ansicht=='Zusammenfassung' %}</details></section>{% else %}</section>{% endif %}
+  </div>
   {% endfor %}
-</section>
-<section class="report-section ft-directory" id="aussagenverzeichnis">
-  <div class="ft-heading"><h2>Aussagenverzeichnis</h2><a href="#freitext">Zum Überblick ›</a></div>
+  </div>
+</div>
+<div class="ft-directory" id="aussagenverzeichnis">
+  <div class="ft-heading"><h1>Aussagenverzeichnis</h1><a href="#freitext">Zum Überblick ›</a></div>
   <p class="v5-note">{{freitext.einheit}} · {{reference_wave}}</p>
   <div class="ft-filters">
     <label class="ft-search">Volltextsuche<input type="search" data-ft-filter="search" placeholder="Aussagen durchsuchen"></label>
@@ -63,6 +69,6 @@
   <div id="ft-directory-results" class="ft-list"></div>
   <div class="ft-pagination"><button type="button" id="ft-prev">‹ Zurück</button><span id="ft-page" aria-live="polite"></span><button type="button" id="ft-next">Weiter ›</button></div>
   <noscript>Das vollständige Verzeichnis steht in den Frage- und Themenlisten oben zur Verfügung. Für Suche und Filter aktiviere JavaScript.</noscript>
-</section>
+</div>
 <script type="application/json" id="ft-report-data">{{freitext|tojson}}</script>
 {% endif %}

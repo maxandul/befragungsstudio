@@ -605,7 +605,10 @@ def create_app(instance=None):
                 snapshot['details']=json.loads(row['details'])
                 snapshot['oes']=[dict(r) for r in c.execute('SELECT code,total FROM population_oe WHERE project=? AND wave=? ORDER BY code',(pid,row['wave']))]
                 snapshots.append(snapshot)
-        return render_template('grounds.html',p=p,waves=waves,grounds=grounds,snapshots=snapshots,direct_groups=direct_groups,tab='grounds')
+        check_wave=request.args.get('check_wave','')
+        if check_wave:
+            direct_groups=[row for row in direct_groups if row['wave']==check_wave]
+        return render_template('grounds.html',p=p,waves=waves,grounds=grounds,snapshots=snapshots,direct_groups=direct_groups,check_wave=check_wave,tab='grounds')
 
     @app.route('/organisation',methods=['GET','POST'])
     def organisation():
@@ -888,6 +891,15 @@ def create_app(instance=None):
                                     selection.participation_policies.get((reference_wave,child['dimension'],child['unit'])),visible=visible))
         if child_nodes:
             from report_groups import leadership_team
+            from organisation import EMBEDDED_LEADERS, embedded_leader_count
+            parent_path=tuple(child_scope['path']) if child_scope else ()
+            if EMBEDDED_LEADERS.get(parent_path) in {tuple(child['path']) for child in child_nodes}:
+                overlap=embedded_leader_count(parent_path,{(g['dimension'],g['unit']):g['leaders']
+                    for g in grounds if g['wave']==reference_wave})
+                if overlap is None:
+                    leadership_basis_complete=False
+                else:
+                    leadership_total-=overlap
             team,team_rows,_,team_n=leadership_team(
                 sources,child_nodes,reference_wave,child_scope['path'] if child_scope else (),dimensions)
             team_total=leadership_total if leadership_basis_complete else None
@@ -1003,6 +1015,7 @@ def create_app(instance=None):
         html=render_template('report.html',**ctx,report_icon=report_icon,cards=cards,chart_library=chart_library,
                              chart_renderer=chart_renderer,chart_payload=payload,freitext=freitext,
                              overview_models=overview_models,
+                             prototype_css=(ROOT/'static/report-prototype.css').read_text(encoding='utf-8'),
                              layout_css=(ROOT/'static/report-v5.css').read_text(encoding='utf-8'),
                              layout_script=(ROOT/'static/report-v5.js').read_text(encoding='utf-8'),
                              freetext_css=(ROOT/'static/report-freetext.css').read_text(encoding='utf-8'),

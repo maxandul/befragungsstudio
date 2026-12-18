@@ -4,7 +4,7 @@
 <p class="hint">Für OE-Berichte wird die eigene Leitung mit Kadertyp 100 (auch 1000 in den Antwortdaten) ausgeschlossen. Hinterlegen Sie deshalb zusätzlich, wie viele eingeladene Leitungspersonen dieser OE in der Grundmenge enthalten sind – unabhängig davon, ob sie teilgenommen haben. Leitungspersonen unterstellter OEs zählen nicht zu diesem Abzug. Leer bedeutet unbekannt; 0 bestätigt, dass die Grundmenge bereits ohne diese Leitung erfasst ist.</p><h3>Gespeicherte Grundmengen</h3>
 <p>Unter «Bearbeiten» können Sie Anzahl, Erhebung und Einheit korrigieren. «Grundmenge löschen» entfernt nur den betreffenden Eintrag. Ohne Grundmenge wird keine Rücklaufquote berechnet.</p>
 {% if direct_groups %}
-<details class="panel"><summary>Direkt unterstellte Mitarbeitende</summary>
+<details class="panel" id="direct-groups" {{'open' if check_wave}}><summary>Direkt unterstellte Mitarbeitende{% if check_wave %} · {{check_wave}}{% endif %}</summary>
 <p>Die Angaben umfassen nur Eingeladene am genauen OE-Pfad, abzüglich der eingeladenen eigenen Leitung. Sie sind in der übergeordneten Grundmenge bereits enthalten. Die Gruppen bestehen unabhängig vom Rücklauf.</p>
 <div class="table"><table><thead><tr><th>Welle</th><th>Einheit</th><th>Direkt eingeladen ohne Leitung</th></tr></thead>
 <tbody>{% for row in direct_groups %}<tr><td>{{row.wave}}</td><td>{{row.label}}</td><td>{{row.issue or row.invited}}</td></tr>{% endfor %}</tbody></table></div>

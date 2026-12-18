@@ -26,3 +26,24 @@
 .ft-pagination{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:16px}
 .ft-statement[hidden]{display:none!important}
 @media print{.ft-directory,.ft-links,.ft-statement-actions,.ft-filter-row,.ft-heading>a,.ft-overview-grid{display:none!important}.ft-overview{display:none}.ft-statement,.ft-thought{break-inside:avoid}.ft-case{break-before:auto}}
+/* V5 prototype text navigation, summary, flat list and directory. */
+.ft-overview{margin-top:44px}.ft-overview>div:first-child h2{font-size:31px}
+.ft-overview-table .tr .link{font-weight:600}.ft-overview-table .jump{text-decoration:none;text-align:center}
+.ft-detail.layout{grid-template-columns:230px minmax(0,1fr);gap:24px}
+.ft-rail a{display:block;padding:10px;border-radius:5px;line-height:1.4;font-size:14px;overflow-wrap:anywhere}
+.ft-rail a[aria-current=true]{background:var(--light);font-weight:bold;color:var(--b)}
+.ft-case{border:0;margin:0;padding:0}.ft-case h1{font-size:34px;margin:7px 0 12px}
+.ft-count{font-size:16px;color:var(--d)}.ft-case .summary{margin:18px 0}
+.ft-thought{border:0;background:none;margin:0;padding:12px 0;border-bottom:1px solid var(--l)}.ft-thought:last-child{border-bottom:0}
+.ft-thought .ft-body{font-size:18px}.ft-thought details{margin:6px 0}
+.ft-examples-panel{margin-top:20px}.ft-examples-panel .switch{margin-bottom:12px}
+.ft-statement{border:0;border-bottom:1px solid var(--l);border-radius:0;padding:15px 0}
+.ft-statement:last-child{border-bottom:0}.ft-statement .ft-body{font-size:17px}
+.ft-kind{display:inline-block;background:#e5f6f2;color:#00665d;padding:2px 7px;border-radius:3px}
+.ft-statement-actions{justify-content:flex-end;align-items:center}.ft-statement .ft-statement-actions label{font-size:13px}
+.ft-list,.ft-examples{gap:0}.ft-full-list{border:0;padding:0;margin:0}.ft-full-list summary{display:none}
+.ft-directory .ft-filters{padding:18px 20px;border:1px solid var(--l);background:#fff;border-radius:9px}
+#ft-directory-results{border:1px solid var(--l);background:#fff;border-radius:9px;padding:0 23px;margin-top:12px}
+body.hide-ft-meta .ft-meta-optional{display:none}
+@media(max-width:880px){.ft-detail.layout{display:block}.ft-rail{display:none}.ft-case h1{font-size:29px}}
+@media print{.ft-case{break-inside:auto}.ft-examples-panel .switch{display:none}.ft-overview{display:none!important}.ft-detail.layout{display:block}.ft-rail{display:none!important}}

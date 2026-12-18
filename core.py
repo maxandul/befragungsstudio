@@ -120,7 +120,11 @@ def mapped_dimensions(record, mappings, aliases):
         value = str(record['raw'].get(mapping['source'], '')).strip()
         if value:
             dims[mapping['dimension']] = value
-    return renamed_dimensions(dims, record['wave'], aliases) if aliases else dims
+    dims = renamed_dimensions(dims, record['wave'], aliases) if aliases else dims
+    if heads_unit(record['raw']):
+        from organisation import effective_leader_dimensions
+        dims = effective_leader_dimensions(dims)
+    return dims
 
 
 def renamed_dimensions(original_dims, wave, aliases):
@@ -158,7 +162,7 @@ def respondent_dimensions(records, mappings, aliases):
     resolved={}
     people={}
     for r in records:
-        signature=(r['wave'],tuple(str(r['raw'].get(field,'')).strip() for field in fields))
+        signature=(r['wave'],heads_unit(r['raw']),tuple(str(r['raw'].get(field,'')).strip() for field in fields))
         if signature not in resolved:
             resolved[signature]=mapped_dimensions(r,mappings,aliases)
         dims=resolved[signature]

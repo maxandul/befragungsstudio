@@ -46,7 +46,19 @@
     showBranch();
   });
   form.elements.oe.addEventListener('change', showBranch);
-  form.elements.focus_wave.addEventListener('change', showWaves);
+  const refresh = document.getElementById('refresh-oe');
+  if (typeof form.requestSubmit === 'function') {
+    refresh.hidden = true;
+    form.elements.focus_wave.addEventListener('change', () => {
+      showWaves();
+      form.requestSubmit(refresh);
+    });
+    for (const box of form.querySelectorAll('[name="wave"]')) {
+      box.addEventListener('change', () => form.requestSubmit(refresh));
+    }
+  } else {
+    form.elements.focus_wave.addEventListener('change', showWaves);
+  }
   showBranch();
   showWaves();
 })();

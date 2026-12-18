@@ -176,3 +176,18 @@ fachlichen Prüfung.
 Das [Beispielobjekt](tests/fixtures/freitext_report.json) zeigt beide Ansichten mit erfundenen Aussagen. Die Tests in `tests/test_freetext_output.py` vergleichen die erzeugte Ausgabe mit diesem Objekt.
 Sie prüfen die verfügbaren Verweise, den Schwellenwechsel, die Sperre einzelner
 Einheiten und den Vergleich des gesamten Datenobjekts mit und ohne sensible Aussage.
+
+### AFM: Amtsleitung in einer administrativen Untereinheit
+
+Die Amtsleitung und die Assistenz sind beim AFM organisatorisch in AFM AL
+(520AL) erfasst. Für die Auswertung wird nur bei Kadertyp 100 bzw. 1000
+am exakten Pfad AFM / AFM AL die fachliche Leitungszuordnung auf AFM
+verschoben. Die Assistenz und die importierten Quellwerte bleiben unverändert.
+Die Grundmengen bleiben inklusive der physischen Zuordnung gespeichert.
+Bei bestätigtem Leitungsanteil 1 auf beiden Ebenen ist die Amtsleitung
+bereits in der Untereinheit enthalten; sie wird bei der Berechnung der
+direkt Eingeladenen nicht ein zweites Mal abgezogen und gehört nicht zum
+Führungsteam der unterstellten Einheiten. Abweichende Angaben werden
+weiter als Prüfbedarf gekennzeichnet. Die Freitextfreigabe muss nach
+Änderung der fachlichen Zuordnung erneut geprüft werden, da sich die
+freigegebenen Berichtskohorten ändern können.
