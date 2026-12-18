@@ -42,7 +42,7 @@
     navigation.addEventListener('navigateerror', () => endNavigation?.());
   }
 
-  async function download(url, options) {
+  async function download(url, options, refresh = false) {
     const done = start('Download wird vorbereitet …');
     try {
       const response = await fetch(url, options);
@@ -58,6 +58,7 @@
       const plain = /(?:^|;)\s*filename=(?:"([^"]*)"|([^;]+))/i.exec(disposition);
       a.download = utf8 ? decodeURIComponent(utf8[1]) : plain?.[1] || plain?.[2] || 'Download';
       a.click();
+      if (refresh) setTimeout(() => window.location.reload(), 300);
       setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
     } catch (error) {
       window.alert(error.message);
@@ -84,7 +85,7 @@
     if (event.submitter?.formTarget === '_blank') return;
     if (form.hasAttribute('data-attachment') || event.submitter?.hasAttribute('data-attachment')) {
       event.preventDefault();
-      download(form.getAttribute('action'), {method:'POST', body:new FormData(form, event.submitter)});
+      download(form.getAttribute('action'), {method:'POST', body:new FormData(form, event.submitter)}, event.submitter?.hasAttribute("data-refresh"));
     } else if (!window.navigation) navigate();
   });
   window.addEventListener('keydown', event => {

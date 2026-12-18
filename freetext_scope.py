@@ -1,0 +1,110 @@
+"""Resolve the local, private source matrix before handing work to the offline tool."""
+from collections import Counter, defaultdict
+from core import heads_unit, MINIMUM, respondent_dimensions
+from organisation import DIRECT_LABEL, oe_path, organisation_entries, report_units, tree
+from report_text_privacy import TextPartition
+from population import direct_invitations
+from survey_sources import load_sources
+from text_analysis import digest
+from wave_analysis import contextual_records
+
+
+def wave_input(c, pid, wave, default_missing):
+    sources, _ = load_sources(c, pid, wave, default_missing)
+    date = c.execute("SELECT MIN(NULLIF(date,'')) FROM answers WHERE project=? AND wave=?",
+                     (pid, wave)).fetchone()[0]
+    entries = organisation_entries(c, (date or '')[:10])
+    invitations, issues = direct_invitations(c, pid, wave, entries)
+    return sources, entries, invitations, issues
+
+
+def build(sources, wave, entries=(), invitations=None, issues=None):
+    records, questions, mappings, aliases, _, _ = sources
+    rows = [r for r in records if r['wave'] == wave]
+    dimensions = respondent_dimensions(rows, mappings, aliases)
+    origins = {person: oe_path(dims) for person, dims in dimensions.items()}
+    leaders = {(wave, r['feedback']) for r in rows if heads_unit(r['raw'])}
+    partition = TextPartition(origins, leaders, MINIMUM)
+    nodes = tree(entries, dimensions.values())
+    # Inventory and analysis are separate. Even a group with no replies exists
+    # for participation, but only eligible groups can ever enter an offline job.
+    inventory = defaultdict(list)
+    units = []
+    for node in report_units(nodes, origins, leaders, MINIMUM, invitations or {}):
+        if node['virtual']:
+            office = tuple(node['path'][:1])
+            inventory[office].append(dict(id=node['id'], label=node['label'].rsplit(' / ',1)[0],
+                invited=node['invited'], rate=node['rate'], inconsistent=node['inconsistent'],
+                participants=len(node['members']) if node['reportable'] else None))
+        if node['reportable']:
+            units.append(node)
+    if origins and not any(origins.values()):
+        # A survey without OE dimensions has precisely one common reporting scope.
+        units = [dict(id='total', path=[], label='Gesamt', members=set(origins)-leaders,
+                      virtual=False)] if len(set(origins)-leaders) >= MINIMUM else []
+    inputs = contextual_records(sources, wave=wave, exclude_leaders=False)
+    by_person = defaultdict(list)
+    for item in inputs:
+        person = tuple(item['key'][:2])
+        by_person[person].append(item)
+        item['parent'] = questions[item['key'][2]].get('text_parent', '')
+        item['allowed'] = {}
+
+    unit_ids = {u["id"] for u in units}
+    reports = {}
+    for unit in units:
+        path = tuple(unit['path'])
+        members = unit['members']
+        office = tuple(path[:1])
+        # Like the quantitative report, count valid respondents to the ORIGINAL
+        # canonical question after excluding this unit's own leadership.
+        counts = Counter(item['canonical'] for p in members for item in by_person[p])
+        scope = unit['id']
+        reports[scope] = dict(label=unit['label'], participants=len(members),
+                              office=office, virtual=unit['virtual'], path=path)
+        for person in members:
+            cohort = partition.membership.get(person)
+            if cohort is None:
+                continue
+            kind = partition.kinds[cohort]
+            anchor = cohort if kind == 'ordinary' else cohort[:-1]
+            if anchor[:len(path)] != path or (unit['virtual'] and
+                                               (kind != 'ordinary' or anchor != path)):
+                continue
+            if kind == 'adhoc':
+                origin = 'ad hoc'
+            elif len(anchor) > len(path):
+                origin = anchor[len(path)][1]
+            elif kind == 'leadership':
+                origin = 'Führungsteam'
+            elif not unit['virtual'] and scope + '-direct' in unit_ids:
+                origin = DIRECT_LABEL
+            else:
+                origin = ''
+            for item in by_person[person]:
+                if counts[item['canonical']] >= MINIMUM:
+                    item['allowed'][scope] = origin
+
+    # Build independent jobs even when one project contains several offices.
+    offices = {}
+    for scope, unit in reports.items():
+        office = unit['office']
+        offices.setdefault(office, dict(reports={}, sources=[]))['reports'][scope] = unit
+    for item in inputs:
+        office = origins[tuple(item['key'][:2])][:1]
+        if office in offices:
+            offices[office]['sources'].append(item)
+    for office in sorted(set(inventory) | {path[:1] for path in (issues or {})}):
+        offices.setdefault(office, dict(reports={}, sources=[]))
+    for office, bundle in offices.items():
+        bundle['label'] = office[0][1] if office else 'Gesamt'
+        bundle['direct_groups'] = inventory[office]
+        bundle['issues'] = [(' / '.join(name for dim,name in path), reason)
+                            for path,reason in (issues or {}).items() if path[:1] == office]
+        local = bundle['sources']
+        bundle['content_hash'] = digest([{k:v for k,v in r.items() if k not in ('allowed','label')}
+                                         for r in local])
+        membership = sorted((p, path, p in leaders) for p, path in origins.items() if path[:1] == office)
+        bundle['scope_hash'] = digest([MINIMUM, membership, bundle['reports'],
+                                       [(r['key'], r['allowed']) for r in local]])
+    return offices

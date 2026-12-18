@@ -1,0 +1,54 @@
+{% extends 'base.html' %}
+{% block content %}
+<h2>Freitextanalyse</h2>
+<form class="panel" method="get">
+<label>Welle<select name="focus_wave">{% for w in waves %}<option {{'selected' if w==wave}}>{{w}}</option>{% endfor %}</select></label>
+<button>Welle anzeigen</button>
+</form>
+{% for office, group in groups.items() %}
+<section class="panel">
+<h3>{{group.label}} · {{wave}}</h3>
+<p><strong>{{group.usable}} von {{group.sources|length}} Textantworten</strong> sind für mindestens eine der {{group.reports|length}} Berichtseinheiten zulässig.</p>
+<p>Die Mindestfallzahl von fünf gilt je Einheit für die ursprüngliche Frage. Berücksichtigt werden nur vollständige Gruppen nach Ausschluss der eigenen Leitung.</p>
+{% if group.ready or group.held %}
+<section><h4>Analysedaten bereit · {{group.ready|length}} von {{group.reports|length}} Berichtseinheiten</h4>
+<p>Freitext ist im Bericht noch nicht verfügbar. Die interne Vorschau zeigt die freigegebenen Daten der gewählten Einheit.</p>
+<details><summary>Berichtseinheit auswählen</summary>
+<ul>{% for id,r in group.reports.items() %}<li>{% if id in group.ready %}
+<a href="{{url_for('freitext_preview',pid=p.id,wave=wave,unit=id)}}">{{r.label}}</a>
+{% else %}{{r.label}} · Zusammenfassung prüfen{% endif %}</li>{% endfor %}</ul></details></section>
+{% endif %}
+{% set active=namespace(found=false) %}
+{% for job in group.jobs %}
+{% if job.content_hash==group.content_hash and job.scope_hash==group.scope_hash %}
+{% set active.found=true %}
+<p><a class="button" href="{{url_for('freitext_job',pid=p.id,jid=job.id)}}">Auftrag öffnen</a> · {{job.versions}} Prüffassungen</p>
+{% else %}<p><a href="{{url_for('freitext_job',pid=p.id,jid=job.id)}}">Früherer Auftrag vom {{job.created}}</a> · Datenstand veraltet</p>{% endif %}
+{% endfor %}
+{% if not active.found and group.usable %}
+<p>Für Freitextberichte neu analysieren</p>
+<form method="post"><input type="hidden" name="csrf" value="{{session.csrf}}"><input type="hidden" name="office" value="{{office}}">
+<label>Paketgrösse<select name="size">{% for key, size in sizes.items() %}<option value="{{key}}" {{'selected' if key=='standard'}}>{{size[0]}} · bis {{size[1]}} Antworten</option>{% endfor %}</select></label>
+<button>Gesamtauftrag vorbereiten</button></form>
+{% endif %}
+{% if group.direct_groups or group.issues %}
+<details><summary>Direkt unterstellte Mitarbeitende · {{group.direct_groups|length}} Gruppen</summary>
+<p>Die Grundmenge umfasst die direkt eingeladenen Mitarbeitenden ohne eigene Leitung. Ein eigener Bericht setzt mindestens fünf Teilnehmende voraus.</p>
+{% if group.direct_groups %}
+<div class="table"><table><thead><tr><th>Einheit</th><th>Eingeladen</th><th>Teilnehmende</th><th>Rücklauf</th></tr></thead><tbody>
+{% for row in group.direct_groups %}<tr><td>{{row.label}}</td><td>{{row.invited}}</td>
+{% if row.inconsistent %}<td colspan="2">Zuordnung und Grundmenge prüfen</td>
+{% elif row.participants is none %}<td>n &lt; 5</td><td>–</td>
+{% else %}<td>{{row.participants}}</td><td>{{row.rate|round|int}} %</td>{% endif %}</tr>{% endfor %}
+</tbody></table></div>
+{% endif %}
+{% for label,reason in group.issues %}<p>{{label}} · {{reason}}</p>{% endfor %}
+</details>
+{% endif %}
+<details><summary>Interne Prüfung der Berichtseinheiten</summary>
+<div class="table"><table><thead><tr><th>Einheit</th><th>Teilnehmende</th><th>Zulässige Textantworten</th></tr></thead><tbody>
+{% for report in group.reports.values() %}<tr><td>{{report.label}}</td><td>{{report.participants}}</td><td>{{report.usable}}</td></tr>{% endfor %}
+</tbody></table></div></details>
+</section>
+{% else %}<p class="panel">Für diese Welle gibt es noch keine auswertbaren Berichtseinheiten.</p>{% endfor %}
+{% endblock %}

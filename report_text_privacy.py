@@ -1,7 +1,7 @@
 """Wave-wide, disjoint text cohorts shared by every report and output format."""
 from collections import Counter, defaultdict
 
-from core import mapped_dimensions
+from core import heads_unit, mapped_dimensions
 from organisation import oe_path
 
 
@@ -79,7 +79,7 @@ class TextDisclosure:
             if person not in origins:
                 origins[person]=oe_path(mapped_dimensions(record, mappings, aliases))
             raw = record['raw']
-            if str(raw.get('Kadertyp (subject)', raw.get('Kadertyp', ''))).strip() == '100':
+            if heads_unit(raw):
                 leaders.add(person)
 
         self.partition = TextPartition(origins, leaders, minimum)

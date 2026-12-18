@@ -10,6 +10,8 @@ from app import create_app, DEFAULT_MISSING
 
 class ReportFocusTests(unittest.TestCase):
     def setUp(self):
+        from small_samples import small_samples
+        small_samples(self, 5)
         self.temp=tempfile.TemporaryDirectory();self.addCleanup(self.temp.cleanup)
         self.root=Path(self.temp.name)
         self.client=create_app(self.root).test_client()

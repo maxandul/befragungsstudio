@@ -1,0 +1,37 @@
+{% extends 'base.html' %}
+{% block content %}
+<p><a href="{{url_for('freitext',pid=p.id,focus_wave=job.wave)}}">← Zur Welle</a></p>
+<h2>{{job.wave}} · Auftrag {{job.id[:8]}}</h2>
+{% if stale %}<p class="notice">Die Grundlage hat sich geändert. Dieser Auftrag ist veraltet.</p>{% endif %}
+{% if versions %}<section class="panel"><h3>Prüffassungen</h3>
+{% for v in versions %}<p>{{v.created}} · {{v.statements}} Aussagen · {{v.summaries}} Zusammenfassungen · {{v.pending}} Pflichtprüfungen · {{'Aktiv' if v.state=='approved' else 'Archiviert' if v.state=='archived' else 'In Prüfung'}}
+{% if not stale %}<a class="button secondary small" href="{{url_for('freitext_review',pid=p.id,jid=job.id,vid=v.id)}}">Prüfübersicht öffnen</a>{% endif %}</p>{% endfor %}
+<p>Der Import gibt keine Inhalte für Berichte frei.</p></section>{% endif %}
+{% if not stale %}
+<form class="panel" method="post" action="{{request.path}}?page={{page}}">
+<input type="hidden" name="csrf" value="{{session.csrf}}"><input type="hidden" name="revision" value="{{revision}}">
+<h3>{{total}} Textantworten · ein Gesamtauftrag</h3>
+{% if not frozen %}
+<p>Prüfe vor der Weitergabe auch Namen und indirekte Personenbezüge. E-Mail-Adressen und erkennbare Telefonnummern werden automatisch bereinigt. Änderungen betreffen nur den Export. Beim ersten Download wird der gesamte Auftrag festgeschrieben.</p>
+<details><summary>Exporttexte prüfen · Seite {{page}} von {{pages}}</summary>
+<p>Speichere Änderungen vor dem Seitenwechsel.</p>
+{% for n in range(1,pages+1) %}<a href="?page={{n}}">{{n}}</a> {% endfor %}
+{% for ref, row in current %}<fieldset><legend>Antwort {{(page-1)*50+loop.index}}</legend>
+<label>Fragetext<textarea name="wording{{ref}}" rows="2">{{row.wording}}</textarea></label>
+<label>Exporttext<textarea name="text{{ref}}" rows="3">{{row.text}}</textarea></label></fieldset>{% endfor %}
+<button name="action" value="save" class="secondary">Seite speichern</button></details>
+{% endif %}
+<button data-attachment data-refresh name="action" value="download">Gesamtauftrag als ZIP herunterladen</button>
+</form>
+<details class="panel"><summary>Auftrag in einem separaten KI-Chat starten</summary>
+<p>Verwende pro Amt und Welle einen eigenen Chat mit Dateiverarbeitung und Python. Lade das geprüfte ZIP hoch und kopiere diesen Auftrag.</p>
+<blockquote>Entpacke das ZIP und lies ANLEITUNG.md und SPRACHREGELN.md vollständig. Bearbeite den gesamten Auftrag gemäss beiden Dateien. Setze bei einem Zwischenstand gemäss WEITER.txt fort. Prüfe die Rückgabe mit dem mitgelieferten Python-Programm und liefere Ergebnis.zip. Falls ein Chatwechsel nötig ist, liefere Zwischenstand.zip mit dem nächsten Arbeitsschritt.</blockquote>
+</details>
+{% if frozen %}
+<form class="panel" method="post" enctype="multipart/form-data">
+<input type="hidden" name="csrf" value="{{session.csrf}}">
+<label>Vollständiges Ergebnis-ZIP<input name="file" type="file" accept=".zip" required></label>
+<button name="action" value="import">Prüfen und importieren</button></form>
+{% else %}<p>Nach dem ersten Download diese Seite neu öffnen, um das Ergebnis-ZIP zu importieren.</p>{% endif %}
+{% endif %}
+{% endblock %}

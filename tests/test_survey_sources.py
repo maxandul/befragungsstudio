@@ -12,6 +12,8 @@ from survey_sources import SurveySources, load_sources
 
 class SurveySourceTests(unittest.TestCase):
     def setUp(self):
+        from small_samples import small_samples
+        small_samples(self, 5)
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.path = Path(tmp.name) / 'studio.sqlite3'
@@ -51,17 +53,20 @@ class SurveySourceTests(unittest.TestCase):
 
     def test_report_and_text_routes_use_current_data_after_configuration_changes(self):
         url='/p/1/report?min_n=1&include_texts=1'
-        self.assertIn('1/W2', self.client.get(url).text)
+        self.assertNotIn('1/W2', self.client.get(url).text)
+        self.assertNotEqual(self.cache.get(1,'W2')[0][1]['q']['missing'],'1/W2')
         with closing(self.db()) as writer, writer:
             writer.execute("INSERT INTO question_settings VALUES (1,'1/W2')")
+        self.assertEqual(self.cache.get(1,'W2')[0][1]['q']['missing'],'1/W2')
         self.assertNotIn('1/W2', self.client.get(url).text)
         with closing(self.db()) as writer, writer:
             writer.execute("DELETE FROM question_settings WHERE project=1")
-        self.assertIn('1/W2', self.client.get(url).text)
-        with patch('survey_sources.load_sources', wraps=load_sources) as loader:
+        self.assertNotIn('1/W2', self.client.get(url).text)
+        self.assertNotEqual(self.cache.get(1,'W2')[0][1]['q']['missing'],'1/W2')
+        with patch('freetext_scope.load_sources', wraps=load_sources) as loader:
             with closing(self.db()) as writer, writer:
                 writer.execute("INSERT INTO question_exclusions VALUES (1,'q','W1','Test')")
-            self.assertEqual(self.client.get('/p/1/texts?focus_wave=W1').status_code,200)
+            self.assertEqual(self.client.get('/p/1/freitext?focus_wave=W1').status_code,200)
             self.assertEqual(loader.call_args.args[2], 'W1')
 
     def test_readers_share_complete_snapshot_and_get_fresh_mappings(self):

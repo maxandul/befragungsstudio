@@ -256,6 +256,8 @@ class StudioTests(unittest.TestCase):
             self.assertEqual(z.read(z.namelist()[0]),b'PNG:1920x1080')
 
     def setUp(self):
+        from small_samples import small_samples
+        small_samples(self, 5)
         self.temp=tempfile.TemporaryDirectory()
         self.app=create_app(self.temp.name)
         self.client=self.app.test_client()

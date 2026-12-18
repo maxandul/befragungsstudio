@@ -2,7 +2,6 @@ from __future__ import annotations
 import io
 import json
 import secrets
-import hashlib
 import sqlite3
 from collections import Counter
 from dataclasses import dataclass, field
@@ -12,10 +11,12 @@ from werkzeug.exceptions import HTTPException
 
 from flask import (Flask, abort, flash, redirect, render_template, request, send_file, jsonify,
                    session, url_for, g)
-from core import read_table, normalize, content_hash, aggregate
+from core import MINIMUM, read_table, normalize, content_hash, aggregate
 from report_cockpit import display_options, editorial_values
 from report_filenames import report_filename, wave_period
-from organisation import tree
+from organisation import tree, organisation_entries
+from population import direct_invitations
+import freetext_store
 from segment_preview import SegmentPreviews
 from survey_sources import SurveySources, install_source_revisions
 
@@ -56,11 +57,16 @@ class ReportSelection(ReportOutline):
         return report_filename(period,unit)
 
 
+def report_minimum():
+    return MINIMUM
+
+
 def create_app(instance=None):
     app = Flask(__name__)
     report_icon='data:image/svg+xml,'+quote((ROOT/'static/favicon.svg').read_text(encoding='utf-8'))
     data_dir = Path(instance or ROOT / 'instance')
     data_dir.mkdir(parents=True, exist_ok=True)
+    freetext_store.back_up_before_upgrade(data_dir)
     key = data_dir / 'secret.key'
     if not key.exists():
         key.write_text(secrets.token_hex(32))
@@ -73,6 +79,7 @@ def create_app(instance=None):
     def db():
         conn = sqlite3.connect(data_dir / 'studio.sqlite3')
         conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA foreign_keys=ON")
         return conn
 
     with db() as c:
@@ -126,6 +133,7 @@ def create_app(instance=None):
         from report_themes import apply_afa_report_defaults
         apply_afa_report_defaults(c)
         install_source_revisions(c)
+        freetext_store.install(c)
 
     def project(pid):
         with db() as c:
@@ -577,18 +585,21 @@ def create_app(instance=None):
                     raise ValueError('Dieser Eintrag ist nicht mehr vorhanden. Bitte die Grundmengenübersicht neu öffnen.')
                 return render_template('ground_edit.html',p=p,g=ground,waves=waves,tab='grounds')
             grounds=c.execute(ground_query+' ORDER BY g.wave,g.dimension,g.unit',(pid,)).fetchall()
+            direct_groups = []
+            dates = dict(c.execute("SELECT wave,MIN(NULLIF(date,'')) FROM answers WHERE project=? GROUP BY wave",(pid,)))
+            for wave in sorted({g['wave'] for g in grounds}):
+                entries = organisation_entries(c, (dates.get(wave) or '')[:10])
+                counts, issues = direct_invitations(c,pid,wave,entries)
+                for path in sorted(counts.keys() | issues.keys()):
+                    direct_groups.append(dict(wave=wave, label=' / '.join(name for _,name in path),
+                                              invited=counts.get(path), issue=issues.get(path)))
             snapshots=[]
             for row in c.execute('SELECT * FROM population_snapshots WHERE project=? ORDER BY wave',(pid,)):
                 snapshot=dict(row)
                 snapshot['details']=json.loads(row['details'])
                 snapshot['oes']=[dict(r) for r in c.execute('SELECT code,total FROM population_oe WHERE project=? AND wave=? ORDER BY code',(pid,row['wave']))]
                 snapshots.append(snapshot)
-        return render_template('grounds.html',p=p,waves=waves,grounds=grounds,snapshots=snapshots,tab='grounds')
-
-    def organisation_entries(c, date=''):
-        version=c.execute('SELECT entries FROM organisation_history WHERE valid_from<=? ORDER BY valid_from DESC LIMIT 1',
-                          (date or '9999-12-31',)).fetchone()
-        return json.loads(version[0]) if version else [json.loads(r[0]) for r in c.execute('SELECT attributes FROM organisation ORDER BY code')]
+        return render_template('grounds.html',p=p,waves=waves,grounds=grounds,snapshots=snapshots,direct_groups=direct_groups,tab='grounds')
 
     @app.route('/organisation',methods=['GET','POST'])
     def organisation():
@@ -658,7 +669,7 @@ def create_app(instance=None):
         reference_wave=focus_wave or (selected[-1] if selected else '')
         sources,dimensions=survey_snapshot(pid)
         nodes,reference_nodes=report_tree(dimensions,(dated.get(reference_wave) or '')[:10])
-        return ReportOutline(p,available,focus_wave,selected,reference_wave,max(1,int(args.get('min_n',p['min_n']))),
+        return ReportOutline(p,available,focus_wave,selected,reference_wave,report_minimum(),
                              sources,dimensions,nodes,reference_nodes,dated)
 
     def prepare_report_selection(pid):
@@ -700,7 +711,7 @@ def create_app(instance=None):
             dimension,unit=node['dimension'],node['unit']
         return node,dimension,unit
 
-    def report_data(pid, group_text_origins=False, with_comparisons=True, selection=None, for_editor=False):
+    def report_data(pid, selection=None):
         if selection is None:
             selection=prepare_report_selection(pid)
         p=selection.project
@@ -719,21 +730,19 @@ def create_app(instance=None):
                    if n['dimension']==target['dimension'] and n['unit']==target['unit']]
             return paths==[target['path']]
         include_children=request.args.get('include_children','1')=='1'
-        include_texts=request.args.get('include_texts')=='1'
         roots=[n for n in reference_nodes if not n['parent']]
         single_root=roots[0] if len(roots)==1 else None
         child_scope=node or (single_root if not dimension else None)
         child_parent=child_scope['id'] if child_scope else ''
         child_nodes=[]
-        if with_comparisons and reference_wave and (node or not dimension):
+        if reference_wave and (node or not dimension):
             child_nodes=[n for n in reference_nodes if n['parent']==child_parent]
-        group_text_paths=group_text_origins
 
-        def scoped_results(data, dimension='', unit='', path=(), group_text_paths=False):
+        def scoped_results(data, dimension='', unit='', path=()):
             return aggregate(data,questions,mappings,aliases,dimension,unit,exclusions,path,
-                             exclude_leaders=True,group_text_paths=group_text_paths,dimensions=dimensions)
+                             exclude_leaders=True,dimensions=dimensions)
 
-        rows,participation=scoped_results(selected_records,dimension,unit,node['path'] if node else (),group_text_paths)
+        rows,participation=scoped_results(selected_records,dimension,unit,node['path'] if node else ())
 
         def mark_complete_population(items, participants, population, target=None, dim='', name=''):
             # Use actual, leader-adjusted counts, never displayed historical rates.
@@ -751,8 +760,7 @@ def create_app(instance=None):
                 if row['complete_population']:
                     row['mean_ci95']=row['top2_ci95']=None
 
-        if with_comparisons:
-            mark_complete_population(rows,participation,grounds,node,dimension,unit)
+        mark_complete_population(rows,participation,grounds,node,dimension,unit)
         if focus_wave:
             rows=[r for r in rows if r['canonical'] in selection.eligible]
         rows=[r for r in rows if r['wave'] in selected]
@@ -773,22 +781,8 @@ def create_app(instance=None):
                               ground_ambiguous=ambiguous,
                               leader_basis_missing=bool(matches and matches[0].get('leader_basis_missing')),
                               warning=total is not None and n>total),selection.participation_policies.get((wave,dimension,unit))))
-        text_groups={}
-        for r in rows:
-            if r['type']=='text' and r['wave']==reference_wave and r['n']>=minimum:
-                text_groups.setdefault(r['theme'] or 'Weitere Fragen',[]).append(r)
         options=display_options(request.args)
         profile,print_mode=options['profile'],options['print_mode']
-        include_summaries,include_evidence=options['include_summaries'],options['include_evidence']
-        evidence_options={}
-        for theme,items in text_groups.items():
-            options={}
-            for item in items:
-                for text in item['texts']:
-                    token=hashlib.sha256(json.dumps([item['canonical'],text],ensure_ascii=False).encode()).hexdigest()
-                    options.setdefault(token,dict(token=token,text=text,label=item['label'],wording=item['wording'],canonical=item['canonical']))
-            evidence_options[theme]=options
-
         grouped={}
         hidden=0
         for r in rows:
@@ -824,7 +818,7 @@ def create_app(instance=None):
             n=cp.get(reference_wave,0)
             visible=n>=minimum
             if visible and include_children:
-                child_results.append((child,cr))
+                child_results.append((child,[r for r in cr if r['type']!='text']))
             child_ground=next((g for g in grounds if g['wave']==reference_wave and g['dimension']==child['dimension'] and g['unit']==child['unit']),{})
             unique_unit=ground_path_matches(reference_wave,child)
             if unique_unit and child_ground.get('inclusive_total')==0:
@@ -843,7 +837,7 @@ def create_app(instance=None):
                                     selection.participation_policies.get((reference_wave,child['dimension'],child['unit'])),visible=visible))
         if child_nodes:
             from report_groups import leadership_team
-            team,team_rows,team_people,team_n=leadership_team(
+            team,team_rows,_,team_n=leadership_team(
                 sources,child_nodes,reference_wave,child_scope['path'] if child_scope else (),dimensions)
             team_total=leadership_total if leadership_basis_complete else None
             team_visible=team_n>=minimum
@@ -856,52 +850,15 @@ def create_app(instance=None):
             if team_visible and include_children:
                 mark_complete_population(team_rows,{reference_wave:team_n},
                                          [dict(wave=reference_wave,dimension='',unit='',total=team_total)])
-                leadership=dict(node=team,people=team_people,
-                                text_questions={r['canonical'] for r in team_rows if r['type']=='text' and r['n']>=minimum})
-                child_results.append((team,team_rows))
-        text_disclosure=None
-        summary_sources=set()
-        if group_text_paths:
-            from report_text_privacy import TextDisclosure
-            from report_views import group_original_texts
-            text_origin_nodes=[child for child,_ in child_results]
-            text_disclosure=TextDisclosure(sources,reference_wave,minimum,text_origin_nodes,include_children,leadership,
-                                           scope=child_scope['path'] if child_scope else (),dimension=dimension,unit=unit)
-            if text_disclosure.adhoc_node:text_origin_nodes.append(text_disclosure.adhoc_node)
-            child_depth=len(child_nodes[0]['path']) if child_nodes and include_children else 0
-            for theme, items in text_groups.items():
-                adhoc_evidence=set()
-                for item in items:
-                    safe_by_child={}
-                    item['adhoc_text_count']=0
-                    item.pop('texts_by_path')
-                    for source_key,text in item.pop('texts_by_source').items():
-                        person=source_key[:2]
-                        if not text_disclosure.allows_source(person,item['canonical']):
-                            continue
-                        if (include_summaries or for_editor) and questions[source_key[2]]['type']=='text':
-                            summary_sources.add(source_key)
-                        path=text_disclosure.paths[person]
-                        if text_disclosure.allows_detail(path,item['canonical']):
-                            origin=path if person in text_disclosure.adhoc_people else path[:child_depth]
-                            safe_by_child.setdefault(origin,[]).append(text)
-                            if person in text_disclosure.adhoc_people:
-                                item['adhoc_text_count']+=1
-                                adhoc_evidence.add((item['canonical'],text))
-                    item['report_texts']=[text for texts in safe_by_child.values() for text in texts]
-                    item['text_origins']=group_original_texts(safe_by_child,text_origin_nodes) if child_depth or text_disclosure.adhoc_node else []
-                safe_texts={(item['canonical'],text) for item in items for text in item['report_texts']}
-                evidence_options[theme]={token:option for token,option in evidence_options[theme].items()
-                                         if (option['canonical'],option['text']) in safe_texts}
-                for option in evidence_options[theme].values():
-                    option['adhoc']=(option['canonical'],option['text']) in adhoc_evidence
+                leadership=True
+                child_results.append((team,[r for r in team_rows if r['type']!='text']))
         parent=next((x for x in nodes if node and x['id']==node['parent']),None)
         comparisons=[]
         candidates=([('parent','Übergeordnete OE: '+parent['unit'],parent['path'])] if parent else [])
         total_path=single_root['path'] if single_root else []
         if node and node['path']!=total_path and not any(path==total_path for _,_,path in candidates):
             candidates.append(('total',(single_root['unit'] if single_root else 'Alle Organisationseinheiten'),total_path))
-        for kind,label,path in (candidates if with_comparisons else ()):
+        for kind,label,path in candidates:
             key=tuple(path)
             if key not in selection.comparison_rows:
                 comp,comp_participation=scoped_results(selected_records,path=path)
@@ -914,23 +871,19 @@ def create_app(instance=None):
         root_scope=bool(single_root and ((not node and not dimension) or (node and node['id']==single_root['id'])))
         if root_scope:scope=single_root['id']
         with db() as c:
-            notes,evidence=editorial_values(c,pid,scope,reference_wave,root_scope)
-        selected_evidence={theme:[option for token,option in options.items() if token in evidence.get(theme,[])]
-                           for theme,options in evidence_options.items()}
-        stale_evidence={theme:len(set(tokens)-set(evidence_options.get(theme,{}))) for theme,tokens in evidence.items()}
+            notes=editorial_values(c,pid,scope,reference_wave,root_scope)
         note_themes=list(dict.fromkeys(['Erkenntnisse auf einen Blick']+
-            [group[0]['theme'] or 'Weitere Fragen' for group in grouped.values()]+list(text_groups)+['Nächste Schritte']))
+            [group[0]['theme'] or 'Weitere Fragen' for group in grouped.values()]+['Nächste Schritte']))
         afa=any(r['raw'].get('Survey ID')=='2330' for r in records)
         return dict(p=p,grouped=grouped,rates=rates,minimum=minimum,hidden=hidden,
                     dimension=dimension,unit=unit,selected=selected,available=available,focus_wave=focus_wave,
                     nodes=nodes,node=node,node_id=node_id,display_unit=display_unit,single_root=single_root,child_rates=child_rates,child_results=child_results,
-                    include_children=include_children,text_disclosure=text_disclosure,summary_sources=summary_sources,leadership=leadership,leadership_rate=leadership_rate,
+                    include_children=include_children,leadership=leadership,leadership_rate=leadership_rate,
                     batch_nodes=[n for n in nodes if not node or n['path'][:len(node['path'])]==node['path']],
                     comparisons=comparisons,reference_wave=reference_wave,notes=notes,scope=scope,root_scope=root_scope,
-                    text_groups=text_groups,include_texts=include_texts,include_summaries=include_summaries,afa=afa,
+                    afa=afa,
                     profile=profile,print_mode=print_mode,explicit_profile='profile' in request.args,
-                    include_evidence=include_evidence,evidence_options=evidence_options,evidence=evidence,
-                    selected_evidence=selected_evidence,stale_evidence=stale_evidence,note_themes=note_themes)
+                    note_themes=note_themes)
 
     @app.route('/p/<int:pid>/report')
     def report(pid, selection=None):
@@ -941,14 +894,7 @@ def create_app(instance=None):
             return render_template('preparing.html',destination=destination)
         if selection is None:
             selection=prepare_report_selection(pid)
-        ctx=report_data(pid,group_text_origins=True,selection=selection)
-        ctx['text_summaries']=approved_summaries(pid,ctx)
-        from report_views import prepare_text_views
-        ctx['text_views']=prepare_text_views(ctx['text_summaries'],ctx['profile'],ctx['text_disclosure'])
-        if ctx['include_summaries'] and not ctx['include_texts']:
-            ctx['text_groups']={theme:[r for r in rows if ctx['text_summaries'].get(r['canonical'])]
-                                for theme,rows in ctx['text_groups'].items()}
-            ctx['text_groups']={theme:rows for theme,rows in ctx['text_groups'].items() if rows}
+        ctx=report_data(pid,selection=selection)
         cards=[]
         for canonical,rows in ctx['grouped'].items():
             children=[dict(unit=child['unit'],group_kind=child.get('group_kind','oe'),**next(r for r in cr if r['canonical']==canonical and r['wave']==ctx['reference_wave']))
@@ -958,16 +904,6 @@ def create_app(instance=None):
         themes={}
         for index,card in enumerate(cards):
             themes.setdefault(card['theme'],[]).append(dict(card,index=index))
-        for theme in ctx['text_groups']:
-            themes.setdefault(theme,[])
-        disclosure=ctx['text_disclosure']
-        adhoc_used=(ctx['include_texts'] and any(r.get('adhoc_text_count') for rows in ctx['text_groups'].values() for r in rows)
-                    or ctx['include_evidence'] and any(option.get('adhoc') for theme,options in ctx['selected_evidence'].items() if theme in themes for option in options)
-                    or ctx['include_summaries'] and any(entry.get('people',set()) & disclosure.adhoc_people
-                       for topics in ctx['text_views'].values() for topic in topics for entry in topic['all']))
-        if adhoc_used:
-            ctx['child_rates'].append(dict(unit='ad hoc (Freitext)',n=len(disclosure.adhoc_people),total=None,rate=None,
-                                           rate_mode='omit',rate_note=''))
         from report_themes import AFA_THEMES, topic_overviews
         theme_order={name:i for i,name in enumerate(AFA_THEMES)}
         themes=dict(sorted(themes.items(),key=lambda item:(theme_order.get(item[0],len(theme_order)),item[0])))
@@ -1037,11 +973,10 @@ def create_app(instance=None):
         # PNGs und ZIP entstehen im Browser. Der bisherige Einstieg bleibt erhalten.
         return redirect(url_for('report',pid=pid)+'?'+request.query_string.decode()+'&zip=1')
 
-    from text_routes import register
-    approved_summaries=register(app,db,project,report_data,result_sources)
-
+    from freetext_routes import register as register_freetext
+    register_freetext(app,db,project,DEFAULT_MISSING)
     from report_cockpit import register as register_cockpit
-    register_cockpit(app,db,project,report_outline,report_scope,report_data,approved_summaries)
+    register_cockpit(app,db,project,report_outline,report_scope,report_data)
 
     return app
 

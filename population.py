@@ -45,3 +45,89 @@ def population_from_oe(employee_codes, organisation, amt):
                 by_amt=dict(Counter(lookup[code]['Amt'] for code in codes)),
                 missing=missing,grounds=grounds,
                 oe_counts={code:direct[code] for code in sorted(target['OE_Kürzel'])})
+
+
+def direct_invitations(connection, project, wave, entries):
+    """Direct invitees per internal OE, before looking at any responses.
+
+    Codes on exactly the same path belong together. Where only aggregate
+    grounds exist, subtract immediate children including their own heads.
+    A missing child, ambiguous path or unconfirmed head count is not zero.
+    """
+    import json
+    from collections import defaultdict
+    from organisation import LEVELS, tree
+
+    nodes = tree(entries)
+    paths = [tuple(node['path']) for node in nodes]
+    children = defaultdict(list)
+    multiplicity = Counter(p[-1] for p in paths)
+    for path in paths:
+        if len(path) > 1:
+            children[path[:-1]].append(path)
+
+    args = (project, wave)
+    grounds = {(d, u): (total, heads) for d, u, total, heads in connection.execute(
+        '''SELECT dimension,unit,g.total,l.total FROM grounds g
+           LEFT JOIN ground_leaders l USING(project,wave,dimension,unit)
+           WHERE g.project=? AND g.wave=?''', args)}
+    codes = dict(connection.execute(
+        'SELECT code,total FROM population_oe WHERE project=? AND wave=?', args))
+    snapshot = connection.execute(
+        'SELECT details FROM population_snapshots WHERE project=? AND wave=?', args).fetchone()
+    by_code = defaultdict(list)
+    for row in entries:
+        path = []
+        for dim, column in LEVELS:
+            value = str(row.get(column, row.get(dim, ''))).strip()
+            if value:
+                path.append((dim, value))
+        if path and row.get('OE_Kürzel'):
+            by_code[row['OE_Kürzel'].strip()].append(tuple(path))
+    exact, inclusive = Counter(), Counter()
+    complete = bool(codes) and all(len(by_code[k]) == 1 for k in codes)
+    if snapshot:
+        complete = complete and json.loads(snapshot[0]).get('total') == sum(codes.values())
+    if complete:
+        for code, count in codes.items():
+            path, = by_code[code]
+            exact[path] += count
+            for depth in range(1, len(path) + 1):
+                inclusive[path[:depth]] += count
+
+    groups, issues = {}, {}
+    for path, branches in children.items():
+        key = path[-1]
+        if key not in grounds:
+            if exact[path] > 0:
+                issues[path] = 'Grundmenge der Einheit fehlt'
+            continue
+        total, heads = grounds[key]
+        if not total:
+            continue
+        if multiplicity[key] != 1:
+            issues[path] = 'Grundmenge nicht eindeutig zuordenbar'
+            continue
+        if complete and path in inclusive:
+            gross = exact[path]
+            if inclusive[path] != total or any(
+                    multiplicity[p[-1]] == 1 and p[-1] in grounds
+                    and grounds[p[-1]][0] != inclusive[p] for p in branches):
+                issues[path] = 'Direkte Besetzung und Grundmengen stimmen nicht überein'
+                continue
+        else:
+            if any(p[-1] not in grounds or multiplicity[p[-1]] != 1 for p in branches):
+                issues[path] = 'Grundmenge einer Untereinheit fehlt oder ist mehrdeutig'
+                continue
+            gross = total - sum(grounds[p[-1]][0] for p in branches)
+        if heads is not None and (gross < heads or heads < 0):
+            issues[path] = 'Direkte Besetzung und Leitungsanteil widersprechen sich'
+            continue
+        if gross == 0 or gross == total:
+            # No direct employees, or the group would duplicate its parent.
+            continue
+        if heads is None:
+            issues[path] = 'Anzahl eingeladener eigener Leitungspersonen fehlt'
+        elif gross > heads:
+            groups[path] = gross - heads
+    return groups, issues

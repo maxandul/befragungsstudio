@@ -18,6 +18,8 @@ from report_themes import topic_overviews
 
 class OrganisationReportTests(unittest.TestCase):
     def setUp(self):
+        from small_samples import small_samples
+        small_samples(self, 2)
         self.temp=tempfile.TemporaryDirectory();self.addCleanup(self.temp.cleanup)
         self.root=Path(self.temp.name)
         self.client=create_app(self.root).test_client()
@@ -168,7 +170,7 @@ class OrganisationReportTests(unittest.TestCase):
             self.assertIn(b'<tr><td>Gleich</td><td>2</td>',participation)
             self.assertNotIn(b'class="chart-container child-chart"',html)
             self.assertNotIn(b'class="text-answer-oe"',html)
-            self.assertIn(b'Vertraulicher Text 0',html)
+            self.assertNotIn(b'Vertraulicher Text 0',html)
         settings=self.client.get('/p/1/results?'+query)
         self.assertIn(b'<option value="0" selected>Weglassen</option>',settings.data)
         self.assertIn('Ergebnisse direktunterstellter OEs anzeigen',settings.text)
@@ -225,41 +227,11 @@ class OrganisationReportTests(unittest.TestCase):
         self.assertIn('<tr><td>Ohne Grundmenge</td><td>n &lt; 2</td><td>Nicht hinterlegt</td>',participation)
         self.assertIn('<tr><td>Nur Leitung</td><td>n &lt; 2</td><td>0</td>',participation)
 
-    def test_text_origin_uses_wave_participation_and_keeps_originals(self):
-        with self.db() as c:
-            # A reaches the participation threshold with only one original answer.
-            c.execute("UPDATE answers SET answer='' WHERE wave='2026' AND source='txt' AND feedback='1'")
-        report,_=self.payload('include_texts=1&print_mode=full')
-        groups=dict(re.findall(rb'<details class="text-answer-oe"><summary>([^<]+) <.*?</summary>(.*?)</details>',
-                               report.data,re.S))
-        self.assertEqual(set(groups),{b'A',b'B'})
-        self.assertIn(b'Vertraulicher Text 0',groups[b'A'])
-        self.assertNotIn(b'Vertraulicher Text 0',groups[b'B'])
-        self.assertIn(b'Vertraulicher Text 2',groups[b'B'])
-        self.assertIn(b'<h4>A</h4><ol><li>Vertraulicher Text 0</li>',report.data)
-
-        # Original answers from A cannot be pooled with other groups.
-        token=self.evidence_token()
-        self.assertEqual(self.save_evidence([token]).status_code,302)
-        for suffix in ('','&include_children=0'):
-            report,payload=self.payload('include_texts=1&include_evidence=1&min_n=3&print_mode=full'+suffix)
-            self.assertNotIn(b'Vertraulicher Text 0',report.data)
-            self.assertIn(b'Vertraulicher Text 2',report.data)
-        report,payload=self.payload('include_texts=1&min_n=3')
-        self.assertNotIn(b'<summary>A <span class="answer-count">',report.data)
-        self.assertIn(b'<summary>B <span class="answer-count">',report.data)
-        self.assertEqual([row['unit'] for row in payload['cards'][0]['children']],['B'])
-        participation=report.data.split(b'id="participation"',1)[1].split(b'</section>',1)[0]
-        self.assertIn('<tr><td>A</td><td>n &lt; 3</td><td>2</td><td>n &lt; 3</td></tr>',
-                      participation.decode())
-        self.assertIn(b'<tr><td>B</td><td>3</td><td>3</td><td>100.0 %</td></tr>',participation)
-        self.assertIn(b'<tr><td>2026</td><td>5</td><td>5</td><td>100.0 %</td></tr>',participation)
-
-    def test_texts_opt_in_notes_are_scoped_and_escaped(self):
+    def test_old_text_options_are_ignored_notes_are_scoped_and_escaped(self):
         response,_=self.payload()
         self.assertNotIn(b'Vertraulicher Text',response.data)
         response,_=self.payload('include_texts=1')
-        self.assertIn(b'Vertraulicher Text',response.data)
+        self.assertNotIn(b'Vertraulicher Text',response.data)
         response,_=self.payload('include_texts=1&min_n=6')
         self.assertNotIn(b'Vertraulicher Text',response.data)
         query='focus_wave=2026&oe='+self.node('Bereich','A')['id']
@@ -407,7 +379,7 @@ class OrganisationReportTests(unittest.TestCase):
         response,team=self.payload('oe='+self.node('Team','Gleich','B')['id']+'&include_texts=1')
         self.assertEqual(team['cards'][0]['rows'][-1]['n'],2) # 110 und nicht leitende Person bleiben.
         self.assertNotIn(b'Vertraulicher Text 4',response.data)
-        self.assertIn(b'Vertraulicher Text 2',response.data)
+        self.assertNotIn(b'Vertraulicher Text 2',response.data)
         self.assertEqual(team['cards'][0]['comparisons'][0]['rows'][-1]['n'],3)
         self.assertEqual(team['cards'][0]['comparisons'][1]['rows'][-1]['n'],5)
         response,hidden=self.payload('oe='+self.node('Team','Gleich','B')['id']+'&min_n=3&include_texts=1')
@@ -564,32 +536,6 @@ class OrganisationReportTests(unittest.TestCase):
         self.assertEqual(row['abstentions'],0)
         self.assertIn(b'Nicht zuordenbare Antworten',response.data)
 
-    def test_related_text_follows_parent_theme_inside_question_details(self):
-        from html.parser import HTMLParser
-        with self.db() as c:
-            c.execute("UPDATE questions SET text_parent='q',theme='Alter Abschnitt' WHERE source='txt'")
-            c.execute("UPDATE questions SET theme='Neuer Abschnitt' WHERE source='q'")
-        response,_=self.payload('include_texts=1')
-        self.assertNotIn(b'Alter Abschnitt',response.data)
-        class Placement(HTMLParser):
-            def __init__(self):
-                super().__init__();self.depth=0;self.outer=None;self.correct=False
-            def handle_starttag(self,tag,attrs):
-                attrs=dict(attrs)
-                if tag=='details':
-                    self.depth+=1
-                    if attrs.get('class')=='question-details':self.outer=self.depth
-                    if attrs.get('class')=='text-answers':self.correct=self.outer is not None and self.depth>self.outer
-            def handle_endtag(self,tag):
-                if tag=='details':
-                    if self.depth==self.outer:self.outer=None
-                    self.depth-=1
-        parser=Placement();parser.feed(response.data.decode())
-        self.assertTrue(parser.correct)
-        self.assertEqual(response.data.count(b'Vertraulicher Text 0'),1)
-        hidden,_=self.payload()
-        self.assertNotIn(b'Vertraulicher Text',hidden.data)
-
     def test_topic_overviews_keep_suppressed_current_results_empty(self):
         # Die Frage hat historisch genügend Antworten, aktuell aber nur eine.
         with self.db() as c:
@@ -630,74 +576,3 @@ class OrganisationReportTests(unittest.TestCase):
     def test_topic_export_metrics_missing_values_and_legend_visibility(self):
         result=subprocess.run(['node',str(Path(__file__).with_name('check_topic_exports.cjs'))],capture_output=True,text=True)
         self.assertEqual(result.returncode,0,result.stdout+result.stderr)
-
-    def evidence_token(self,query='',text=None):
-        page=self.client.get('/p/1/report/editor?focus_wave=2026&'+query).data.decode()
-        tokens=re.findall(r'name="evidence_\d+" value="([a-f0-9]{64})"',page)
-        self.assertTrue(tokens)
-        return tokens[0]
-
-    def save_evidence(self,tokens,query='',body='Redaktionelle Zusammenfassung'):
-        return self.client.post('/p/1/report/notes?focus_wave=2026&'+query,
-                                data=dict(csrf=self.csrf,theme='Thema',body=body,evidence=tokens))
-
-    def test_selected_evidence_is_opt_in_and_excludes_other_comments(self):
-        token=self.evidence_token()
-        self.assertEqual(self.save_evidence([token]).status_code,302)
-        response,payload=self.payload()
-        self.assertIn(b'Redaktionelle Zusammenfassung',response.data)
-        self.assertNotIn(b'Vertraulicher Text',response.data)
-        response,payload=self.payload('include_evidence=1')
-        self.assertIn(b'Vertraulicher Text 0',response.data)
-        self.assertNotIn(b'Vertraulicher Text 1',response.data)
-        self.assertNotIn('Vertraulicher Text',json.dumps(payload))
-        response,_=self.payload('include_texts=1')
-        self.assertIn(b'Vertraulicher Text 1',response.data)
-
-    def test_evidence_is_scoped_to_oe_wave_theme_and_minimum(self):
-        area_a='oe='+self.node('Bereich','A')['id']
-        area_b='oe='+self.node('Bereich','B')['id']
-        token=self.evidence_token(area_a)
-        self.assertEqual(self.save_evidence([token],area_a).status_code,302)
-        response,_=self.payload(area_a+'&include_evidence=1')
-        self.assertIn(b'Vertraulicher Text 0',response.data)
-        response,_=self.payload(area_b+'&include_evidence=1')
-        self.assertNotIn(b'Vertraulicher Text',response.data)
-        response,_=self.payload(area_a+'&include_evidence=1&min_n=3')
-        self.assertNotIn(b'Vertraulicher Text',response.data)
-        response=self.client.get('/p/1/report?focus_wave=2024&'+area_a+'&include_evidence=1')
-        self.assertNotIn(b'Vertraulicher Text',response.data)
-        # Fremde/unterdrückte Referenzen dürfen auch nicht gespeichert werden.
-        self.assertEqual(self.save_evidence([token],area_b).status_code,400)
-        self.assertEqual(self.save_evidence([token],area_a+'&min_n=3').status_code,400)
-
-    def test_changed_evidence_disappears_and_rejected_save_is_atomic(self):
-        token=self.evidence_token()
-        self.save_evidence([token])
-        with self.db() as c:
-            c.execute("UPDATE answers SET answer='Geänderter Text' WHERE wave='2026' AND source='txt' AND feedback='0'")
-        response,_=self.payload('include_evidence=1')
-        self.assertNotIn(b'Vertraulicher Text 0',response.data)
-        self.assertNotIn('Geänderter Text'.encode(),response.data)
-        page=self.client.get('/p/1/report/editor?focus_wave=2026').data
-        self.assertIn(b'bisher ausgew',page)
-        self.assertEqual(self.save_evidence([token],body='Nicht speichern').status_code,400)
-        with self.db() as c:
-            self.assertEqual(c.execute('SELECT body FROM report_notes').fetchone()[0],'Redaktionelle Zusammenfassung')
-            self.assertEqual(c.execute('SELECT COUNT(*) FROM report_evidence').fetchone()[0],1)
-        self.assertEqual(self.save_evidence([]).status_code,302)
-        with self.db() as c:
-            self.assertEqual(c.execute('SELECT COUNT(*) FROM report_evidence').fetchone()[0],0)
-
-    def test_evidence_html_is_escaped_and_duplicate_quotes_are_single_choices(self):
-        with self.db() as c:
-            c.execute("UPDATE answers SET answer='<script>Zitat</script>' WHERE wave='2026' AND source='txt'")
-        page=self.client.get('/p/1/report/editor?focus_wave=2026').data.decode()
-        tokens=re.findall(r'name="evidence_\d+" value="([a-f0-9]{64})"',page)
-        self.assertEqual(len(tokens),1)
-        self.save_evidence(tokens)
-        # Die Referenzen überleben einen erneuten App-Start ohne neue Duplikate.
-        client=create_app(self.root).test_client()
-        response=client.get('/p/1/report?focus_wave=2026&include_evidence=1')
-        self.assertIn(b'&lt;script&gt;Zitat&lt;/script&gt;',response.data)
-        self.assertNotIn(b'<script>Zitat</script>',response.data)
