@@ -73,11 +73,15 @@
       const metadata=waves.map(w=>at(card,w)).filter(Boolean);
       const r=metadata.at(-1),axis=limits(r,opt);
       // A changed scale cannot be plotted on the same axis; leave it as a gap.
-      const same=row=>row&&r&&row.minimum===r.minimum&&row.maximum===r.maximum&&(opt.metric!=='top2'||row.top_from===r.top_from);
+      const same=row=>row&&r&&row.minimum===r.minimum&&row.maximum===r.maximum&&(opt.metric!=='top2'||(row.top_from??4)===(r.top_from??4));
       const series=seriesFor(card,waves,opt,data);
-      for(const s of series)s.points.forEach((p,i)=>{if(!same(at(card,waves[i])))s.points[i]={label:waves[i],v:null};});
+      for(const s of series)s.points.forEach((p,i)=>{
+        const row=at(card,waves[i]),prev=i?at(card,waves[i-1]):null;
+        if(!same(row))s.points[i]={label:waves[i],v:null};
+        else if(prev&&prev.wording!==row.wording)p.changed=true;
+      });
       return {type:'line',title:r?.wording||card.wording||card.label,subtitle:axis.metric,...axis,series,
-        changed:metadata.some(row=>row.wording!==r?.wording)};
+        changed:metadata.some(row=>row.wording!==r?.wording),incompatible:metadata.some(row=>!same(row))};
     }
     if(type==='oe'){
       const r=at(card,current),axis=limits(r,opt);
@@ -89,10 +93,14 @@
       const rows=cards.map(c=>at(c,current)),axis=limits(rows.find(Boolean),opt);
       return {type:'bars',title:source.label,subtitle:current+' · '+axis.metric,...axis,points:cards.map((c,i)=>point(rows[i],rows[i]?.label||c.label,opt))};
     }
-    const cols=type==='theme-history'?waves:[data.unit,...new Set(cards.flatMap(c=>(c.children||[]).filter(r=>r.wave===current).map(r=>r.unit))),...new Set(opt.comparisons?cards.flatMap(c=>(c.comparisons||[]).map(x=>x.label)):[])];
-    const rows=[['Frage',...cols]];
-    for(const c of cards)rows.push([c.label,...cols.map((col,i)=>{
-      const r=type==='theme-history'?at(c,col):i===0?at(c,current):(c.children||[]).find(r=>r.unit===col&&r.wave===current)||(opt.comparisons?(c.comparisons||[]).find(x=>x.label===col)?.rows.find(r=>r.wave===current):null);
+    const cols=type==='theme-history'?waves.map(w=>({kind:'wave',label:w})):
+      [{kind:'self',label:data.unit},...[...new Set(cards.flatMap(c=>(c.children||[]).filter(r=>r.wave===current).map(r=>r.unit)))].map(label=>({kind:'child',label})),
+        ...[...new Map((opt.comparisons?cards.flatMap(c=>c.comparisons||[]):[]).map(x=>[x.kind||x.label,x])).values()].map(x=>({kind:'comparison',key:x.kind||x.label,label:x.label}))];
+    const rows=[['Frage',...cols.map(c=>c.label)]];
+    for(const c of cards)rows.push([c.label,...cols.map(col=>{
+      const r=col.kind==='wave'?at(c,col.label):col.kind==='self'?at(c,current):col.kind==='child'?(c.children||[]).find(r=>r.unit===col.label&&r.wave===current):(c.comparisons||[]).find(x=>(x.kind||x.label)===col.key)?.rows.find(r=>r.wave===current);
+      const ref=type==='theme-history'?waves.map(w=>at(c,w)).filter(Boolean).at(-1):at(c,current);
+      if(!r||!ref||r.minimum!==ref.minimum||r.maximum!==ref.maximum||(opt.metric==='top2'&&(r.top_from??4)!==(ref.top_from??4)))return '–';
       return Number.isFinite(value(r,opt))?fmt(value(r,opt),opt.metric==='top2'?1:2)+(opt.metric==='top2'?' %':'')+(r.complete_population?'*':'')+' · n='+r.n:'–';
     })]);
     return {type:'table',title:source.label,rows};
@@ -117,7 +125,7 @@
     for(let t=0;t<=4;t++){const v=b.min+t*(b.max-b.min)/4;svg+='<line x1="45" x2="635" y1="'+y(v)+'" y2="'+y(v)+'" stroke="#dce4eb"/><text x="40" y="'+(y(v)+4)+'" text-anchor="end">'+esc(fmt(v,b.unit==='%'?0:1))+'</text>';}
     b.series.forEach((s,k)=>{const color=colors[k%colors.length];s.points.forEach((p,i)=>{
       if(p.v==null)return;const cx=x(i),cy=y(p.v),prev=s.points[i-1];
-      if(prev?.v!=null)svg+='<line x1="'+x(i-1)+'" y1="'+y(prev.v)+'" x2="'+cx+'" y2="'+cy+'" stroke="'+color+'" stroke-width="2"'+(k||b.changed?' stroke-dasharray="5 4"':'')+'/>';
+      if(prev?.v!=null)svg+='<line x1="'+x(i-1)+'" y1="'+y(prev.v)+'" x2="'+cx+'" y2="'+cy+'" stroke="'+color+'" stroke-width="2"'+(k||p.changed?' stroke-dasharray="5 4"':'')+'/>';
       if(p.ci){const lo=y(p.ci[0]),hi=y(p.ci[1]);svg+='<path d="M '+(cx-5)+' '+lo+' h 10 M '+cx+' '+lo+' V '+hi+' M '+(cx-5)+' '+hi+' h 10" fill="none" stroke="#243746"/>';}
       svg+='<circle cx="'+cx+'" cy="'+cy+'" r="4" fill="'+color+'"><title>'+esc(s.label+' · '+p.label+' · '+valText(p,b)+' · '+pointMeta(p))+'</title></circle>';
       if(!k)svg+='<text x="'+cx+'" y="'+Math.max(15,(p.ci?y(p.ci[1]):cy)-12)+'" text-anchor="middle" font-weight="bold">'+esc(valText(p,b))+'</text>';
@@ -126,6 +134,7 @@
     svg+='</svg>';
     if(b.series.length>1)svg+='<div class="slide-legend">'+b.series.map((s,k)=>'<span style="color:'+colors[k%colors.length]+'">'+esc(s.label)+'</span>').join('')+'</div>';
     if(b.changed)svg+='<small>Fragewortlaut hat sich im Zeitfenster geändert.</small>';
+    if(b.incompatible)svg+='<small>Nicht vergleichbare Skalenwerte ausgelassen.</small>';
     return svg;
   }
   function blockHTML(b){
@@ -145,7 +154,7 @@
     const title=meta.project+' · '+meta.unit+' · '+meta.wave;
     const nav='<nav class="deck-nav"><button id="prev">‹ Zurück</button><select id="jump" aria-label="Folie">'+slides.map((s,i)=>'<option value="'+i+'">'+(i+1)+' · '+esc(s.title)+'</option>').join('')+'</select><button id="next">Weiter ›</button><button id="full">Vollbild</button><span id="count" aria-live="polite"></span></nav>';
     const contents=slides.map((s,i)=>'<section class="deck-stage"'+(i?' hidden':'')+'><p class="slide-caption">'+esc(title)+'</p>'+slideHTML(s)+'</section>').join('');
-    const navJS="(()=>{const slides=[...document.querySelectorAll('.deck-stage')],jump=document.getElementById('jump'),prev=document.getElementById('prev'),next=document.getElementById('next');let n=0;function show(i){n=Math.min(slides.length-1,Math.max(0,i));slides.forEach((s,j)=>s.hidden=j!==n);jump.value=n;prev.disabled=n===0;next.disabled=n===slides.length-1;document.getElementById('count').textContent=(n+1)+' / '+slides.length;}prev.onclick=()=>show(n-1);next.onclick=()=>show(n+1);jump.onchange=()=>show(Number(jump.value));document.getElementById('full').onclick=()=>{if(document.fullscreenElement)document.exitFullscreen?.();else document.documentElement.requestFullscreen?.();};document.addEventListener('keydown',e=>{if(e.target.tagName==='SELECT'||e.target.tagName==='BUTTON')return;if(['ArrowRight','PageDown',' '].includes(e.key)){e.preventDefault();show(n+1);}if(['ArrowLeft','PageUp'].includes(e.key)){e.preventDefault();show(n-1);}});show(0);})();";
+    const navJS="(()=>{const slides=[...document.querySelectorAll('.deck-stage')],jump=document.getElementById('jump'),prev=document.getElementById('prev'),next=document.getElementById('next');let n=0;function show(i){n=Math.min(slides.length-1,Math.max(0,i));slides.forEach((s,j)=>s.hidden=j!==n);slides[n].scrollTop=0;jump.value=n;prev.disabled=n===0;next.disabled=n===slides.length-1;document.getElementById('count').textContent=(n+1)+' / '+slides.length;}prev.onclick=()=>show(n-1);next.onclick=()=>show(n+1);jump.onchange=()=>show(Number(jump.value));document.getElementById('full').onclick=()=>{if(document.fullscreenElement)document.exitFullscreen?.();else document.documentElement.requestFullscreen?.();};document.addEventListener('keydown',e=>{if(e.target.tagName==='SELECT'||(e.target.tagName==='BUTTON'&&e.key===' '))return;if(['ArrowRight','PageDown',' '].includes(e.key)){e.preventDefault();show(n+1);}if(['ArrowLeft','PageUp'].includes(e.key)){e.preventDefault();show(n-1);}});show(0);})();";
     return '<!doctype html><html lang="de-CH"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(title)+'</title><style>'+deckCSS+'</style><body>'+nav+contents+'<script>'+navJS+'</scr'+'ipt></body></html>';
   }
   if(typeof module!=='undefined'&&module.exports){module.exports={catalog,projectSlide,slideHTML,deckDocument,waveWindow,jsonSafe,esc};return;}
@@ -215,7 +224,7 @@
       const choose=button((i+1)+' · '+s.title,()=>{active=i;render();});
       if(i===active)choose.setAttribute('aria-current','true');
       row.append(choose,button('↑',()=>{swap(slides,i,i-1);active=i-1;render();},i===0),button('↓',()=>{swap(slides,i,i+1);active=i+1;render();},i===slides.length-1),
-        button('Entfernen',()=>{slides.splice(i,1);if(!slides.length)slides=[newSlide()];active=Math.min(active,slides.length-1);render();},slides.length===1&&s.blocks.length===0));
+        button('Entfernen',()=>{slides.splice(i,1);if(!slides.length)slides=[newSlide()];if(i<active)active--;active=Math.min(active,slides.length-1);render();},slides.length===1&&s.blocks.length===0));
       return row;
     }));
     byId('slides-title').value=slide.title;byId('slides-metric').value=slide.metric;byId('slides-ci').checked=slide.ci;byId('slides-comparisons').checked=slide.comparisons;byId('slides-end').value=slide.end;byId('slides-count').value=slide.count;

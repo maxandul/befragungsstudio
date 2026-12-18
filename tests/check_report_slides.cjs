@@ -50,3 +50,10 @@ assert.ok(output(own).includes('&lt;/script&gt;&lt;img'));
 const saved=jsonSafe({slides:[own]});
 assert.ok(!saved.includes('</script>'));
 assert.deepEqual(JSON.parse(saved),{slides:[own]});
+
+// Incompatible historical scales are omitted with an explicit note.
+const changedData={...data,cards:[{...data.cards[0],rows:[{...data.cards[0].rows[0],maximum:7},...data.cards[0].rows.slice(1)]}]};
+const changedCatalog=catalog(changedData,null,{});
+const projected=projectSlide(slide(['q:0'],{end:1}),changedCatalog,changedData);
+assert.equal(projected.blocks[0].series[0].points[0].v,null);
+assert.ok(deckDocument([projected],{project:'Test',unit:'OE',wave:'W2'}).includes('Nicht vergleichbare Skalenwerte ausgelassen.'));

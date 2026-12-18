@@ -177,3 +177,78 @@ Die Gestaltungsreferenz und reale Daten bleiben ausserhalb des öffentlichen Rep
   Tatsächlicher Offline-Download, erneutes Öffnen der Arbeitskopie,
   Editor-Bedienung, Vollbild und visuelle Abnahme von Folien stehen
   daher noch in Etappe 6 aus.
+
+## Etappe 6 – technische und fachliche Abnahme
+
+Stand: 18.12.2026. Geprüft mit der vorhandenen lokalen Kopie der Datenbank
+vom 18.12.2026. Es wurden keine Freigaben verändert und keine Datenbank,
+echten Berichte oder Antworttexte ins Repository übertragen.
+
+| Prüfung | Ergebnis |
+|---|---|
+| Automatisierte Python-/Node-Tests | 167 von 167 erfolgreich, inklusive bisheriger Regressionen, Datenschutz, Auswahl und Exporte |
+| AFM, gesamter Paketumfang | 21 HTML-Dateien, 2,07 MiB, ca. 3 Sekunden inkl. drei Einzelberichtvergleichen |
+| AFA, Belastungsprüfung | 50 ausgewählte OEs von 190 im Cockpit, 5,19 MiB, ca. 33 Sekunden inkl. drei Einzelberichtvergleichen |
+| Paketstruktur | Alle 71 Dateinamen eindeutig; alle Sprungziele vorhanden; keine Skalenhäufigkeiten oder Rohtextfelder in Chartdaten; je Paket 3 Einzelberichte byteidentisch |
+| AFM, Freitextabgleich aller 21 Einheiten | 4 befüllte Einheiten, 3 gültig leer, 14 ohne gültige Vorschau; sämtliche Projektionen entsprechen der internen Vorschau, abgesehen von lokalen Skalenkartenreferenzen. Die 25 Fälle und 346 Aussagen über die vier befüllten Berichte sind nicht als amtweite Summe zu interpretieren. |
+| AFA, fehlende Freigabe | Quantitative Berichte vollständig erzeugt, ohne Freitextprojektion. B&V ausdrücklich geprüft (18 quantitative Karten). |
+| Virtuelle Gruppen | RAV DIE: eigener virtueller Bericht verfügbar; RAV VUL: kein zusätzlicher virtueller Bericht (reguläres Supportteam); synthetische Tests prüfen unter anderem 4/5 Teilnehmende und konsistente Grundlagen. |
+| Standalone HTML | Alle fünf ausführbaren eingebetteten Skripte einer synthetischen Freitextausgabe syntaktisch gültig; keine externen Skript-, Bild-, Iframe- oder Stylesheet-Ressourcen im Download. |
+| Präsentationsdatenschutz | Synthetische Canaries und realer AFM-Abschnitt: nur ausgewählte Inhalte; kein unverknüpfter Detailtext, vollständiges Datenobjekt oder Suchindex. |
+
+Korrekturen während der Abnahme:
+- Zeitverlauf und PNG wählen die Skalenmetadaten der tatsächlich sichtbaren
+  Wellen. Nicht vergleichbare Skalen oder Zustimmungsschwellen hinterlassen
+  Lücken. Geänderter Wortlaut ist im Tooltip sichtbar. In Themenübersichten
+  bleiben Wellen- und OE-Symbole über Fenster und Themen hinweg stabil.
+- In Folientabellen wird zwischen ausgewählter OE, Kind-OEs und
+  Vergleichseinheiten auch bei gleichlautenden Bezeichnungen unterschieden.
+  Nicht vergleichbare Skalenwerte bleiben leer. Pfeiltasten funktionieren
+  auch nach Klick auf eine Navigationsschaltfläche (Dropdown behält seine
+  normale Tastaturbedienung); die aktive Folie bleibt beim Entfernen einer
+  davor angeordneten Folie erhalten.
+
+### Noch offene Abnahme und reproduzierbarer Browser-Test
+
+Der lokale Chromium-Wrapper verweist auf ein fehlendes Programm.
+Auch beim Start über Playwright fehlt das Chromium-Executable. Der
+Remote-Browser konnte den lokalen synthetischen Testserver nicht erreichen.
+Daher wurde **keine vollständige visuelle oder interaktive Endabnahme**
+behauptet. Die AFA-Freitextabnahme bleibt bis zu einer entsprechenden
+Freigabe offen. Vor dem Merge insbesondere die tatsächliche Bedienung mit
+dem AFM-Bericht im lokalen Browser prüfen.
+
+Neu: optionaler Browser-Smoke-Test mit ausschliesslich synthetischen Daten,
+abgeschotteter Browser-Verbindung und temporären Dateien. Aus dem
+Repository-Ordner in der Python-Umgebung der App:
+
+```powershell
+python -m pip install playwright
+python -m playwright install chromium
+python tests/browser_report_v5.py
+```
+
+Mit `--headed` zusätzlich sichtbaren Browser und Vollbild testen; mit
+`--executable "Pfad/zur/chrome.exe"` einen bereits installierten
+Chromium-/Chrome-Browser verwenden; `--output <Ordner>` behält die
+synthetischen Testdateien. Kein Zugriff auf eine produktive Datenbank.
+Der Testcode ist syntaktisch geprüft; die Ausführung in dieser Umgebung
+scheitert vor der ersten Browserinteraktion am fehlenden Executable.
+
+Manuelle Sichtprüfung (reale Berichte ausschliesslich lokal):
+1. Überblick AFM, B&V und RAV DIE öffnen; Rücklaufzeilen, mobile Breite,
+   Navigationssprünge, Zustimmungsbalken, Mittelwerte und Mehrfachauswahl prüfen.
+2. Vertiefung: Wellenfenster umschalten, Legenden, Intervalle, PNG, ZIP,
+   Druck/PDF prüfen; keine abgeschnittenen Werte oder Titel.
+3. AFM-Freitext: Liste, Zusammenfassung, Beispiele und Abschnittsverweise,
+   kombinierbare Filter und Vormerkung prüfen.
+4. Mehrere Folien erstellen und umordnen, eigene Texte eingeben,
+   Arbeitskopie speichern und bei getrennter Netzwerkverbindung wieder
+   öffnen; Ansicht, Filter und Folien müssen erhalten bleiben.
+5. Präsentation im Vollbild, per Dropdown und Pfeiltasten durchgehen;
+   Folien auf genügend grosse Schrift und Scrollbedarf prüfen. Zu dichte
+   Folien ggf. aufteilen. Die separate Präsentation darf keine übrigen
+   Berichtsinhalte enthalten.
+
+Der technische Stand ist bereit zur lokalen Abnahme; ein Merge auf main
+erfolgt erst nach dieser Prüfung und ausdrücklicher Freigabe.

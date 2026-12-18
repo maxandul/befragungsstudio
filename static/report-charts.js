@@ -95,16 +95,23 @@
     });ctx.restore();
   }};
 
+  const sameScale=(a,b,top)=>!!a&&!!b&&a.minimum===b.minimum&&a.maximum===b.maximum&&(!top||(a.top_from??4)===(b.top_from??4));
   function config(card, metric = 'mean', layout = 'screen', view = 'history') {
-    const scale = card.rows[0].type === 'scale', latest = card.rows[card.rows.length - 1];
+    const scale = card.rows[0].type === 'scale';
+    let latest = card.rows[card.rows.length - 1];
+    const top=metric==='top2';
+    let incompatible=false;
     // Keep the reference metadata for child comparisons and multiple choice.
     // Missing waves are gaps, never numerical zero or substituted historical values.
-    if(scale && view==='history' && window.reportWaveWindow){
-      const waves=window.reportWaveWindow('detail');
-      if(waves.length)card={...card,rows:waves.map(w=>card.rows.find(r=>r.wave===w) ||
+    if(scale && view==='history'){
+      const waves=window.reportWaveWindow?.('detail')||card.rows.map(r=>r.wave);
+      const visible=waves.map(w=>card.rows.find(r=>r.wave===w));
+      latest=visible.filter(Boolean).at(-1)||latest;
+      incompatible=visible.some(r=>r&&!sameScale(r,latest,top));
+      if(waves.length)card={...card,rows:waves.map((w,i)=>sameScale(visible[i],latest,top)?visible[i]:
           {wave:w,n:null,mean:null,top2:null,wording:null})};
     }
-    const small = layout === 'half', exporting = layout !== 'screen', top = metric === 'top2';
+    const small = layout === 'half', exporting = layout !== 'screen';
     const manyOptions=!scale && Object.keys(latest.counts).length>10;
     const fontSize = exporting ? (manyOptions ? (small ? 14 : 18) : (small ? 22 : 25)) : 14;
     const options=Object.entries(latest.counts || {}).sort((a,b)=>b[1]-a[1] || a[0].localeCompare(b[0],'de'));
@@ -127,15 +134,17 @@
           return a?.wording&&b?.wording&&a.wording!==b.wording?[5,4]:undefined;
         }}} : {})}];
     if (scale && document.getElementById('show-comparisons')?.checked !== false) {
-      (card.comparisons || []).filter(comparisonVisible).forEach(comp => datasets.push({id:comp.kind || comp.label,
-        label:comp.label + (exporting ? ' · n=' + (children ? [latest] : card.rows).map(row=>comp.rows.find(r=>r.wave===row.wave)?.n ?? '–').join('/') : ''),
-        ns:(children ? card.children : card.rows).map(row=>comp.rows.find(r=>r.wave===(children ? latest.wave : row.wave))?.n),
-        completePopulation:(children ? card.children : card.rows).map(row=>!!comp.rows.find(r=>r.wave===(children ? latest.wave : row.wave))?.complete_population),
-        data:(children ? card.children : card.rows).map(row=>{const r=comp.rows.find(r=>r.wave===(children ? latest.wave : row.wave));return r ? (top ? r.top2 : r.mean) : null;}),
+      (card.comparisons || []).filter(comparisonVisible).forEach(comp => {
+        const comparable=w=>{const r=comp.rows.find(r=>r.wave===w);return sameScale(r,latest,top)?r:null;};
+        datasets.push({id:comp.kind || comp.label,
+        label:comp.label + (exporting ? ' · n=' + (children ? [latest] : card.rows).map(row=>comparable(row.wave)?.n ?? '–').join('/') : ''),
+        ns:(children ? card.children : card.rows).map(row=>comparable(children ? latest.wave : row.wave)?.n),
+        completePopulation:(children ? card.children : card.rows).map(row=>!!comparable(children ? latest.wave : row.wave)?.complete_population),
+        data:(children ? card.children : card.rows).map(row=>{const r=comparable(children ? latest.wave : row.wave);return r ? (top ? r.top2 : r.mean) : null;}),
         type:'line',indexAxis:children ? 'y' : 'x',showLine:!children,
         borderColor:comp.kind==='total' ? '#647887' : '#ed8b23',backgroundColor:comp.kind==='total' ? '#647887' : '#ed8b23',
         borderWidth:1.5,borderDash:[7,5],pointStyle:'line',pointRadius:children ? 0 : 3,spanGaps:false
-      }));
+      });});
     }
     const chartLabels=children ? card.children.map(r=>wrap(`${r.unit} · n=${r.n}`,small?22:35)) : labels;
     return {
@@ -148,13 +157,13 @@
         layout: {padding: {top: 12, left: 12, right: exporting ? 115 : 85, bottom: 10}},
         plugins: {
           legend: {display: datasets.length>1,labels:{usePointStyle:true,pointStyle:'line',pointStyleWidth:28,boxHeight:2,padding:18,font:{size:fontSize}}},
-          title: {display: exporting, text: [...(exporting ? [payload.project + ' · ' + payload.unit] : []),...wrap(card.wording || card.label, small ? 43 : (exporting ? 82 : 75))], color: '#172c3b',
+          title: {display: exporting, text: [...(exporting ? [payload.project + ' · ' + payload.unit] : []),...wrap(latest.wording || card.wording || card.label, small ? 43 : (exporting ? 82 : 75))], color: '#172c3b',
             font: {family: 'Arial, sans-serif', size: exporting ? (small ? 27 : 32) : 19, weight: 'bold'}, padding: {bottom: exporting ? 30 : 20}},
-          subtitle: {display: exporting || !scale || showCI, text: wrap((scale ? (top ? agreementLabel(latest)+' · gültige Antworten' : `Mittelwert · Skala ${latest.minimum}–${latest.maximum}`) + (children ? ` · ${latest.wave}` : '')
-            : `${latest.wave} · n=${latest.n}` + (latest.type === 'choice_multiple' ? ' · Mehrfachnennungen möglich' : '')) + (showCI ? ` · 95%-KI (${top ? 'Wilson' : 't'})${children ? ' je Einheit' : ' der ausgewählten OE'}` : ''),small ? 48 : 100).concat(showCI && exporting ? wrap('Modellbasiert; Nichtteilnahme nicht abgebildet.',small ? 48 : 100) : []),
+          subtitle: {display: exporting || !scale || showCI || incompatible, text: wrap((scale ? (top ? agreementLabel(latest)+' · gültige Antworten' : `Mittelwert · Skala ${latest.minimum}–${latest.maximum}`) + (children ? ` · ${latest.wave}` : '')
+            : `${latest.wave} · n=${latest.n}` + (latest.type === 'choice_multiple' ? ' · Mehrfachnennungen möglich' : '')) + (showCI ? ` · 95%-KI (${top ? 'Wilson' : 't'})${children ? ' je Einheit' : ' der ausgewählten OE'}` : ''),small ? 48 : 100).concat(showCI && exporting ? wrap('Modellbasiert; Nichtteilnahme nicht abgebildet.',small ? 48 : 100) : [],incompatible?['Nicht vergleichbare Skalenwerte ausgelassen.']:[]),
             font: {family: 'Arial, sans-serif', size: fontSize}, color: '#607381', padding: {bottom: 35}},
           confidenceIntervals:{enabled:showCI,horizontal:children,exporting},comparisonLines:{enabled:children},
-          tooltip: {enabled: !exporting,callbacks:{label:ctx=>{
+          tooltip: {enabled: !exporting,callbacks:{title:items=>scale&&!children?[card.rows[items[0].dataIndex]?.wave||'',card.rows[items[0].dataIndex]?.wording||card.wording||card.label]:items[0]?.label,label:ctx=>{
             const complete=ctx.dataset.completePopulation?.[ctx.dataIndex];
             const label=`${ctx.dataset.label}: ${fmt(scale && !children ? ctx.parsed.y : ctx.parsed.x,top ? 1 : 2)}${top || !scale ? ' %' : ''}${complete ? '*' : ''} · n=${ctx.dataset.ns?.[ctx.dataIndex] ?? latest.n}`;
             if(!showCI || ctx.datasetIndex!==0 || complete)return label;
@@ -175,6 +184,13 @@
   }
   function metricFor(index) {return document.getElementById('report-metric')?.value || document.getElementById(`metric-${index}`)?.value || 'mean';}
   const palette = ['#0070b4','#d16a00','#667b35','#8d57a1','#a34354','#247f78','#586778','#9b7710'];
+  const stableChildren=[...new Set(payload.cards.flatMap(c=>(c.children||[]).map(r=>r.unit)))].sort((a,b)=>a.localeCompare(b,'de-CH'));
+  const pointStyles=['circle','rectRot','triangle','rect','crossRot','star','cross','dash'];
+  function seriesStyle(item){
+    const index=item.id.startsWith('wave-')?Math.max(0,(payload.selected||[]).length-1-(payload.selected||[]).indexOf(item.label)):
+      item.id.startsWith('child-')?stableChildren.indexOf(item.label)+1:0;
+    return {color:palette[index%palette.length],shape:pointStyles[(index+Math.floor(index/palette.length))%pointStyles.length]};
+  }
   function overviewConfig(index, view, exporting = false) {
     const overview = payload.overviews[index], cards = overview.indices.map(i => payload.cards[i]);
     const top = metricFor(overview.indices[0]) === 'top2';
@@ -189,7 +205,8 @@
         ...[...new Map(cards.flatMap(c=>(c.comparisons || []).filter(comparisonVisible)).map(comp=>[comp.kind || comp.label,comp])).values()]
           .map(comp=>({id:comp.kind || comp.label,label:comp.label,comparison:true,
             rows:cards.map(card=>(card.comparisons || []).find(c=>(c.kind || c.label)===(comp.kind || comp.label))?.rows.find(r=>r.wave===overview.reference_wave))}))];
-    const rows=series.map(s=>s.rows);
+    const anchors=cards.map((card,i)=>view==='history'?series.map(s=>s.rows[i]).find(Boolean):series[0].rows[i]);
+    const rows=series.map(s=>s.rows.map((r,i)=>sameScale(r,anchors[i],top)?r:null));
     const labels = cards.map((card, i) => [
       ...wrap(exporting ? card.wording || card.label : card.label, exporting ? 58 : 34),
       ...(exporting ? wrap('n: ' + rows.map(rs => rs[i]?.n ?? '–').join(' / '), 58) : [])
@@ -200,9 +217,9 @@
         clip:{left:markerPadding,right:markerPadding,top:markerPadding,bottom:markerPadding},
         completePopulation:rows[k].map(r=>!!r?.complete_population),
         data:rows[k].map((r,i) => ({x:r ? (top ? r.top2 : r.mean) : null,y:i})),
-        borderColor:item.comparison ? (item.id==='parent' ? '#883e96' : '#485865') : palette[k % palette.length],
-        backgroundColor:item.comparison ? (item.id==='parent' ? '#883e96' : '#485865') : palette[k % palette.length],
-        pointStyle:item.comparison ? (item.id==='parent' ? 'rectRot' : 'triangle') : ['circle','rectRot','triangle','rect','crossRot','star','cross','dash'][k % 8],
+        borderColor:item.comparison ? (item.id==='parent' ? '#883e96' : '#485865') : seriesStyle(item).color,
+        backgroundColor:item.comparison ? (item.id==='parent' ? '#883e96' : '#485865') : seriesStyle(item).color,
+        pointStyle:item.comparison ? (item.id==='parent' ? 'rectRot' : 'triangle') : seriesStyle(item).shape,
         pointRadius:exporting ? (k === 0 ? 9 : 7) : (k === 0 ? 6 : 5),showLine:false}))},
       options:{responsive:!exporting,maintainAspectRatio:false,animation:false,
         devicePixelRatio:exporting ? 1 : Math.min(window.devicePixelRatio || 1,2),
@@ -213,7 +230,7 @@
             top ? 'Zustimmung (%)' : `Mittelwert · Skala ${overview.minimum}–${overview.maximum}`,
             ...(exporting ? ['n je Frage in Reihenfolge der Legende · – = kein freigegebenes Ergebnis'] : [])],font:{size:exporting ? 20 : 13}},
           valueLabels:false,
-          tooltip:{enabled:!exporting,callbacks:{title:items => cards[items[0].dataIndex].wording || cards[items[0].dataIndex].label,
+          tooltip:{enabled:!exporting,callbacks:{title:items => rows[items[0].datasetIndex]?.[items[0].dataIndex]?.wording || cards[items[0].dataIndex].wording || cards[items[0].dataIndex].label,
             label:ctx => `${ctx.dataset.label}: ${fmt(ctx.parsed.x,top ? 1 : 2)}${top ? ' %' : ''}${ctx.dataset.completePopulation?.[ctx.dataIndex] ? '*' : ''} · n=${ctx.dataset.ns[ctx.dataIndex]}`}}},
         scales:{x:{min:top ? 0 : overview.minimum,max:top ? 100 : overview.maximum,
           ticks:{stepSize:top ? 20 : 1,font:{size:exporting ? 23 : 14}},grid:{color:'#e2e9ef'}},

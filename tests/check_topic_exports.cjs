@@ -3,6 +3,7 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
 (async()=>{
   const configurations=[],downloads=[],events={};
   const row=(wave,mean,n=5)=>({type:'scale',minimum:1,maximum:5,wave,mean,top2:mean*20,n});
+  let visible=['2024','2026'];
   const payload={project:'Test',unit:'Bereich',selected:['2024','2026'],reference_wave:'2026',
     cards:[{label:'Frage A',wording:'Vollständiger Wortlaut A',rows:[row('2024',3),row('2026',4)],children:[{unit:'Team',...row('2026',5)}]},
       {label:'Frage B',wording:'Vollständiger Wortlaut B',rows:[row('2024',1)],children:[]}],
@@ -10,9 +11,10 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
   payload.cards[0].comparisons=[{kind:'parent',label:'Übergeordnete OE: Amt',rows:[row('2026',3.5,20)]},
     {kind:'total',label:'Test · gesamt',rows:[row('2026',3.8,30)]}];
   payload.cards[1].comparisons=[{kind:'parent',label:'Übergeordnete OE: Amt',rows:[row('2024',3,20)]}];
+  payload.cards.push({label:'Skalenwechsel',wording:'Neue Skala',rows:[{...row('2024',6),maximum:7,wording:'Alte Skala'},{...row('2026',4),wording:'Neue Skala'}],children:[]});
   const elements={'chart-data':{textContent:JSON.stringify(payload)},'export-status':{},
     'report-metric':{value:'mean',addEventListener(name,fn){events.metric=fn;}},
-    'all-charts':{addEventListener(){}},'chart-0':{closest:()=>null},'chart-1':{closest:()=>null},
+    'all-charts':{addEventListener(){}},'chart-0':{closest:()=>null},'chart-1':{closest:()=>null},'chart-2':{closest:()=>null},
     'overview-history-0':{},'overview-children-0':{}};
   for(const kind of ['parent','total'])elements['show-'+kind]={checked:true,addEventListener(name,fn){events[kind]=fn;}};
   const button={dataset:{topic:'0',topicView:'children'},addEventListener(name,fn){events.png=fn;}};
@@ -22,11 +24,11 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
     isDatasetVisible(i){return !this.data.datasets[i].hidden && i!==1;} // Manuell ausgeblendete Einheit.
     destroy(){}update(){}
   }
-  const document={getElementById:id=>elements[id],fonts:{ready:Promise.resolve()},body:{dataset:{},appendChild(){}},
+  const document={addEventListener(name,fn){events[name]=fn;},getElementById:id=>elements[id],fonts:{ready:Promise.resolve()},body:{dataset:{},appendChild(){}},
     querySelectorAll:selector=>selector==='[data-topic]'?[button]:[],
     createElement:tag=>tag==='canvas'?{toBlob(fn){fn(new Blob(['PNG']));}}:{click(){},remove(){}}};
   vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../static/report-charts.js'),'utf8'),{
-    document,Chart,window:{devicePixelRatio:1},Intl,Map,Promise,Blob,setTimeout:()=>0,
+    document,Chart,window:{devicePixelRatio:1,reportWaveWindow:()=>visible},Intl,Map,Promise,Blob,setTimeout:()=>0,
     URL:{createObjectURL:b=>{downloads.push(b);return 'blob:test';},revokeObjectURL(){}}
   });
   const overview=view=>configurations.filter(c=>c.canvas===elements[`overview-${view}-0`]).at(-1).config;
@@ -98,5 +100,16 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
   assert.equal(configurations.at(-1).config.options.plugins.valueLabels,false);
   assert.equal(configurations.at(-1).config.options.scales.x.min,1);
   assert.equal(configurations.at(-1).config.options.scales.x.max,5);
+  const currentScale=()=>configurations.filter(c=>c.canvas===elements['chart-2']).at(-1).config;
+  elements['report-metric'].value='mean';events.metric();
+  assert.equal(currentScale().data.datasets[0].data[0],null);
+  assert.equal(currentScale().options.scales.y.max,5);
+  const marker=overview('history').data.datasets.find(ds=>ds.label==='2024');
+  visible=['2024'];events['report-wave-window']({detail:'detail'});
+  assert.equal(currentScale().data.datasets[0].data[0],6);
+  assert.equal(currentScale().options.scales.y.max,7);
+  const older=overview('history').data.datasets.find(ds=>ds.label==='2024');
+  assert.equal(older.backgroundColor,marker.backgroundColor);
+  assert.equal(older.pointStyle,marker.pointStyle);
   console.log('Themenexport: Metrik, fehlende aktuelle Werte, n und Legendenauswahl geprüft.');
 })().catch(error=>{console.error(error);process.exitCode=1;});
