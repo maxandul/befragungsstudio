@@ -409,6 +409,12 @@ Je Amt und Welle unter **Textauswertung** einen Gesamtauftrag vorbereiten.
 Vor dem ersten Download die Exporttexte auf Namen und indirekte Personenbezüge prüfen.
 Beim Download wird die Fassung festgeschrieben. Das ZIP enthält die Anleitung für die
 Auswertung, die Antworten in Paketen und das eigenständige Prüfprogramm.
+Für jeden Auftrag einen eigenen KI-Chat mit Python und Dateiverarbeitung verwenden.
+Der kopierbare Starttext steht beim Download. Die [Anleitung](FREITEXT_AUFTRAG.md)
+und die [Sprachregeln](FREITEXT_SPRACHE.md) sind im ZIP enthalten.
+Bei einem Chatwechsel mit dem Zwischenstand weiterarbeiten. Das Prüfprogramm
+markiert Formulierungen und Zahlen zur Gegenprobe. Die Prüfung der Bedeutung,
+der Belege und der Anonymität bleibt eine fachliche Aufgabe.
 Nur das vollständige Ergebnis-ZIP importieren. Eine identische Rückgabe erhält die
 manuellen Korrekturen. Eine abweichende Rückgabe erzeugt eine neue Prüffassung.
 

@@ -23,6 +23,10 @@
 {% endif %}
 <button data-attachment data-refresh name="action" value="download">Gesamtauftrag als ZIP herunterladen</button>
 </form>
+<details class="panel"><summary>Auftrag in einem separaten KI-Chat starten</summary>
+<p>Verwende pro Amt und Welle einen eigenen Chat mit Dateiverarbeitung und Python. Lade das geprüfte ZIP hoch und kopiere diesen Auftrag.</p>
+<blockquote>Entpacke das ZIP und lies ANLEITUNG.md und SPRACHREGELN.md vollständig. Bearbeite den gesamten Auftrag gemäss beiden Dateien. Setze bei einem Zwischenstand gemäss WEITER.txt fort. Prüfe die Rückgabe mit dem mitgelieferten Python-Programm und liefere Ergebnis.zip. Falls ein Chatwechsel nötig ist, liefere Zwischenstand.zip mit dem nächsten Arbeitsschritt.</blockquote>
+</details>
 {% if frozen %}
 <form class="panel" method="post" enctype="multipart/form-data">
 <input type="hidden" name="csrf" value="{{session.csrf}}">

@@ -286,6 +286,14 @@ class AnalysisTests(unittest.TestCase):
                     for secret in ['Office','A-T-','mail@example.org','Kadertyp']:
                         self.assertNotIn(secret,content)
             archive.extractall(folder)
+        frozen = self.client.get(job_url)
+        self.assertIn('SPRACHREGELN.md', frozen.text)
+        revision = re.search('name="revision" value="(.*?)"',frozen.text)[1]
+        again = self.client.post(job_url,data=dict(csrf=self.csrf,action='download',revision=revision))
+        self.assertEqual(again.status_code,200)
+        with ZipFile(BytesIO(again.data)) as archive:
+            self.assertEqual(archive.read('auftrag.json'),(folder/'auftrag.json').read_bytes())
+            self.assertIn('SPRACHREGELN.md',archive.namelist())
         def run(*args):
             subprocess.run([sys.executable,'pruefen.py',*args],cwd=folder,check=True,capture_output=True)
         run('zwischenstand','--weiter','Teil 2')

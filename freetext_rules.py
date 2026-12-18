@@ -163,37 +163,115 @@ def encode(data):
     return json.dumps(data, ensure_ascii=False, sort_keys=True, allow_nan=False, indent=2).encode()
 
 
+def case_file(name, members, data, manifest):
+    """Show only evidence admitted for this case, including person overlap."""
+    target = name.split('/')[1]
+    title = manifest['fragen'][target] if target in manifest['fragen'] else data['themen'][target]['titel']
+    rows = {}
+    for key, refs in members.items():
+        statement = data['aussagen'][key]
+        ids = sorted(people(refs, manifest['quellen']))
+        sub = statement['unterthema']
+        rows[key] = dict(text=statement['text'], art=statement['art'],
+                         unterthema=data['themen'][sub]['titel'] if sub else '',
+                         fuehrung=statement['fuehrung'], personen=len(ids),
+                         personen_ids=ids, quellen=sorted(refs))
+    return dict(fall=name, ziel=title, aussagen=rows)
+
+
+def write_cases(directory, pending, cases, data, manifest):
+    directory.mkdir(exist_ok=True)
+    # Retire only files from the last open-case index. Never remove
+    # analysis entries or notes from the separate arbeit/ directory.
+    index = directory / 'offen.json'
+    old = read_json(index.read_bytes()) if index.is_file() else []
+    check(type(old) is list, 'Ungültige Fallliste. Berechneten Ordner faelle neu anlegen.')
+    for i, name in enumerate(old, 1):
+        path = directory / f'Fall_{i:04}.json'
+        if i > len(pending) and path.is_file() and not path.is_symlink():
+            previous = read_json(path.read_bytes())
+            if type(previous) is dict and previous.get('fall') == name:
+                path.unlink()
+    for i, name in enumerate(pending, 1):
+        payload = case_file(name, cases[tuple(name.split('/'))], data, manifest)
+        (directory / f'Fall_{i:04}.json').write_bytes(encode(payload))
+    index.write_bytes(encode(pending))
+
+
+def review_hints(data, manifest, cases):
+    """Advisory only. A text match is neither an error nor a clearance."""
+    patterns = [
+        (r'ß', 'Schweizer Schreibweise prüfen.'),
+        (r'\b(ich|mein|meine|meiner|meinen|mir|mich)\b|[«»„“”"]',
+         'Ich-Stimme oder wörtliches Zitat prüfen.'),
+        (r'aus sicht einer rückmeldung|wird geäussert|wird geäußert|es wird gewünscht|wir empfehlen',
+         'Umständliche Formulierung oder eigene Empfehlung prüfen.'),
+        (r'\b(viele|einige|vereinzelt|mehrheitlich|mehrheit|die meisten|alle befragten)\b',
+         'Ist die Häufigkeit belegt?'),
+        (r'\b(deshalb|daher|dadurch|deswegen|infolgedessen)\b',
+         'Belegen die Quellen den Zusammenhang?'),
+    ]
+    amount = re.compile(r'\b(?:\d+|ein(?:e|er|em|en)?|zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn|weitere)\s+'
+                        r'(?:person(?:en)?|mitarbeitende[nr]?|befragte[nr]?|teilnehmende[nr]?|rückmeldung(?:en)?|antwort(?:en)?)\b', re.I)
+    hints = []
+    seen = {}
+
+    def examine(location, text, refs=None):
+        notes = [note for pattern,note in patterns if re.search(pattern, text, re.I)]
+        entry = dict(stelle=location, hinweise=notes)
+        if amount.search(text):
+            if refs is None:
+                notes.append('Anzahl der Befragten aus der Aussage entfernen. Inhaltliche Zahlen erhalten.')
+            else:
+                entry['personen_hinter_verweisen'] = len(people(refs,manifest['quellen']))
+                notes.append('Personenzahl und vollständige Deckung prüfen. Die Belegzahl allein genügt nicht.')
+        if refs is None:
+            key = ' '.join(text.casefold().split()).rstrip('.')
+            if key in seen:
+                notes.append('Gleicher Wortlaut wie ' + seen[key] + '. Bedeutung und Zuordnung vergleichen.')
+            seen.setdefault(key,location)
+        if notes:
+            hints.append(entry)
+
+    for key, statement in data['aussagen'].items():
+        examine('aussagen/'+key,statement['text'])
+    for name, summary in data['zusammenfassungen'].items():
+        members = cases[tuple(name.split('/'))]
+        for i, thought in enumerate(summary['gedanken'],1):
+            refs = {ref for sid in thought['aussagen'] for ref in members[sid]}
+            examine(f'{name} · Gedanke {i}',thought['text'],refs)
+    return hints
+
+
 def main():
     import argparse
     parser = argparse.ArgumentParser()
-    parser.add_argument('aktion', choices=['faelle','zwischenstand','abschliessen'])
+    parser.add_argument('aktion', choices=['faelle','kontrollieren','zwischenstand','abschliessen'])
     parser.add_argument('--weiter')
     args = parser.parse_args()
     folder = Path(__file__).resolve().parent
     if args.aktion == 'zwischenstand':
         check(args.weiter and args.weiter.strip(), 'Nächste Aufgabe mit --weiter angeben.')
         with ZipFile(folder / 'Zwischenstand.zip', 'w', ZIP_DEFLATED) as archive:
-            for pattern in ('*.json','*.md','pruefen.py','pakete/*.json','arbeit/*.json','faelle/*.json'):
+            # Recreate derived lists on resume. Never include unrelated files from the working folder.
+            for pattern in ('auftrag.json','analyse.json','ANLEITUNG.md','SPRACHREGELN.md',
+                            'pruefen.py','pakete/Teil_*.json','arbeit/*.json'):
                 for path in folder.glob(pattern):
-                    if path.is_file() and not path.is_symlink():
+                    if path.is_file() and not path.is_symlink() and not path.parent.is_symlink():
                         archive.write(path, path.relative_to(folder))
             archive.writestr('WEITER.txt', args.weiter)
         return
     data = read_json((folder / 'analyse.json').read_bytes())
     manifest = read_json((folder / 'auftrag.json').read_bytes())
-    totals, pending = verify(data, manifest, args.aktion == 'abschliessen')
+    totals, pending = verify(data, manifest, args.aktion != 'faelle')
     if args.aktion == 'faelle':
-        directory = folder / 'faelle'
-        directory.mkdir(exist_ok=True)
-        (directory / 'offen.json').write_bytes(encode(pending))
-        for i, name in enumerate(pending, 1):
-            items = totals[name]['aussagen']
-            rows = {k: dict(text=data['aussagen'][k]['text'], art=data['aussagen'][k]['art'],
-                            personen=n) for k,n in items.items()}
-            target = name.split('/')[1]
-            title = manifest['fragen'].get(target) or data['themen'][target]['titel']
-            (directory / f'Fall_{i:04}.json').write_bytes(encode(dict(fall=name, ziel=title, aussagen=rows)))
+        cases = project(data, manifest['quellen'])
+        write_cases(folder / 'faelle', pending, cases, data, manifest)
         print(len(pending), 'offene Zusammenfassungen')
+    elif args.aktion == 'kontrollieren':
+        hints = review_hints(data, manifest, project(data, manifest['quellen']))
+        (folder / 'kontrolle.json').write_bytes(encode(hints))
+        print(len(hints), 'Fundstellen in kontrolle.json. Inhalt und Sprache selbst prüfen.')
     else:
         with ZipFile(folder / 'Ergebnis.zip', 'w', ZIP_DEFLATED) as archive:
             archive.writestr('analyse.json', encode(data))

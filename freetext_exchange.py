@@ -50,6 +50,7 @@ def export(snapshot, size='standard'):
         archive.writestr('analyse.json', rules.encode(data))
         archive.write(Path(__file__).with_name('freetext_rules.py'), 'pruefen.py')
         archive.write(Path(__file__).with_name('FREITEXT_AUFTRAG.md'), 'ANLEITUNG.md')
+        archive.write(Path(__file__).with_name('FREITEXT_SPRACHE.md'), 'SPRACHREGELN.md')
         for index, (question, items) in enumerate(batches(inputs, size), 1):
             records = {i['id']: dict(text=i['export_text'],
                                      frage=snapshot['sources'][i['id']]['wording']) for i in items}
