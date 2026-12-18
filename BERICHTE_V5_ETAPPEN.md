@@ -307,3 +307,25 @@ gelöscht. Der alte PNG-ZIP-Endpunkt leitet auf die Vorschau um.
 - Der automatisierte Browserlauf war weiterhin durch das fehlende
   Chromium-Programm blockiert. Die visuelle Bestätigung durch den
   Anwender ersetzt nicht die automatisierte Browserprüfung.
+
+### Erneute Freigabe nach einer Änderung der Organisationsgrundlage (Studio)
+
+Wenn ein bereits importierter Auftrag wegen einer veränderten OE-Grundlage
+veraltet ist, prüft das Studio, ob die bisherigen Analysegrundlagen vollständig
+gleich geblieben sind: Rohantworten und Fragekontext, zulässige Quellen,
+pseudonyme Personen- und Fragezuordnungen, Berichtseinheiten, Herkunft und
+Zulässigkeit jeder einzelnen Quelle je Einheit. Eine Änderung ausschliesslich
+der Teilnehmendenzahl ohne Auswirkungen auf diese Grundlage ist zulässig.
+
+Nur in diesem Fall wird im alten Auftrag **Auswertung erneut prüfen**
+angeboten. Die Überprüfung findet unter einer Schreibtransaktion erneut statt;
+die ursprünglichen Importdaten, Referenzen und HR-Korrekturen bleiben bestehen.
+Eine alte Freigabe dieses Auftrags wird aufgehoben, die Änderung protokolliert
+und die Prüfübersicht geöffnet. Die Auswertung muss aktiv erneut freigegeben
+werden, bevor ihre Daten wieder in Berichte einfliessen. Ändert sich eine
+freitextrelevante Zuordnung oder eine Antwort, ist ein neuer Gesamtauftrag
+erforderlich. Bereits erzeugte Berichtsdateien bleiben unverändert.
+
+AFM-Praxistest auf separater Kopie: 7/7 Berichtseinheiten nach erneuter
+Freigabe verfügbar; V5-Amtsbericht enthält 13 Freitextfälle. Originaldatenbank
+unverändert.

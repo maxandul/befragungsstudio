@@ -2,11 +2,17 @@
 {% block content %}
 <p><a href="{{url_for('freitext',pid=p.id,focus_wave=job.wave)}}">← Zur Welle</a></p>
 <h2>{{job.wave}} · KI-Auftrag vom {{job.created}}</h2>
-{% if stale %}<p class="notice">Die Grundlage hat sich geändert. Dieser Auftrag ist veraltet.</p>{% endif %}
+{% if stale %}<p class="notice">Die Grundlage hat sich geändert. Dieser Auftrag ist veraltet.</p>
+{% if reusable %}
+<section class="panel"><h3>Bestehende Auswertung weiterverwenden</h3>
+<p>Textantworten, zulässige Berichtseinheiten und Herkunftszuordnungen sind unverändert. Eine erneute KI-Analyse ist nicht nötig. Alle bisherigen HR-Korrekturen bleiben erhalten. Die Auswertung muss anschliessend erneut freigegeben werden.</p>
+<form method="post"><input type="hidden" name="csrf" value="{{session.csrf}}"><input type="hidden" name="revision" value="{{revision}}"><button name="action" value="revalidate">Auswertung erneut prüfen</button></form></section>
+{% else %}<p>Die bisherige Auswertung kann nicht erneut freigegeben werden. <a href="{{url_for('freitext',pid=p.id,focus_wave=job.wave)}}">Neuen Gesamtauftrag vorbereiten</a>.</p>{% endif %}
+{% endif %}
 {% if versions %}<section class="panel"><h3>Importierte Auswertungen</h3>
-{% for v in versions %}<p>{{v.created}} · {{v.statements}} Aussagen · {{v.summaries}} Zusammenfassungen · {{v.pending}} offene Entscheidungen · {{'Aktiv' if v.state=='approved' else 'Archiviert' if v.state=='archived' else 'In Prüfung'}}
+{% for v in versions %}<p>{{v.created}} · {{v.statements}} Aussagen · {{v.summaries}} Zusammenfassungen · {{v.pending}} offene Entscheidungen · {{('Früher freigegeben · veraltet' if stale else 'Aktiv') if v.state=='approved' else 'Archiviert' if v.state=='archived' else 'In Prüfung'}}
 {% if not stale %}<a class="button secondary small" href="{{url_for('freitext_review',pid=p.id,jid=job.id,vid=v.id)}}">Prüfübersicht öffnen</a>{% endif %}</p>{% endfor %}
-<p>Öffne die Prüfübersicht, um die Auswertung zu prüfen und freizugeben.</p></section>{% endif %}
+{% if not stale %}<p>Öffne die Prüfübersicht, um die Auswertung zu prüfen und freizugeben.</p>{% endif %}</section>{% endif %}
 {% if not stale %}
 <form class="panel" method="post" action="{{request.path}}?page={{page}}">
 <input type="hidden" name="csrf" value="{{session.csrf}}"><input type="hidden" name="revision" value="{{revision}}">

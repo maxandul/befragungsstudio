@@ -10,6 +10,7 @@ from freetext_output import bundles as wave_bundles, for_report, active_review
 from text_analysis import digest, redact
 from wave_analysis import BATCH_SIZES, batch_limits
 from freetext_review_routes import register as register_review
+from freetext_revalidation import equivalent, revalidate
 
 
 def register(app, db, project, missing):
@@ -65,10 +66,12 @@ def register(app, db, project, missing):
                 group['ready'] = {active.local[k] for k in active.ready} if active else set()
                 group['held'] = {active.local[k] for k in active.held} if active else set()
                 group['usable'] = sum(bool(item['allowed']) for item in group['sources'])
-                group['jobs'] = c.execute('''SELECT j.id, j.created, j.content_hash, j.scope_hash,
+                group['jobs'] = c.execute('''SELECT j.id, j.created, j.format, j.content_hash, j.scope_hash, j.snapshot,
                         COUNT(v.id) AS versions FROM ft_jobs j LEFT JOIN ft_versions v ON v.job=j.id
                         WHERE j.project=? AND j.wave=? AND j.office=? GROUP BY j.id ORDER BY j.rowid DESC''',
                         (pid,wave,office)).fetchall()
+                group['reusable'] = {j['id'] for j in group['jobs'] if j['versions'] and
+                                     equivalent(j,group,json.loads(j['snapshot']))}
                 for scope, report in group['reports'].items():
                     report['usable'] = sum(scope in item['allowed'] for item in group['sources'])
         return render_template('freitext.html', p=p, waves=waves, wave=wave, groups=groups,
@@ -93,9 +96,15 @@ def register(app, db, project, missing):
                 abort(404)
             current = items[(page-1)*50:page*50]
             if request.method == 'POST':
+                action = request.form.get('action')
+                if action == 'revalidate':
+                    if version != request.form.get('revision'):
+                        raise ValueError('Der Auftrag wurde inzwischen geändert. Bitte neu laden.')
+                    target = revalidate(c,job,group,snapshot)
+                    flash('Grundlage erneut geprüft. Alle bisherigen Korrekturen sind erhalten. Bitte die Auswertung erneut freigeben.')
+                    return redirect(url_for('freitext_review',pid=pid,jid=jid,vid=target),code=303)
                 if stale:
                     raise ValueError('Veraltete Zuordnung. Bitte den Auftrag neu vorbereiten.')
-                action = request.form.get('action')
                 if action == 'import' and snapshot['frozen']:
                     upload = request.files.get('file')
                     if not upload:
@@ -132,4 +141,5 @@ def register(app, db, project, missing):
                    FROM ft_versions v WHERE v.job=? ORDER BY v.rowid DESC''',(jid,)).fetchall()
         return render_template('freitext_job.html',p=p,job=job,stale=stale,versions=versions,
                                page=page,pages=pages,current=current,revision=version,total=len(items),
+                               reusable=bool(versions) and equivalent(job,group,snapshot),
                                frozen=snapshot['frozen'],tab='texts')
