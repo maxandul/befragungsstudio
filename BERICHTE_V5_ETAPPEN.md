@@ -134,3 +134,46 @@ Die Gestaltungsreferenz und reale Daten bleiben ausserhalb des öffentlichen Rep
   ausführbar; Filterlogik und Pagination in Node, HTML-Struktur und fachliche
   Datenparität in Python getestet. B&V-Belastungstest mit der späteren
   AFA-Freigabe und Arbeitskopien-/Präsentationsexport stehen noch aus.
+
+## Etappe 5 – umgesetzt
+
+- «Speichern» erstellt eine eigenständige Offline-Arbeitskopie mit dem
+  vollständigen bereits freigegebenen Bericht. Das lokale Zustandsobjekt
+  hält die gewählte Ansicht, Übersichtsspalten, Wellenfenster, Metrik,
+  Vergleiche, Intervalle, Legenden, Freitextfilter, Seitennummer und
+  Vormerkungen sowie Folien und deren Reihenfolge. Die Wiederherstellung
+  erfolgt nur im jeweiligen Dokument, nicht zwischen Berichtsgenerationen.
+  Der App-Rücklink, automatische ZIP-Erstellung und dynamisch aufgebaute
+  Vorschau-/Verzeichnis-DOM-Inhalte werden aus der Arbeitskopie entfernt.
+- Der Folieneditor übernimmt Inhalte über Plus-Schaltflächen aus Bericht,
+  Freitextzusammenfassung und quantitativen Karten oder aus einem
+  durchsuchbaren Katalog. Vorgemerkte Aussagen können auf die aktuelle
+  Folie übernommen werden. Folien und Bausteine lassen sich kombinieren,
+  umordnen und entfernen; eigene Titel/Texte bleiben bearbeitbar.
+- Je Folie Metrik, letztes Jahr bzw. letzte Welle, Fensterlänge (1–6),
+  Konfidenzintervalle und optionale Vergleichsreihen festlegen. Der
+  aktuelle OE-Vergleich bleibt an die Bezugswelle des Berichts gebunden.
+  Die Präsentation verwendet eigenständige SVG-Verläufe, Balken und
+  Tabellen auf Basis der bereits freigegebenen Kennzahlen; die bisherigen
+  interaktiven Chart.js-/PNG-Wege im Bericht bleiben bestehen. Die
+  Folienvorschau benutzt denselben Renderer wie der Export. Lange oder
+  dicht kombinierte Folien sind scrollbar; eine automatische
+  Seitenteilung erfolgt nicht.
+- Die exportierte HTML-Präsentation entsteht ausschliesslich aus einer
+  expliziten Projektion der ausgewählten Bausteine. Kein Berichtspayload,
+  kein Aussagenverzeichnis/Suchindex und keine Quellverweise aus
+  freigegebenen Zusammenfassungen werden eingebettet. Freitextaussagen
+  enthalten nur den ausgewählten Wortlaut, Frage-/Themenbezug und
+  vorhandene zulässige Metadaten. Alle Textdaten sind HTML-escaped.
+  Navigation per Dropdown, Pfeiltasten und Vollbild; Dateinamen basieren
+  auf dem Berichtsnamen mit Suffix Arbeitskopie bzw. Praesentation.
+- 167 Tests erfolgreich (inkl. synthetische Canaries in nicht ausgewählten
+  Aussagen, Beispielen, Zusammenfassungen und quantitativen Karten,
+  verschiedene Wellenfenster/Intervalle, sichere Textserialisierung,
+  Wiederherstellung der Layoutfenster). Lokal HTML-Erzeugung AFM/AFA
+  sowie selected-only Präsentation aus einem echten freigegebenen
+  AFM-Zusammenfassungsabschnitt und quantitativer Karte geprüft.
+  Keine realen Inhalte versioniert. Lokales Chromium fehlt weiterhin.
+  Tatsächlicher Offline-Download, erneutes Öffnen der Arbeitskopie,
+  Editor-Bedienung, Vollbild und visuelle Abnahme von Folien stehen
+  daher noch in Etappe 6 aus.

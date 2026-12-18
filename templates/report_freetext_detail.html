@@ -26,7 +26,7 @@
       <h4>Zusammenfassung</h4>
       <p class="v5-note">Bezieht sich auf alle {{fall.anzahl}} Aussagen, unabhängig von der gewählten Filterung.</p>
       {% for gedanke in fall.gedanken %}
-        <div class="ft-thought"><p class="ft-body">{{gedanke.text}}</p>
+        <div class="ft-thought"><p class="ft-body">{{gedanke.text}}</p><button type="button" data-slide-add="thought:{{fall.id}}:{{loop.index0}}">+ Abschnitt auf Folie</button>
         <details><summary>Zugehörige Aussagen ({{gedanke.aussagen|length}})</summary>
           <ul>{% for id in gedanke.aussagen %}<li><a href="#freitext-{{fall.id}}-{{id}}" data-ft-reveal>{{(fall.aussagen|selectattr('id','equalto',id)|first).text}}</a></li>{% endfor %}</ul>
         </details></div>

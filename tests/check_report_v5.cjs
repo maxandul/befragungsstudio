@@ -36,3 +36,9 @@ location.hash='#q1';win.events.hashchange();assert.equal(detail.hidden,false);as
 assert.equal(question.scrolled,true);
 win.events.beforeprint();assert.equal(overview.hidden,false);assert.equal(detail.hidden,false);
 win.events.afterprint();assert.equal(overview.hidden,true);assert.equal(detail.hidden,false);
+
+const saved=JSON.parse(JSON.stringify(win.reportLayoutState()));
+values['detail-latest'].events.click();
+win.restoreReportLayout(saved);
+assert.deepEqual(range('detail'),['W1','W2','W3','W4','W5','W6']);
+assert.equal(detail.hidden,false);

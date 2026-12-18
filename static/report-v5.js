@@ -89,6 +89,19 @@
     }
     updateWindow(key,false);
   }
+  window.reportLayoutState=()=>({page,starts:{...starts},columns:Object.fromEntries([...document.querySelectorAll('[data-overview-toggle]')].map(e=>[e.dataset.overviewToggle,e.checked]))});
+  window.restoreReportLayout=state=>{
+    for(const key of Object.keys(limits)){
+      if(Number.isInteger(state.starts?.[key]))starts[key]=state.starts[key];
+      updateWindow(key);
+    }
+    document.querySelectorAll('[data-overview-toggle]').forEach(e=>{
+      if(typeof state.columns?.[e.dataset.overviewToggle]==='boolean'){
+        e.checked=state.columns[e.dataset.overviewToggle];e.dispatchEvent(new Event('change'));
+      }
+    });
+    if(state.page==='detail'||state.page==='overview')switchPage(state.page);
+  };
   let participationWasOpen=false;
   window.addEventListener('beforeprint',()=>{Object.values(pages).forEach(el=>el.hidden=false);const d=document.querySelector('#participation details');if(d){participationWasOpen=d.open;d.open=true;}});
   window.addEventListener('afterprint',()=>{const d=document.querySelector('#participation details');if(d)d.open=participationWasOpen;switchPage(page);});

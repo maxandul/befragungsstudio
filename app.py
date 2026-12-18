@@ -998,7 +998,8 @@ def create_app(instance=None):
         chart_renderer=(ROOT/'static/report-charts.js').read_text(encoding='utf-8')
         payload=dict(project=ctx['p']['name'],unit=ctx['display_unit'],
                      focus_wave=ctx['focus_wave'],cards=cards,overviews=overviews,
-                     selected=ctx['selected'],reference_wave=ctx['reference_wave'])
+                     selected=ctx['selected'],reference_wave=ctx['reference_wave'],
+                     filename=selection.filename(ctx['display_unit']))
         html=render_template('report.html',**ctx,report_icon=report_icon,cards=cards,chart_library=chart_library,
                              chart_renderer=chart_renderer,chart_payload=payload,freitext=freitext,
                              overview_models=overview_models,
@@ -1006,6 +1007,8 @@ def create_app(instance=None):
                              layout_script=(ROOT/'static/report-v5.js').read_text(encoding='utf-8'),
                              freetext_css=(ROOT/'static/report-freetext.css').read_text(encoding='utf-8'),
                              freetext_script=(ROOT/'static/report-freetext.js').read_text(encoding='utf-8'),
+                             slides_css=(ROOT/'static/report-slides.css').read_text(encoding='utf-8'),
+                             slides_script=(ROOT/'static/report-slides.js').read_text(encoding='utf-8'),
                              auto_zip=request.args.get('zip')=='1',themes=themes,overviews=overviews,
                              standalone=bool(request.args.get('download')),
                              app_url=request.url_root.rstrip('/')+url_for('view_results',pid=pid)+'?'+request.query_string.decode())

@@ -44,10 +44,11 @@ blockquote{margin:16px 0;padding:12px 20px;border-left:4px solid #0070b4;backgro
  .methodology details{display:none}.hint{padding:3mm}.report-header .hint{background:#fff}
 }
 {{layout_css|safe}}
+{{slides_css|safe}}
 {% if freitext and freitext.faelle %}{{freetext_css|safe}}{% endif %}
 </style></head>
-<body data-profile="{{profile}}" data-print-mode="{{print_mode}}" data-auto-zip="{{'true' if auto_zip else 'false'}}"><main>{% if not standalone %}<p class="downloads"><a href="{{app_url}}">← Zur App</a></p>{% endif %}
-<nav class="v5-navigation" aria-label="Berichtsansicht"><strong>{{display_unit}}</strong><a href="#overview-page" data-page="overview" aria-current="page">Überblick</a><a href="#detail-page" data-page="detail">Vertiefung</a><span class="v5-nav-spacer"></span><a href="#view-options">Ansicht</a><a href="#reading-help">Lesehilfe</a></nav>
+<body data-profile="{{profile}}" data-print-mode="{{print_mode}}" data-auto-zip="{{'true' if auto_zip else 'false'}}"><main>{% if not standalone %}<p id="report-app-back" class="downloads"><a href="{{app_url}}">← Zur App</a></p>{% endif %}
+<nav class="v5-navigation" aria-label="Berichtsansicht"><strong>{{display_unit}}</strong><a href="#overview-page" data-page="overview" aria-current="page">Überblick</a><a href="#detail-page" data-page="detail">Vertiefung</a><span class="v5-nav-spacer"></span><a href="#view-options">Ansicht</a><button type="button" id="report-save">Speichern</button><a href="#slides">Folien</a><a href="#reading-help">Lesehilfe</a></nav>
 <header class="report-header"><h1>{{p.name}}</h1><h2>{{display_unit}}</h2>{% if focus_wave %}<p><strong>Bericht zur Welle {{focus_wave}}</strong> ·</p>{% else %}<p>Gesamtauswertung</p>{% endif %}<p>Vergleichswellen: {{selected|join(' · ')}}</p>
 </header>
 <div class="downloads"><button id="report-print" type="button" disabled onclick="window.print()">Drucken / als PDF speichern</button><button id="all-charts" class="primary" type="button">Alle Charts als PNG-ZIP herunterladen</button><p id="export-status" class="status" role="status">Charts werden geladen …</p></div>
@@ -68,10 +69,10 @@ blockquote{margin:16px 0;padding:12px 20px;border-left:4px solid #0070b4;backgro
 {% set reference_rate=rates|selectattr('wave','equalto',reference_wave)|first %}
 {% if reference_rate %}<div class="v5-stats"><div><strong>{{participation.count(reference_rate,minimum)}}</strong><small>Teilnehmende</small></div><div><strong>{{participation.invited(reference_rate)}}</strong><small>Eingeladene</small></div><div><strong>{{participation.rate(reference_rate,minimum)}}</strong><small>Rücklauf</small></div></div>{% endif %}
 {% if child_rates %}<p class="v5-note"><a href="#participation-units">Rücklauf nach Einheit ›</a></p>{% endif %}
-<section class="report-section v5-participation" id="participation"><details><summary>Teilnahme und Rücklauf{% if child_rates %} nach Einheit{% endif %}</summary><div class="table-wrap"><table><tr><th>Welle</th><th>Teilnehmende</th><th>Eingeladen</th><th>Rücklauf</th></tr>
+<section class="report-section v5-participation" id="participation"><details><summary>Teilnahme und Rücklauf{% if child_rates %} nach Einheit{% endif %}</summary><button type="button" data-slide-add="participation:0">+ Rücklauf auf Folie</button><div class="table-wrap"><table><tr><th>Welle</th><th>Teilnehmende</th><th>Eingeladen</th><th>Rücklauf</th></tr>
 {% for r in rates %}<tr><td>{{r.wave}}</td><td>{{participation.count(r,minimum)}}</td><td>{{participation.invited(r)}}</td><td>{{participation.rate(r,minimum)}}</td></tr>{% endfor %}</table></div>
 {% if child_rates %}
-<h3 id="participation-units">Direktunterstellte Einheiten{% if leadership_rate %} und Führungsteam{% endif %} · {{reference_wave}}</h3>
+<button type="button" data-slide-add="participation:1">+ Einheiten auf Folie</button><h3 id="participation-units">Direktunterstellte Einheiten{% if leadership_rate %} und Führungsteam{% endif %} · {{reference_wave}}</h3>
 <div class="table-wrap"><table>
 <tr><th>Einheit</th><th>Teilnehmende</th><th>Eingeladen</th><th>Rücklauf</th></tr>
 {% for r in child_rates %}
@@ -80,7 +81,7 @@ blockquote{margin:16px 0;padding:12px 20px;border-left:4px solid #0070b4;backgro
 </table></div>
 <p class="hint"><small>«Unter {{minimum}}» bezeichnet eine kleine Gruppe. «Nicht ausgewiesen» bedeutet, dass eine Angabe zum Schutz kleiner Gruppen unterdrückt wird. Ein Strich bedeutet, dass keine Angabe verfügbar ist.</small></p>
 {% endif %}
-</details></section>{% if notes.get('Erkenntnisse auf einen Blick') %}<section class="report-section" id="key-findings"><h2>Erkenntnisse auf einen Blick</h2><p style="white-space:pre-line">{{notes['Erkenntnisse auf einen Blick']}}</p></section>{% endif %}
+</details></section>{% if notes.get('Erkenntnisse auf einen Blick') %}<section class="report-section" id="key-findings"><h2>Erkenntnisse auf einen Blick</h2><button type="button" data-slide-add="note:key-findings">+ Auf Folie</button><p style="white-space:pre-line">{{notes['Erkenntnisse auf einen Blick']}}</p></section>{% endif %}
 {% include 'report_overview.html' %}
 {% include 'report_freetext.html' %}
 </div>
@@ -91,31 +92,33 @@ blockquote{margin:16px 0;padding:12px 20px;border-left:4px solid #0070b4;backgro
 {% set theme_overviews=overviews|selectattr('theme','equalto',theme)|list %}{% for overview in theme_overviews %}{% set oi=overviews.index(overview) %}
 <div class="overview"><h3>{% if overview.title %}{{overview.title}}{% else %}Themenübersicht{% endif %}{% if overview.parts>1 %} · Teil {{overview.part}}/{{overview.parts}}{% endif %}</h3>
 
-<h4>Entwicklung der ausgewählten OE ({{display_unit}})</h4><div class="overview-chart" style="height:{{180+overview.indices|length*100}}px"><canvas id="overview-history-{{oi}}" role="img" aria-label="{{theme}}: Zeitvergleich"></canvas></div>
+<button type="button" data-slide-add="theme:{{oi}}">+ Themenüberblick</button><button type="button" data-slide-add="theme-history:{{oi}}">+ Themenverlauf</button><h4>Entwicklung der ausgewählten OE ({{display_unit}})</h4><div class="overview-chart" style="height:{{180+overview.indices|length*100}}px"><canvas id="overview-history-{{oi}}" role="img" aria-label="{{theme}}: Zeitvergleich"></canvas></div>
 <div class="downloads"><button type="button" data-topic="{{oi}}" data-topic-view="history">Themenverlauf als PNG</button></div>
-{% if child_results or comparisons %}<h4>Aktueller OE-Vergleich · {{reference_wave}}</h4><div class="overview-chart" style="height:{{180+overview.indices|length*100}}px"><canvas id="overview-children-{{oi}}" role="img" aria-label="{{theme}}: aktueller OE-Vergleich"></canvas></div><div class="downloads"><button type="button" data-topic="{{oi}}" data-topic-view="children">Themenvergleich als PNG</button></div>{% endif %}
+{% if child_results or comparisons %}<button type="button" data-slide-add="theme-oe:{{oi}}">+ Themenvergleich</button><h4>Aktueller OE-Vergleich · {{reference_wave}}</h4><div class="overview-chart" style="height:{{180+overview.indices|length*100}}px"><canvas id="overview-children-{{oi}}" role="img" aria-label="{{theme}}: aktueller OE-Vergleich"></canvas></div><div class="downloads"><button type="button" data-topic="{{oi}}" data-topic-view="children">Themenvergleich als PNG</button></div>{% endif %}
 </div>
 {% endfor %}
 {% if theme_cards %}<details class="question-details"{% if not theme_overviews or (profile=='oe' and explicit_profile) %} open{% endif %}><summary>Einzelfragen und Details · {{theme_cards|length}} Fragen</summary>
 <div class="topic-grid">{% for card in theme_cards %}{% set card_index=card.index %}<article data-question-type="{{card.rows[0].type}}" id="q{{card_index+1}}"{% if card.rows[0].type!='scale' and card.rows[-1].counts|length>6 %} style="grid-column:1/-1"{% endif %}><h3>{{card.label}}</h3>{% if card.wording!=card.label %}<p>{{card.wording}}</p>{% endif %}
 {% set current=overview_models[card.index].current %}
 {% if current and current.type=='scale' %}<div class="v5-question-stats"><strong>{{'%.1f'|format(current.top2)}} % Zustimmung</strong><span>Ø {{'%.2f'|format(current.mean)}}</span><span>n = {{current.n}}</span></div>{% elif not current %}<p class="v5-note">Kein ausweisbares Ergebnis in der Bezugswelle {{reference_wave}}.</p>{% endif %}
-<div class="chart-container"{% if card.rows[0].type!='scale' %} style="height:{{160+(card.rows[-1].counts|length)*50}}px"{% endif %}><canvas id="chart-{{card_index}}" role="img" aria-label="{{card.wording}}"></canvas></div>
+<button type="button" data-slide-add="q:{{card_index}}">+ Auf Folie</button><div class="chart-container"{% if card.rows[0].type!='scale' %} style="height:{{160+(card.rows[-1].counts|length)*50}}px"{% endif %}><canvas id="chart-{{card_index}}" role="img" aria-label="{{card.wording}}"></canvas></div>
 {% if freitext and freitext.faelle %}{% for fall in freitext.faelle if fall.skalenkarte == 'q' ~ (card_index+1) %}<p><a href="#freitext-{{fall.id}}">{{fall.titel}} · Freitext</a></p>{% endfor %}{% endif %}
 <p><small>Enthaltungen: {% for r in card.rows %}{{r.wave}}: {{r.abstentions}}{{' · ' if not loop.last}}{% endfor %}{% if card.rows|selectattr('invalid')|list %}<br>Nicht zuordenbare Antworten (bitte Daten prüfen): {% for r in card.rows %}{{r.wave}}: {{r.invalid}}{{' · ' if not loop.last}}{% endfor %}{% endif %}</small></p>
-{% if card.children and card.rows[0].type=='scale' %}<h4>Direktunterstellte Einheiten{% if leadership %} und Führungsteam{% endif %} · {{reference_wave}}</h4><div class="chart-container child-chart"><canvas id="children-{{card_index}}" role="img" aria-label="Vergleich der direktunterstellten Einheiten{% if leadership %} und des Führungsteams{% endif %}: {{card.wording}}"></canvas></div>{% endif %}
+{% if card.children and card.rows[0].type=='scale' %}<button type="button" data-slide-add="oe:{{card_index}}">+ OE-Vergleich auf Folie</button><h4>Direktunterstellte Einheiten{% if leadership %} und Führungsteam{% endif %} · {{reference_wave}}</h4><div class="chart-container child-chart"><canvas id="children-{{card_index}}" role="img" aria-label="Vergleich der direktunterstellten Einheiten{% if leadership %} und des Führungsteams{% endif %}: {{card.wording}}"></canvas></div>{% endif %}
 <div class="downloads">PNG herunterladen:
 {% for layout,label in [('wide','Ganze Folie'),('half','Halbfolie'),('compact','Kompakt')] %}<button type="button" data-png="{{layout}}" data-index="{{card_index}}">{{label}}</button>{% endfor %}{% if card.children and card.rows[0].type=='scale' %}<button type="button" data-png="wide" data-index="{{card_index}}" data-view="children">OE-Vergleich</button>{% endif %}</div>
 {% if card.rows[0].type!='scale' and card.rows|length>1 %}<details class="v5-choice-history"><summary>Antwortoptionen nach Welle</summary>{% for r in card.rows|reverse %}<div data-choice-wave="{{r.wave}}"><h4>{{r.wave}} · n = {{r.n}}</h4><table><tr><th>Antwortoption</th><th>Anzahl</th><th>Anteil</th></tr>{% for name,count in r.counts|dictsort(by='value',reverse=true) %}<tr><td>{{name}}</td><td>{{count}}</td><td>{{'%.1f'|format(100*count/r.n)}} %</td></tr>{% endfor %}</table></div>{% endfor %}</details>{% endif %}
 <noscript>Für die Grafiken und PNG-Downloads aktiviere JavaScript.</noscript></article>{% endfor %}</div></details>{% endif %}</section>{% endfor %}
 {% include 'report_freetext_detail.html' %}
 </div>
-{% if notes.get('Nächste Schritte') %}<section class="report-section" id="next-steps"><h2>Nächste Schritte</h2><p style="white-space:pre-line">{{notes['Nächste Schritte']}}</p></section>{% endif %}
+{% if notes.get('Nächste Schritte') %}<section class="report-section" id="next-steps"><h2>Nächste Schritte</h2><button type="button" data-slide-add="note:next-steps">+ Auf Folie</button><p style="white-space:pre-line">{{notes['Nächste Schritte']}}</p></section>{% endif %}
 
+{% include 'report_slides.html' %}
 </main>
 <script id="chart-data" type="application/json">{{chart_payload|tojson}}</script>
 <script>{{chart_library|safe}}</script>
 <script>{{layout_script|safe}}</script>
 {% if freitext and freitext.faelle %}<script>{{freetext_script|safe}}</script>{% endif %}
 <script>{{chart_renderer|safe}}</script>
+<script>{{slides_script|safe}}</script>
 </body></html>

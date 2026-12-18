@@ -138,5 +138,21 @@
   byId('ft-next').addEventListener('click',()=>{page++;render();});
   // The stage 5 work-copy / slide composer can read the same document-local selection.
   window.reportFreetextSelection=()=>[...selected];
+  window.reportFreetextState=()=>({filters:controlsValue(),page,selected:[...selected],
+    cases:Object.fromEntries([...document.querySelectorAll('[data-ft-case]')].map(el=>[el.dataset.ftCase,el.querySelector('[data-ft-case-filter]').value]))});
+  window.restoreReportFreetext=state=>{
+    reset();selected.clear();
+    for(const k of state.selected||[])if(byKey.has(k))selected.add(k);
+    for(const [name,value] of Object.entries(state.filters||{})){
+      const el=controls[name];if(!el||typeof value!=='string')continue;
+      if(name==='search'||[...el.options].some(o=>o.value===value))el.value=value;
+    }
+    document.querySelectorAll('[data-ft-case]').forEach(el=>{
+      const filter=el.querySelector('[data-ft-case-filter]'),value=state.cases?.[el.dataset.ftCase]||'';
+      if([...filter.options].some(o=>o.value===value))filter.value=value;
+      caseFilter(el);
+    });
+    page=Number.isInteger(state.page)?state.page:0;render();
+  };
   render();reveal(location.hash);
 })();

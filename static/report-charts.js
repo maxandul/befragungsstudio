@@ -398,6 +398,23 @@
       canvas.parentElement.appendChild(img);canvas.parentElement.classList.add('print-chart-ready');printImages.push(img);
     });
   }
+  window.reportChartVisibility=()=>{
+    charts.forEach((_,key)=>rememberVisibility(key));
+    return [...visibility.entries()].map(([key,state])=>[key,[...state.entries()]]);
+  };
+  window.restoreReportChartVisibility=state=>{
+    if(!Array.isArray(state))return;
+    for(const [key,entries] of state){
+      if(!Array.isArray(entries))continue;
+      const map=new Map(entries.filter(e=>Array.isArray(e)&&typeof e[1]==='boolean'));
+      visibility.set(key,map);
+      const chart=charts.get(key);
+      chart?.data?.datasets?.forEach((ds,i)=>{
+        if(map.has(ds.id||ds.label))chart.setDatasetVisibility?.(i,map.get(ds.id||ds.label));
+      });
+      chart?.update?.();
+    }
+  };
   window.addEventListener?.('beforeprint',preparePrint);
   window.addEventListener?.('afterprint',finishPrint);
   async function start() {
