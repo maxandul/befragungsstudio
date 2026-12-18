@@ -1004,6 +1004,8 @@ def create_app(instance=None):
                              overview_models=overview_models,
                              layout_css=(ROOT/'static/report-v5.css').read_text(encoding='utf-8'),
                              layout_script=(ROOT/'static/report-v5.js').read_text(encoding='utf-8'),
+                             freetext_css=(ROOT/'static/report-freetext.css').read_text(encoding='utf-8'),
+                             freetext_script=(ROOT/'static/report-freetext.js').read_text(encoding='utf-8'),
                              auto_zip=request.args.get('zip')=='1',themes=themes,overviews=overviews,
                              standalone=bool(request.args.get('download')),
                              app_url=request.url_root.rstrip('/')+url_for('view_results',pid=pid)+'?'+request.query_string.decode())

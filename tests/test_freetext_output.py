@@ -292,4 +292,4 @@ class ScaleLinkTests(TestCase):
         page=self.client.get('/p/1/report?wave=W')
         self.assertEqual(page.status_code,200)
         self.assertIn('href="#q1">Zur Skalenfrage',page.text)
-        self.assertEqual(page.text.count('Zur Skalenfrage'),1)
+        self.assertEqual(page.text.count('href="#q1">Zur Skalenfrage'),2)

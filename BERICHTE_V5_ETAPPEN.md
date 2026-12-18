@@ -95,3 +95,42 @@ Die Gestaltungsreferenz und reale Daten bleiben ausserhalb des öffentlichen Rep
   IDs geprüft. Die visuelle Browserabnahme konnte nicht durchgeführt
   werden, da keine lauffähige Chromium-Installation verfügbar war.
   Layout, Diagrammgrössen und Druckdarstellung sind noch visuell zu prüfen.
+
+## Etappe 4 – umgesetzt
+
+- Unter dem quantitativen Überblick steht die kompakte Freitextübersicht
+  mit Verweisen zu Fragen, Themen, Skalenkarten und zum Aussagenverzeichnis.
+  Die Vertiefung zeigt die vollständige freigegebene Liste oder (gemäss
+  `ansicht`) die unveränderte Zusammenfassung, ihre separaten Beispiele und
+  je Abschnitt die zugehörigen Aussagen. Eigenständige Themen sind auch ohne
+  Skalenkarte erreichbar. Die alte Bündelung wird nicht wieder eingeführt.
+- Alle Aussagen bleiben über die lokale (Fall-ID, Aussage-ID) erreichbar.
+  Das Verzeichnis verwendet genau einen Datensatz je Aussage; Beispiele
+  und Gedankenverweise erhöhen die Verzeichniszahl nicht. Gemeinsame
+  Filter für Art, Frage, Thema, Unterthema, Herkunft, angesprochene
+  Führungsebene, Personenzahl und Folienvormerkung, Volltextsuche,
+  Sortierung und Seitenwechsel (20 Einträge). In der Fallliste kann die
+  Art gefiltert werden; die Zusammenfassung bleibt unverändert und
+  bezeichnet ausdrücklich ihren vollständigen Geltungsbereich.
+- Optionale Angaben werden ausschliesslich aus der öffentlichen Projektion
+  übernommen. Fehlende Personenzahlen werden bei Personenfiltern
+  ausgeschlossen und bei der Sortierung zuletzt eingeordnet.
+  Keine privaten IDs, zusätzlichen Datenquellen oder Hochrechnungen.
+  Bei leerer/fehlender Projektion werden auch Verzeichnis, Filter und
+  dessen JavaScript nicht ausgeliefert.
+- Folienvormerkungen sind bereits zwischen Beispielen, Listen und Verzeichnis
+  synchronisiert und filterbar; Speichern, Wiederöffnen, Folienkombination
+  und eigenständiger Präsentationsexport bleiben Etappe 5.
+- 165 automatisierte Tests erfolgreich. Die neue Berichtsausgabe wurde
+  lokal gegen die tatsächliche interne AFM-Vorschau geprüft: vier befüllte
+  und zwei gültig leere Einheiten, 25 Fälle und insgesamt 346 Aussagen
+  über die vier Berichte (keine amtweite Gesamtzahl, da sich Einheiten
+  überlappen können). Alle gelieferten Felder stimmten nach Abzug der lokalen
+  Skalenkartenreferenz überein; eindeutige IDs, Sprungziele und einmalige
+  Verzeichniseinträge geprüft. AFA: keine Freitextfreigabe in der verwendeten
+  Kopie, quantitativer Bericht ohne Freitextnavigation. Keine Freigabe
+  verändert, keine realen Texte oder Datenbankdateien versioniert.
+- Browser- und visuelle Abnahme weiterhin offen: lokales Chromium nicht
+  ausführbar; Filterlogik und Pagination in Node, HTML-Struktur und fachliche
+  Datenparität in Python getestet. B&V-Belastungstest mit der späteren
+  AFA-Freigabe und Arbeitskopien-/Präsentationsexport stehen noch aus.

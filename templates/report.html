@@ -44,6 +44,7 @@ blockquote{margin:16px 0;padding:12px 20px;border-left:4px solid #0070b4;backgro
  .methodology details{display:none}.hint{padding:3mm}.report-header .hint{background:#fff}
 }
 {{layout_css|safe}}
+{% if freitext and freitext.faelle %}{{freetext_css|safe}}{% endif %}
 </style></head>
 <body data-profile="{{profile}}" data-print-mode="{{print_mode}}" data-auto-zip="{{'true' if auto_zip else 'false'}}"><main>{% if not standalone %}<p class="downloads"><a href="{{app_url}}">← Zur App</a></p>{% endif %}
 <nav class="v5-navigation" aria-label="Berichtsansicht"><strong>{{display_unit}}</strong><a href="#overview-page" data-page="overview" aria-current="page">Überblick</a><a href="#detail-page" data-page="detail">Vertiefung</a><span class="v5-nav-spacer"></span><a href="#view-options">Ansicht</a><a href="#reading-help">Lesehilfe</a></nav>
@@ -62,7 +63,7 @@ blockquote{margin:16px 0;padding:12px 20px;border-left:4px solid #0070b4;backgro
 <p>Ein <strong>Sternchen (*)</strong> kennzeichnet Fragen, die alle zur ausgewerteten Gruppe gehörenden Mitarbeitenden gültig beantwortet haben. Der Wert beschreibt damit die vollständige Gruppe zum Befragungszeitpunkt; ein Konfidenzintervall entfällt. Unsicherheiten wegen unterschiedlicher Interpretationen der Frage oder ähnlichem bleiben dennoch möglich.</p>
 </details>
 <details class="downloads report-controls" id="view-options"><summary>Ansicht</summary><div class="v5-overview-options"><label><input type="checkbox" checked data-overview-toggle="history"> Verlauf</label><label><input type="checkbox" checked data-overview-toggle="delta"> Veränderung</label><label><input type="checkbox" checked data-overview-toggle="mean"> Mittelwert</label><label><input type="checkbox" checked data-overview-toggle="n"> Gültiges n</label></div><label for="report-metric">Darstellung für alle Themen</label><select id="report-metric"><option value="mean">Mittelwerte</option><option value="top2">Zustimmungsanteile</option></select><label><input id="show-ci" type="checkbox"> Unsicherheitsbereiche (95%-Konfidenzintervalle) in den Einzelfragen anzeigen</label>{% if comparisons %}<fieldset><legend>Vergleich mit übergeordneten Ergebnissen</legend>{% for comp in comparisons %}<label><input id="show-{{comp.kind}}" type="checkbox" {{'checked' if comp.kind=='parent' or comparisons|length==1}}> {{comp.label}}</label>{% endfor %}<p><small>Gilt für den aktuellen OE-Vergleich und die Zeitverläufe der Einzelfragen. Einzelne Reihen lassen sich zusätzlich über die Legende schalten.</small></p></fieldset>{% endif %}</details>
-<nav class="report-nav" aria-label="Berichtsinhalt"><details><summary>Im Bericht</summary><div class="nav-links"><a href="#participation">Teilnahme und Rücklauf</a>{% if notes.get('Erkenntnisse auf einen Blick') %}<a href="#key-findings">Erkenntnisse auf einen Blick</a>{% endif %}{% for theme in themes %}<a href="#theme-{{loop.index}}">{{theme}}</a>{% endfor %}{% if freitext and freitext.faelle %}<a href="#freitext">Freitext</a>{% endif %}{% if notes.get('Nächste Schritte') %}<a href="#next-steps">Nächste Schritte</a>{% endif %}</div></details></nav>
+<nav class="report-nav" aria-label="Berichtsinhalt"><details><summary>Im Bericht</summary><div class="nav-links"><a href="#participation">Teilnahme und Rücklauf</a>{% if notes.get('Erkenntnisse auf einen Blick') %}<a href="#key-findings">Erkenntnisse auf einen Blick</a>{% endif %}{% for theme in themes %}<a href="#theme-{{loop.index}}">{{theme}}</a>{% endfor %}{% if freitext and freitext.faelle %}<a href="#freitext">Freitext</a><a href="#aussagenverzeichnis">Aussagenverzeichnis</a>{% endif %}{% if notes.get('Nächste Schritte') %}<a href="#next-steps">Nächste Schritte</a>{% endif %}</div></details></nav>
 <div id="overview-page">
 {% set reference_rate=rates|selectattr('wave','equalto',reference_wave)|first %}
 {% if reference_rate %}<div class="v5-stats"><div><strong>{{participation.count(reference_rate,minimum)}}</strong><small>Teilnehmende</small></div><div><strong>{{participation.invited(reference_rate)}}</strong><small>Eingeladene</small></div><div><strong>{{participation.rate(reference_rate,minimum)}}</strong><small>Rücklauf</small></div></div>{% endif %}
@@ -107,6 +108,7 @@ blockquote{margin:16px 0;padding:12px 20px;border-left:4px solid #0070b4;backgro
 {% for layout,label in [('wide','Ganze Folie'),('half','Halbfolie'),('compact','Kompakt')] %}<button type="button" data-png="{{layout}}" data-index="{{card_index}}">{{label}}</button>{% endfor %}{% if card.children and card.rows[0].type=='scale' %}<button type="button" data-png="wide" data-index="{{card_index}}" data-view="children">OE-Vergleich</button>{% endif %}</div>
 {% if card.rows[0].type!='scale' and card.rows|length>1 %}<details class="v5-choice-history"><summary>Antwortoptionen nach Welle</summary>{% for r in card.rows|reverse %}<div data-choice-wave="{{r.wave}}"><h4>{{r.wave}} · n = {{r.n}}</h4><table><tr><th>Antwortoption</th><th>Anzahl</th><th>Anteil</th></tr>{% for name,count in r.counts|dictsort(by='value',reverse=true) %}<tr><td>{{name}}</td><td>{{count}}</td><td>{{'%.1f'|format(100*count/r.n)}} %</td></tr>{% endfor %}</table></div>{% endfor %}</details>{% endif %}
 <noscript>Für die Grafiken und PNG-Downloads aktiviere JavaScript.</noscript></article>{% endfor %}</div></details>{% endif %}</section>{% endfor %}
+{% include 'report_freetext_detail.html' %}
 </div>
 {% if notes.get('Nächste Schritte') %}<section class="report-section" id="next-steps"><h2>Nächste Schritte</h2><p style="white-space:pre-line">{{notes['Nächste Schritte']}}</p></section>{% endif %}
 
@@ -114,5 +116,6 @@ blockquote{margin:16px 0;padding:12px 20px;border-left:4px solid #0070b4;backgro
 <script id="chart-data" type="application/json">{{chart_payload|tojson}}</script>
 <script>{{chart_library|safe}}</script>
 <script>{{layout_script|safe}}</script>
+{% if freitext and freitext.faelle %}<script>{{freetext_script|safe}}</script>{% endif %}
 <script>{{chart_renderer|safe}}</script>
 </body></html>
