@@ -4,6 +4,7 @@ import json
 import secrets
 import sqlite3
 from collections import Counter
+from contextlib import closing, nullcontext
 from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import quote, urlencode
@@ -18,7 +19,8 @@ from organisation import tree, organisation_entries
 from population import direct_invitations
 import freetext_store
 from segment_preview import SegmentPreviews
-from survey_sources import SurveySources, install_source_revisions
+from survey_sources import SurveySources, install_source_revisions, load_sources
+from report_data_boundary import quantitative_row, freetext_unit
 
 ROOT = Path(__file__).resolve().parent
 DIMENSIONS = ['Amt', 'Bereich', 'Abteilung', 'RAV Gruppe', 'RAV', 'Team']
@@ -51,6 +53,7 @@ class ReportSelection(ReportOutline):
     wave_nodes: dict
     participation_policies: dict
     comparison_rows: dict = field(default_factory=dict)
+    freetext_read: object = None
 
     def filename(self, unit):
         period=wave_period(self.reference_wave,self.dated.get(self.reference_wave))
@@ -135,8 +138,8 @@ def create_app(instance=None):
         install_source_revisions(c)
         freetext_store.install(c)
 
-    def project(pid):
-        with db() as c:
+    def project(pid, connection=None):
+        with (nullcontext(connection) if connection is not None else closing(db())) as c:
             p = c.execute('SELECT * FROM projects WHERE id=?', (pid,)).fetchone()
         if not p:
             abort(404)
@@ -156,9 +159,9 @@ def create_app(instance=None):
     def result_sources(pid, wave=None):
         return survey_snapshot(pid,wave)[0]
 
-    def adjusted_grounds(pid, records, grounds):
+    def adjusted_grounds(pid, records, grounds, connection=None):
         role_waves={r['wave'] for r in records if 'Kadertyp (subject)' in r['raw'] or 'Kadertyp' in r['raw']}
-        with db() as c:
+        with (nullcontext(connection) if connection is not None else closing(db())) as c:
             leader_totals={(r['wave'],r['dimension'],r['unit']):r['total'] for r in c.execute('SELECT * FROM ground_leaders WHERE project=?',(pid,))}
         adjusted=[]
         for ground in grounds:
@@ -641,8 +644,8 @@ def create_app(instance=None):
             versions=[r[0] for r in c.execute('SELECT valid_from FROM organisation_history ORDER BY valid_from DESC')]
         return render_template('organisation.html',entries=entries,nodes=tree(entries),versions=versions,today=date.today().isoformat())
 
-    def report_tree(observed, date=''):
-        with db() as c:
+    def report_tree(observed, date='', connection=None):
+        with (nullcontext(connection) if connection is not None else closing(db())) as c:
             entries=organisation_entries(c,date)
         amts={d['Amt'] for d in observed.values() if d.get('Amt')}
         if amts:
@@ -651,9 +654,9 @@ def create_app(instance=None):
         nodes=tree(entries,observed.values())
         return nodes,tree(entries) if entries else nodes
 
-    def report_outline(pid,args):
-        p=project(pid)
-        with db() as c:
+    def report_outline(pid,args,connection=None):
+        p=project(pid,connection)
+        with (nullcontext(connection) if connection is not None else closing(db())) as c:
             dated={r[0]:r[1] for r in c.execute('SELECT wave,MIN(NULLIF(date,\'\')) FROM answers WHERE project=? GROUP BY wave',(pid,))}
         available=sorted(dated,key=lambda w:(dated.get(w) or '9999',w))
         focus_wave=args.get('focus_wave','').strip()
@@ -667,30 +670,31 @@ def create_app(instance=None):
                 raise ValueError('Eine ausgewählte Welle ist nicht vorhanden.')
         selected=[w for w in available if w in selected]
         reference_wave=focus_wave or (selected[-1] if selected else '')
-        sources,dimensions=survey_snapshot(pid)
-        nodes,reference_nodes=report_tree(dimensions,(dated.get(reference_wave) or '')[:10])
+        sources,dimensions=(load_sources(connection,pid,None,DEFAULT_MISSING)
+                            if connection is not None else survey_snapshot(pid))
+        nodes,reference_nodes=report_tree(dimensions,(dated.get(reference_wave) or '')[:10],connection)
         return ReportOutline(p,available,focus_wave,selected,reference_wave,report_minimum(),
                              sources,dimensions,nodes,reference_nodes,dated)
 
-    def prepare_report_selection(pid):
-        outline=report_outline(pid,request.args)
+    def prepare_report_selection(pid,connection=None):
+        outline=report_outline(pid,request.args,connection)
         selected,dimensions,dated=outline.selected,outline.dimensions,outline.dated
         records,_,_,_,grounds,_=outline.sources
-        grounds=adjusted_grounds(pid,records,grounds)
+        grounds=adjusted_grounds(pid,records,grounds,connection)
         eligible=set()
         if outline.focus_wave:
             # Die Bezugswelle bestimmt den Fragenumfang unabhängig von Segment und Fallzahl.
             # Globale und wellenspezifische Ausschlüsse gelten auch für die Fragenauswahl.
-            with db() as c:
+            with (nullcontext(connection) if connection is not None else closing(db())) as c:
                 eligible={r[0] for r in c.execute('''SELECT DISTINCT q.canonical
                     FROM answers a JOIN questions q ON q.project=a.project AND q.source=a.source
                     LEFT JOIN question_exclusions e ON e.project=a.project AND e.source=a.source AND e.wave=a.wave
                     WHERE a.project=? AND a.wave=? AND q.include=1 AND e.source IS NULL''',(pid,outline.focus_wave))}
         # Grundmengen gehören zu einer Welle. Frühere Antwortpfade dürfen die
         # Zuordnung im aktuellen Organisationsstand nicht mehrdeutig machen.
-        wave_nodes={w:report_tree({k:d for k,d in dimensions.items() if k[0]==w},(dated.get(w) or '')[:10])[0] for w in selected}
+        wave_nodes={w:report_tree({k:d for k,d in dimensions.items() if k[0]==w},(dated.get(w) or '')[:10],connection)[0] for w in selected}
 
-        with db() as c:
+        with (nullcontext(connection) if connection is not None else closing(db())) as c:
             participation_policies={(r['wave'],r['dimension'],r['unit']):dict(r)
                                     for r in c.execute('SELECT * FROM participation_policies WHERE project=?',(pid,))}
         selected_waves=set(selected)
@@ -711,9 +715,9 @@ def create_app(instance=None):
             dimension,unit=node['dimension'],node['unit']
         return node,dimension,unit
 
-    def report_data(pid, selection=None):
+    def report_data(pid, selection=None, connection=None):
         if selection is None:
-            selection=prepare_report_selection(pid)
+            selection=prepare_report_selection(pid,connection)
         p=selection.project
         available,selected=selection.available,selection.selected
         focus_wave,reference_wave=selection.focus_wave,selection.reference_wave
@@ -870,7 +874,7 @@ def create_app(instance=None):
         scope=node_id or (dimension+'|'+unit if dimension else '')
         root_scope=bool(single_root and ((not node and not dimension) or (node and node['id']==single_root['id'])))
         if root_scope:scope=single_root['id']
-        with db() as c:
+        with (nullcontext(connection) if connection is not None else closing(db())) as c:
             notes=editorial_values(c,pid,scope,reference_wave,root_scope)
         note_themes=list(dict.fromkeys(['Erkenntnisse auf einen Blick']+
             [group[0]['theme'] or 'Weitere Fragen' for group in grouped.values()]+['Nächste Schritte']))
@@ -886,21 +890,35 @@ def create_app(instance=None):
                     note_themes=note_themes)
 
     @app.route('/p/<int:pid>/report')
-    def report(pid, selection=None):
+    def report(pid, selection=None, connection=None):
         if request.args.get('preparing')=='1':
             args=request.args.to_dict(flat=False)
             args.pop('preparing')
             destination=url_for('report',pid=pid)+'?'+urlencode(args,doseq=True)
             return render_template('preparing.html',destination=destination)
-        if selection is None:
-            selection=prepare_report_selection(pid)
-        ctx=report_data(pid,selection=selection)
+        if connection is None:
+            with closing(db()) as c, c:
+                c.execute('BEGIN')
+                return report(pid,prepare_report_selection(pid,c),c)
+        ctx=report_data(pid,selection=selection,connection=connection)
         cards=[]
         for canonical,rows in ctx['grouped'].items():
-            children=[dict(unit=child['unit'],group_kind=child.get('group_kind','oe'),**next(r for r in cr if r['canonical']==canonical and r['wave']==ctx['reference_wave']))
+            children=[dict(unit=child['unit'],group_kind=child.get('group_kind','oe'),**quantitative_row(next(r for r in cr if r['canonical']==canonical and r['wave']==ctx['reference_wave'])))
                       for child,cr in ctx['child_results'] if any(r['canonical']==canonical and r['wave']==ctx['reference_wave'] and r['n']>=ctx['minimum'] for r in cr)]
-            comparisons=[dict(kind=comp['kind'],label=comp['label'],rows=[r for r in comp['rows'] if r['canonical']==canonical]) for comp in ctx['comparisons']]
-            cards.append(dict(canonical=canonical,label=rows[-1]['label'],wording=rows[-1]['wording'],theme=rows[-1]['theme'] or 'Weitere Fragen',rows=rows,children=children,comparisons=comparisons))
+            comparisons=[dict(kind=comp['kind'],label=comp['label'],rows=[quantitative_row(r) for r in comp['rows'] if r['canonical']==canonical]) for comp in ctx['comparisons']]
+            cards.append(dict(canonical=canonical,label=rows[-1]['label'],wording=rows[-1]['wording'],theme=rows[-1]['theme'] or 'Weitere Fragen',rows=[quantitative_row(r) for r in rows],children=children,comparisons=comparisons))
+        from freetext_output import ReportRead, for_report
+        wave=ctx['reference_wave']
+        scope_id=freetext_unit(ctx['node'],ctx['dimension'],ctx['unit'],wave,
+                               selection.dimensions,selection.wave_nodes.get(wave,[]))
+        freitext=None
+        if scope_id:
+            if selection.freetext_read is None:
+                selection.freetext_read=ReportRead(connection,pid,wave,DEFAULT_MISSING)
+            scale_cards={card['canonical']:f'q{i+1}' for i,card in enumerate(cards)
+                         if any(r['wave']==wave and r['type']=='scale' for r in card['rows'])}
+            freitext=for_report(connection,pid,wave,scope_id,DEFAULT_MISSING,
+                                read=selection.freetext_read,scale_cards=scale_cards)
         themes={}
         for index,card in enumerate(cards):
             themes.setdefault(card['theme'],[]).append(dict(card,index=index))
@@ -915,7 +933,7 @@ def create_app(instance=None):
                      focus_wave=ctx['focus_wave'],cards=cards,overviews=overviews,
                      selected=ctx['selected'],reference_wave=ctx['reference_wave'])
         html=render_template('report.html',**ctx,report_icon=report_icon,cards=cards,chart_library=chart_library,
-                             chart_renderer=chart_renderer,chart_payload=payload,
+                             chart_renderer=chart_renderer,chart_payload=payload,freitext=freitext,
                              auto_zip=request.args.get('zip')=='1',themes=themes,overviews=overviews,
                              standalone=bool(request.args.get('download')),
                              app_url=request.url_root.rstrip('/')+url_for('view_results',pid=pid)+'?'+request.query_string.decode())
@@ -923,9 +941,13 @@ def create_app(instance=None):
                          download_name=selection.filename(ctx['display_unit']))
 
     @app.post('/p/<int:pid>/reports.zip')
-    def report_package(pid):
+    def report_package(pid, connection=None):
         import zipfile
-        selection=prepare_report_selection(pid)
+        if connection is None:
+            with closing(db()) as c, c:
+                c.execute('BEGIN')
+                return report_package(pid,c)
+        selection=prepare_report_selection(pid,connection)
         scope,_,_=report_scope(selection.nodes,request.args)
         selected=list(dict.fromkeys(request.form.getlist('report_oe')))
         path=scope['path'] if scope else []
@@ -943,7 +965,7 @@ def create_app(instance=None):
             for i,node_id in enumerate(selected,1):
                 params['oe']=[node_id]
                 with app.test_request_context('/p/'+str(pid)+'/report?'+urlencode(params,doseq=True),base_url=base_url):
-                    response=report(pid,selection)
+                    response=report(pid,selection,connection)
                     response.direct_passthrough=False
                     html=response.get_data()
                     response.close()

@@ -1,0 +1,42 @@
+{% if freitext and freitext.faelle %}
+<section class="report-section" id="freitext">
+  <h2>Freitext</h2>
+  <nav aria-label="Fragen und Themen der Freitextauswertung">
+    <ul>{% for fall in freitext.faelle %}<li><a href="#freitext-{{fall.id}}">{{fall.titel}}</a> · {{fall.anzahl}} {{'Aussage' if fall.anzahl==1 else 'Aussagen'}}</li>{% endfor %}</ul>
+  </nav>
+  {% macro aussage(item) %}
+    <p style="white-space:pre-line">{{item.text}}</p>
+    {% if item.art in ('Wunsch','Vorschlag') %}<strong>{{item.art}} aus der Befragung</strong>{% endif %}
+    {% if item.unterthema %}<p><small>Unterthema: {{item.unterthema}}</small></p>{% endif %}
+    {% if item.fuehrung %}<p><small>Angesprochene Führungsebene: {{item.fuehrung}}</small></p>{% endif %}
+    {% if item.herkunft %}<p><small>Herkunft: {{item.herkunft|join(', ')}}</small></p>{% endif %}
+    {% if item.personen is defined %}<p><small>{{item.personen}} {{'Person' if item.personen==1 else 'Personen'}}</small></p>{% endif %}
+  {% endmacro %}
+  {% for fall in freitext.faelle %}
+    <article id="freitext-{{fall.id}}">
+      <h3>{{fall.titel}}</h3>
+      {% if fall.skalenfrage %}<p>{{fall.skalenfrage}}{% if fall.skalenkarte %} · <a href="#{{fall.skalenkarte}}">Zur Skalenfrage</a>{% endif %}</p>{% endif %}
+      <p>{{fall.anzahl}} {{'Aussage' if fall.anzahl==1 else 'Aussagen'}}{% if fall.personen is defined %} · {{fall.personen}} {{'Person' if fall.personen==1 else 'Personen'}}{% endif %}</p>
+      {% if fall.ansicht == 'Zusammenfassung' %}
+        {% for gedanke in fall.gedanken %}
+          <p style="white-space:pre-line">{{gedanke.text}}</p>
+          <details><summary>Zugehörige Aussagen</summary><ul>
+            {% for id in gedanke.aussagen %}<li><a href="#freitext-{{fall.id}}-{{id}}" data-freetext-link>{{(fall.aussagen|selectattr('id','equalto',id)|first).text}}</a></li>{% endfor %}
+          </ul></details>
+        {% endfor %}
+        <h4>Beispiele</h4>
+        <ul>{% for id in fall.beispiele %}<li>{{aussage(fall.aussagen|selectattr('id','equalto',id)|first)}}</li>{% endfor %}</ul>
+        <details><summary>Alle Aussagen ({{fall.anzahl}})</summary>
+      {% endif %}
+      <ul>{% for item in fall.aussagen %}<li id="freitext-{{fall.id}}-{{item.id}}">{{aussage(item)}}</li>{% endfor %}</ul>
+      {% if fall.ansicht == 'Zusammenfassung' %}</details>{% endif %}
+    </article>
+  {% endfor %}
+</section>
+<script>
+document.querySelectorAll('[data-freetext-link], #freitext a[href^="#q"]').forEach(link => link.addEventListener('click', () => {
+  let target=document.getElementById(link.hash.slice(1));
+  for(let el=target;el;el=el.parentElement) if(el.tagName==='DETAILS') el.open=true;
+}));
+</script>
+{% endif %}

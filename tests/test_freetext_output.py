@@ -165,13 +165,53 @@ class OutputTests(TestCase):
             self.assertEqual(page.status_code,200)
             self.assertIn('Einordnung',page.text)
             self.assertNotIn('mail@example.org',page.text)
-            self.assertNotIn('Gedanke 0',page.text)
+            if '/editor' in suffix:
+                self.assertNotIn('Gedanke 0',page.text)
+            else:
+                self.assertIn('Gedanke 0',page.text)
         result=self.client.post('/p/1/reports.zip'+query,data=dict(csrf=self.csrf,report_oe=self.unit()))
         self.assertEqual(result.status_code,200)
         with zipfile.ZipFile(io.BytesIO(result.data)) as archive:
             html=archive.read(archive.namelist()[0])
             self.assertNotIn(b'mail@example.org',html)
-            self.assertNotIn(b'Gedanke 0',html)
+            self.assertIn(b'Gedanke 0',html)
+
+    def test_report_uses_reference_wave_and_live_release_only(self):
+        url='/p/1/report?wave=W'
+        self.assertNotIn('id="freitext"', self.client.get(url).text)
+        self.commit('release','')
+        for suffix in ('', '&download=1', '&oe='+self.unit(), '&dimension=Amt&unit=Office'):
+            page=self.client.get(url+suffix)
+            self.assertEqual(page.status_code,200)
+            self.assertIn('id="freitext"', page.text)
+            self.assertIn('Gedanke 0', page.text)
+            self.assertIn('Zugehörige Aussagen',page.text)
+            self.assertNotIn('mail@example.org',page.text)
+            self.assertNotIn('Sensibler Hinweis',page.text)
+        other=self.client.get(url+'&oe='+self.unit('Office / B')).text
+        self.assertNotIn('Gedanke 0',other)
+        self.commit('statement','4',**self.statement('4',visibility='hide'))
+        self.assertNotIn('Gedanke 4</p>',self.client.get(url).text)
+        with self.db as c:
+            c.execute("UPDATE answers SET answer='Geändert' WHERE feedback='A-T-1-'")
+        self.assertNotIn('id="freitext"',self.client.get(url).text)
+
+    def test_package_reuses_wave_projection(self):
+        from unittest.mock import patch
+        from freetext_output import bundles
+        self.commit('release','')
+        with patch('freetext_output.bundles',wraps=bundles) as loader:
+            response=self.client.post('/p/1/reports.zip?wave=W',data={
+                'csrf':self.csrf,'report_oe':[self.unit(),self.unit('Office / B')]})
+        self.assertEqual(response.status_code,200)
+        self.assertEqual(loader.call_count,1)
+        with zipfile.ZipFile(io.BytesIO(response.data)) as archive:
+            self.assertEqual(len(archive.namelist()),2)
+            content=[archive.read(name) for name in archive.namelist()]
+            self.assertEqual(sum(b'Gedanke 0' in html for html in content),1)
+            for html in content:
+                self.assertNotIn(b'mail@example.org',html)
+                self.assertNotIn(b'Sensibler Hinweis',html)
 
     def test_large_disjoint_report_membership(self):
         sources={str(i):dict(person=str(i//2),berichte=['amt','left' if i%4<2 else 'right']) for i in range(10000)}
@@ -218,3 +258,38 @@ class OutputTests(TestCase):
         self.assertNotIn('skalenfrage',cases['Thema'])
         self.assertEqual(cases['Thema']['anzahl'],1)
         self.assertIn('Abläufe',{s.get('unterthema') for s in cases['Frage']['aussagen']})
+
+
+class ScaleLinkTests(TestCase):
+    add = fixture.ReviewTests.add
+    setUp = fixture.ReviewTests.setUp
+    persist = fixture.ReviewTests.persist
+    propose = fixture.ReviewTests.propose
+    commit = fixture.ReviewTests.commit
+    state = fixture.ReviewTests.state
+    unit = OutputTests.unit
+
+    def bundle(self):
+        with self.db as c:
+            c.execute("""INSERT INTO questions(project,source,canonical,label,type,missing)
+                         VALUES(1,'scale','scale','Skala','scale','')""")
+            c.execute("UPDATE questions SET text_parent='scale' WHERE source='a'")
+            c.execute("""INSERT INTO answers
+                SELECT project,wave,feedback,'scale','4',date,raw FROM answers WHERE source='a'""")
+        return fixture.ReviewTests.bundle(self)
+
+    def test_only_redigierte_target_with_visible_scale_card_is_linked(self):
+        self.commit('release','')
+        with self.db as c:
+            c.execute('BEGIN')
+            result=for_report(c,1,'W',self.unit(),DEFAULT_MISSING,scale_cards={'scale':'q1'})
+            linked=[f for f in result['faelle'] if 'skalenkarte' in f]
+            self.assertEqual(len(linked),1)
+            self.assertEqual(linked[0]['skalenkarte'],'q1')
+            self.assertEqual(linked[0]['anzahl'],17)
+            invisible=for_report(c,1,'W',self.unit(),DEFAULT_MISSING,scale_cards={'other':'q2'})
+            self.assertFalse(any('skalenkarte' in f for f in invisible['faelle']))
+        page=self.client.get('/p/1/report?wave=W')
+        self.assertEqual(page.status_code,200)
+        self.assertIn('href="#q1">Zur Skalenfrage',page.text)
+        self.assertEqual(page.text.count('Zur Skalenfrage'),1)

@@ -57,6 +57,17 @@ class OrganisationReportTests(unittest.TestCase):
         payload=json.loads(re.search(rb'<script id="chart-data" type="application/json">(.*?)</script>',r.data,re.S)[1])
         return r,payload
 
+    def test_report_payload_contains_no_scale_frequencies_or_raw_text_fields(self):
+        _,payload=self.payload('oe='+self.node('Bereich','A')['id'])
+        card=payload['cards'][0]
+        rows=card['rows']+card['children']+[r for c in card['comparisons'] for r in c['rows']]
+        self.assertTrue(card['children'])
+        self.assertTrue(card['comparisons'])
+        for row in rows:
+            self.assertNotIn('counts',row)
+            self.assertNotIn('texts',row)
+            self.assertNotIn('texts_by_source',row)
+
     def test_path_filter_separates_identical_team_names_and_ambiguous_denominators(self):
         team=self.node('Team','Gleich','A')
         response,payload=self.payload('oe='+team['id'])
