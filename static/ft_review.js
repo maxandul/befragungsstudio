@@ -9,6 +9,26 @@
       }
       if (sub.selectedOptions[0]?.disabled) sub.value = '';
     }
+    const field = name => form.elements.namedItem(name);
+    const dirty = el => el.value.trim().replaceAll('\r\n','\n') !== el.dataset.original.replaceAll('\r\n','\n');
+    function toggle(control, show, required=false) {
+      if (!control) return;
+      control.closest('label').hidden = !show;
+      control.disabled = !show;
+      control.required = show && required;
+    }
+    function conditions() {
+      toggle(field('supported'), dirty(field('body')), true);
+      toggle(field('meaning'), dirty(field('kind')) || dirty(field('leadership')));
+      toggle(field('reviewed'), field('visibility').value === 'show', true);
+    }
+    form.addEventListener('input', event => {
+      if (event.target === field('body')) field('supported').checked = false;
+      conditions();
+    });
+    form.addEventListener('change', conditions);
+    window.addEventListener('pageshow', conditions);
+    conditions();
     updateTopics();
     target.addEventListener('change', updateTopics);
   }
@@ -38,8 +58,8 @@
     label.className = 'check';
     const box = element('input','',label);
     box.type = 'checkbox';
-    label.append(row.body + ' · ' + row.persons + (row.persons===1?' Person':' Personen'));
-    const link = element('a','Quellen ↗',label);
+    label.append((row.note ? row.note+' · ' : '') + row.body + ' · ' + row.persons + (row.persons===1?' Person':' Personen'));
+    const link = element('a','Antworten ↗',label);
     link.target = '_blank';
     link.rel = 'noopener';
     link.href = row.url;
@@ -56,14 +76,32 @@
     for (const {key,label} of options)
       label.hidden = !members[key].body.toLocaleLowerCase().includes(query);
   };
-  function selection(parent, title, initial) {
+  function selection(panel, title, initial) {
+    const isExample = panel === examples;
+    const parent = element('div','',panel);
+    parent.className = 'ft-evidence';
+    const info = element('strong','',parent);
     const state = {ids:initial.filter(id=>Object.hasOwn(members,id))};
     if (initial.length !== state.ids.length)
-      element('p','Gesperrte Verweise wurden entfernt. Bitte Auswahl prüfen.',parent).className='notice';
+      element('p','Eine bisherige Aussage fällt weg. Prüfe die verbleibende Auswahl.',parent).className='notice';
     const list = element('ul','',parent);
     function show() {
       list.replaceChildren();
-      state.ids.forEach(id => element('li',members[id].body,list));
+      const people = new Set(state.ids.flatMap(id => members[id].people));
+      info.textContent = isExample ? 'Ausgewählte Beispiele (' + state.ids.length + ')' :
+        'Grundlage für diesen Abschnitt · ' + state.ids.length +
+        (state.ids.length === 1 ? ' Aussage' : ' Aussagen') + ' von ' + people.size +
+        (people.size === 1 ? ' Person' : ' Personen');
+      for (const id of state.ids) {
+        const member = members[id];
+        const line = element('li',member.body,list);
+        const detail = element('small', (member.note ? member.note + ' · ' : '') +
+          member.persons + (member.persons === 1 ? ' Person · ' : ' Personen · '),line);
+        const link = element('a','Originalantworten ansehen ↗',detail);
+        link.href = member.url;
+        link.target = '_blank';
+        link.rel = 'noopener';
+      }
     }
     button(title + ' auswählen', parent, () => {
       picker.querySelector('h3').textContent = title;
@@ -86,28 +124,41 @@
   }
   function addThought(item={text:'',aussagen:[]}) {
     const panel = element('fieldset','',thoughts);
-    element('legend','Gedanke',panel);
+    element('legend','',panel);
     const text = element('textarea','',panel);
-    text.setAttribute('aria-label','Formulierung des Gedankens');
+    text.setAttribute('aria-label','Text für den Bericht');
+    text.maxLength = 8000;
     text.rows = 3;
     text.required = true;
     text.value = item.text;
-    const refs = selection(panel,'Tragende Aussagen',item.aussagen);
+    const refs = selection(panel,'Aussagen für diesen Abschnitt',item.aussagen);
     panel.readThought = () => ({text:text.value.trim(),aussagen:refs.ids});
     button('Nach oben',panel,()=> {
       if(panel.previousElementSibling) thoughts.insertBefore(panel,panel.previousElementSibling);
+      renumber();
     });
-    button('Entfernen',panel,()=>panel.remove());
+    button('Abschnitt entfernen',panel,()=>{panel.remove(); renumber();});
+    renumber();
+  }
+  function renumber() {
+    Array.from(thoughts.children).forEach((panel,i) => {
+      panel.querySelector('legend').textContent = 'Abschnitt ' + (i+1) + ' · Text für den Bericht';
+    });
   }
   summary.gedanken.forEach(addThought);
   if (!thoughts.children.length) addThought();
   document.getElementById('add-thought').onclick = ()=>addThought();
   const sample = selection(examples,'Beispiele',summary.beispiele);
+  const confirmed = form.elements.namedItem('confirmed');
+  thoughts.addEventListener('input', () => {confirmed.checked = false;});
+  form.addEventListener('click', event => {
+    if (event.target.matches('#thoughts button, #add-thought, #picker button:not(#cancel-pick)')) confirmed.checked = false;
+  });
   form.addEventListener('submit', event => {
     const rows = Array.from(thoughts.children, p=>p.readThought());
     if (!rows.length || rows.some(r=>!r.aussagen.length || !r.text)) {
       event.preventDefault();
-      alert('Jeder Gedanke benötigt Text und mindestens eine tragende Aussage.');
+      alert('Bitte gib für jeden Abschnitt einen Text ein und wähle mindestens eine passende Aussage aus.');
     } else if (sample.ids.length < 3 || sample.ids.length > 5) {
       event.preventDefault();
       alert('Bitte drei bis fünf Beispiele auswählen.');

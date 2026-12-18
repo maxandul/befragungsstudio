@@ -1,38 +1,40 @@
 {% extends 'ft_base.html' %}
 {% block review %}
-<h2>{{'Freigabe prüfen' if kind=='release' else 'Auswirkungen prüfen'}}</h2>
+<h2>{{'Freigabe prüfen' if kind=='release' else 'Vorschau der Änderung'}}</h2>
 <section class="panel">
 {% if kind=='release' %}
 <h3>{{rev.ready|length}} von {{rev.reports|length}} Berichtseinheiten freigeben</h3>
 {{scope_list(rev.ready)}}
-{% if active %}<p class="notice">Diese Fassung ersetzt die aktive Fassung vom {{active.created}} mit Stand {{active.revision}}. Die bisherige Fassung bleibt im Archiv. Ihre Korrekturen werden nicht automatisch übernommen.</p>{% endif %}
+{% if active %}<p class="notice">Diese Auswertung ersetzt die freigegebene Auswertung vom {{active.created}}. Die bisherige Auswertung bleibt im Archiv. Ihre Korrekturen werden nicht automatisch übernommen.</p>{% endif %}
 {% if rev.held %}<p>Zurückgehalten wegen offener Zusammenfassungen</p>{{scope_list(rev.held)}}{% endif %}
-<p>Gesperrte Aussagen und Quellen bleiben ausgeschlossen. {{counts.recommended}} Empfehlungen sind offen. Die Freigabe gilt für die Analysedaten. Bestehende Berichtsdateien bleiben unverändert.</p>
+<p>{% if undecided %}<strong>{{undecided}} Entscheidungen zu Aussagen oder Originalantworten sind noch offen.</strong> Diese Inhalte erscheinen bis zur Klärung nicht im Bericht. <a href="{{link(kind=none,status='required',page=none,q=none,scope=none,target=none,art=none)}}">Offene Entscheidungen ansehen</a>{% endif %} {{counts.recommended}} Empfehlungen sind offen. Die Freigabe gilt für die Analysedaten. Bestehende Berichtsdateien bleiben unverändert.</p>
 {% else %}
 {% if kind=='statement' %}
 <p><b>Bisher</b> · {{task.text}}</p>
 <p>{{task.art}} · {{rev.targets[task.target]}}{% if task.sub %} · {{task.sub}}{% endif %}{% if task.leadership %} · {{task.leadership}}{% endif %}</p>
 <p><b>Neu</b> · {{change.body}}</p>
 <p>{{change.kind}} · {{rev.targets[change.target]}}{% if change.subtopic %} · {{rev.topics[change.subtopic].label}}{% endif %}{% if change.leadership %} · {{change.leadership}}{% endif %}</p>
-{% if change.visibility=='hide' %}<p>In allen Einheiten ausblenden</p>{% elif change.reviewed %}<p>Prüfhinweis abschliessen und Aussage freigeben</p>{% elif task.status=='required' %}<p>Die Aussage bleibt bis zur Freigabe ausgeschlossen.</p>{% elif rev.statements[key].hidden %}<p>Die Aussage gemäss den Freigaberegeln wieder einblenden.</p>{% endif %}
+{% if change.visibility=='hide' %}<p>In allen Einheiten ausblenden</p>{% elif change.reviewed %}<p>Prüfhinweis abschliessen und Aussage freigeben</p>{% elif task.status=='required' %}<p>Bis zur HR-Entscheidung bleibt die Aussage zurückgestellt.</p>{% elif rev.statements[key].hidden %}<p>Die Aussage gemäss den Freigaberegeln wieder einblenden.</p>{% endif %}
 {% elif kind=='topic' %}<p>{{task.text}} → {{change.label}}</p>
-{% elif kind=='source' %}<p>{{'Quelle freigeben' if change.decision=='clear' else 'Quelle ausgeschlossen lassen'}}</p>
-{% else %}{% for thought in change.gedanken %}<p>{{thought.text}} <small>· {{thought.aussagen|length}} Belege</small></p>{% endfor %}
+{% elif kind=='source' %}<p>{{'Originalantwort berücksichtigen' if change.decision=='clear' else 'Originalantwort für alle Aussagen ausschliessen'}}</p>
+{% else %}{% for thought in change.gedanken %}<p>{{thought.text}} <small>· {{thought.aussagen|length}} zugehörige Aussagen</small></p>{% endfor %}
 <p><b>Beispiele</b></p><ul>{% for sid in change.beispiele %}<li>{{rev.statements[sid].body}}</li>{% endfor %}</ul>
 {% endif %}
+{% if kind=='statement' and task.waiting %}<p class="notice">Die Entscheidung über die Originalantwort steht noch aus. Die Vorschau berücksichtigt nur bereits freigegebene Antworten.</p>{% endif %}
 {% if effects %}
 <h3>Betroffene Fragen und Themen · {{effects|length}}</h3>
-{% if kind in ('statement','source') %}<p class="hint">Die ersten beiden Zahlenpaare gelten für die ganze Frage oder das Thema. Gewicht und Herkunft beziehen sich auf die betroffenen Aussagen. Das Gewicht zählt unterschiedliche Personen.</p>{% endif %}
-<div class="table"><table><thead><tr><th>Einheit und Ziel</th><th>Aussagen</th><th>Personen</th>{% if kind in ('statement','source') %}<th>Gewicht</th><th>Herkunft</th>{% endif %}<th>Folge</th></tr></thead>
+{% if kind in ('statement','source') %}<p class="hint">Vergleiche den Stand vor und nach deiner Änderung. Die ersten beiden Zahlenpaare betreffen alle Aussagen zur Frage. Danach siehst du, wie viele Personen die geänderten Aussagen stützen und aus welchen Einheiten sie kommen.</p>{% endif %}
+<div class="table"><table><thead><tr><th>Einheit und Frage</th><th>Aussagen</th><th>Personen</th>{% if kind in ('statement','source') %}<th>Personen hinter der Änderung</th><th>Herkunft</th>{% endif %}<th>Was ist zu tun?</th></tr></thead>
 <tbody>{% for e in effects %}<tr><td>{{e.scope}}<br><small>{{e.old.target}}{% if e.old.target!=e.new.target %} → {{e.new.target}}{% endif %}</small></td>
 <td>{{e.old.count}} → {{e.new.count}}</td><td>{{e.old.persons}} → {{e.new.persons}}</td>
 {% if kind in ('statement','source') %}<td>{{e.old.weight}} → {{e.new.weight}}</td><td>{{e.old.origins}} → {{e.new.origins}}</td>{% endif %}<td>{{e.action}}</td></tr>{% endfor %}</tbody></table></div>
 {% else %}<p>Die aktuell zulässigen Berichtsinhalte bleiben unverändert.</p>{% endif %}
-{% if current %}<p class="notice">Die Änderung betrifft die aktive Fassung. Einheiten mit offenen Zusammenfassungen werden bis zur Prüfung zurückgehalten.</p>{% endif %}
+{% if current %}<p class="notice">Die Änderung betrifft die freigegebene Auswertung. Einheiten mit offenen Zusammenfassungen werden bis zur Prüfung zurückgehalten.</p>{% endif %}
 {% endif %}
 <form method="post">{{security()}}
 {% for name,value in values %}<input type="hidden" name="{{name}}" value="{{value}}">{% endfor %}
-<button name="confirm" value="{{signature}}">{{'Fassung freigeben' if kind=='release' else 'Änderung speichern'}}</button>
+<button name="confirm" value="{{signature}}">{{'Auswertung freigeben' if kind=='release' else 'Änderung speichern'}}</button>
+{% if kind!='release' %}<button class="secondary" name="back" value="1">Zurück zum Bearbeiten</button>{% endif %}
 <a href="{{link()}}">Abbrechen</a>
 </form>
 </section>

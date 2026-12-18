@@ -243,6 +243,37 @@ def review_hints(data, manifest, cases):
     return hints
 
 
+def source_hints(data, directory):
+    """Advisory cross-check against export texts. Never copy private contents into the log."""
+    by_ref = defaultdict(list)
+    hints = []
+    for sid, row in data['aussagen'].items():
+        for ref in row['quellen']:
+            by_ref[ref].append(sid)
+        if row['pruefung'] and re.search(
+                r'nicht konkret|unklar|nicht benannt|nicht ersichtlich|einzelfall|fachbereich|organisationseinheit',
+                row['grund'], re.I):
+            hints.append(dict(stelle='aussagen/'+sid, hinweise=[
+                'Was kann HR konkret entscheiden? Fragekontext, Organisationsbezug und Restgefahr prüfen.']))
+    short = re.compile(r'(?<!\w)(?:[A-ZÄÖÜ]{1,8}(?:/[A-ZÄÖÜ]{1,8})+|[A-ZÄÖÜ]{2,8})(?!\w)')
+    for path in sorted(directory.glob('Teil_*.json')):
+        for ref, answer in read_json(path.read_bytes())['antworten'].items():
+            ids = by_ref.get(ref,[])
+            notes = []
+            if ref in data['sensible_quellen'] and len(ids)>1:
+                notes.append('Die Markierung betrifft mehrere Aussagen. Ist jede Verwendung riskant?')
+            if ids:
+                wording = ' '.join(data['aussagen'][sid]['text'] for sid in ids)
+                if set(short.findall(answer['text'])) - set(short.findall(wording)):
+                    notes.append('Kürzel fehlt. Benannte Einheiten und Ausnahmen erhalten, Personen schützen.')
+                if ('führungsstil' in (answer['frage']+' '+answer['text']).casefold()
+                        and 'führung' in wording.casefold() and 'führungsstil' not in wording.casefold()):
+                    notes.append('Ist der Führungsstil gemeint? Gegenstand der Frage genau erhalten.')
+            if notes:
+                hints.append(dict(stelle='quellen/'+ref, aussagen=ids, hinweise=notes))
+    return hints
+
+
 def main():
     import argparse
     parser = argparse.ArgumentParser()
@@ -270,6 +301,7 @@ def main():
         print(len(pending), 'offene Zusammenfassungen')
     elif args.aktion == 'kontrollieren':
         hints = review_hints(data, manifest, project(data, manifest['quellen']))
+        hints.extend(source_hints(data,folder / 'pakete'))
         (folder / 'kontrolle.json').write_bytes(encode(hints))
         print(len(hints), 'Fundstellen in kontrolle.json. Inhalt und Sprache selbst prüfen.')
     else:

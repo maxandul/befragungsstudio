@@ -105,7 +105,7 @@ class ReviewTests(TestCase):
     def test_preview_rolls_back_and_is_bound_to_content_revision_and_links(self):
         fields = self.statement('0',body='Neue Fassung',supported='on')
         url, data, html = self.propose('statement','0',**fields)
-        self.assertEqual(html.count('Geänderte Aussage in Gedanken 1'),3)
+        self.assertEqual(html.count('Geänderte Aussage in Abschnitt 1'),3)
         self.assertFalse(self.state().pending)
         self.assertEqual(self.state().statements['0']['body'],'Gedanke 0')
         for bad in [dict(body='Andere Fassung'),dict(quellen='new'),dict(confirm='bad')]:
@@ -168,7 +168,7 @@ class ReviewTests(TestCase):
         self.assertNotEqual(new,self.vid)
         self.assertEqual(self.db.execute('SELECT version FROM ft_active').fetchone()[0],self.vid)
         self.base=self.base.replace(self.vid,new)
-        self.assertIn('ersetzt die aktive Fassung',self.commit('release',''))
+        self.assertIn('ersetzt die freigegebene Auswertung',self.commit('release',''))
         self.assertEqual(self.db.execute('SELECT version FROM ft_active').fetchone()[0],new)
 
     def test_only_affected_units_are_held_during_release(self):
@@ -213,3 +213,52 @@ class ReviewTests(TestCase):
         self.assertEqual(self.client.get(self.base).status_code,400)
         self.assertEqual(self.client.post(url,data=dict(data,supported='on')).status_code,400)
         self.assertEqual(self.state().statements['0']['body'],'Gedanke 0')
+
+    def test_waiting_is_not_excluded_until_hr_decides(self):
+        self.data['aussagen']['indirect']=dict(self.data['aussagen']['extra'],quellen=[self.sensitive])
+        vid=self.persist()
+        self.base=self.base.replace(self.vid,vid)
+        self.vid=vid
+        def status():
+            return next(t['status'] for t in self.state().tasks() if t['key']=='indirect')
+        self.assertEqual(status(),'waiting')
+        listing=self.client.get(self.base+'?status=waiting').text
+        self.assertIn('Originalantwort prüfen',listing)
+        self.assertIn('key='+self.sensitive,listing)
+        self.commit('source',self.sensitive,decision='exclude')
+        self.assertEqual(status(),'excluded')
+        self.commit('source',self.sensitive,decision='clear')
+        self.assertEqual(status(),'ready')
+
+    def test_correction_error_and_preview_back_preserve_draft(self):
+        url=self.base+'?edit=statement&key=0&status=recommended'
+        revision=re.search('name="revision" type="hidden" value="(.*?)"',self.client.get(url).text)[1]
+        form=dict(csrf=self.csrf,revision=revision,**self.statement('0',body='Neu & präzise',reviewed='on'))
+        page=self.client.post(url,data=form)
+        self.assertEqual(page.status_code,400)
+        self.assertIn('Neu &amp; präzise',page.text)
+        self.assertIn('Noch nicht gespeichert',page.text)
+        self.assertIn('status=recommended',page.text)
+        self.assertFalse(self.state().flags['statement','0']['resolved'])
+        form.update(supported='on')
+        self.assertIn('Zurück zum Bearbeiten',self.client.post(url,data=form).text)
+        back=self.client.post(url,data=dict(form,back='1'))
+        self.assertEqual(back.status_code,200)
+        self.assertIn('Neu &amp; präzise',back.text)
+        self.assertFalse(self.state().pending)
+
+    def test_history_compares_to_last_confirmation_in_each_unit(self):
+        def editor(case):
+            return self.client.get(self.base+'?edit=summary&key='+case).text
+        self.commit('statement','0',**self.statement('0',body='Zwischenstand',supported='on'))
+        self.assertIn('Prüfe Abschnitt 1',editor(self.first))
+        self.commit('summary',self.first,summary=json.dumps(self.data['zusammenfassungen'][self.first]),confirmed='on')
+        self.commit('statement','0',**self.statement('0',body='Neue Aussage',supported='on'))
+        self.assertIn('<small>Bisher</small> Zwischenstand',editor(self.first))
+        other=next(k for k in self.data['zusammenfassungen'] if k!=self.first)
+        self.assertIn('<small>Bisher</small> Gedanke 0',editor(other))
+        self.commit('statement','risk',**self.statement('risk',reviewed='on'))
+        self.assertIn('Personen 0 → 1',editor(self.first))
+        self.commit('statement','1',**self.statement('1',visibility='hide'))
+        self.assertIn('Personen 1 → 0',editor(self.first))
+        self.assertIn('Sie war als Beispiel',editor(self.first))

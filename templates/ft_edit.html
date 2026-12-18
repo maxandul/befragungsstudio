@@ -1,58 +1,96 @@
 {% extends 'ft_base.html' %}
 {% block review %}
-<p><a href="{{link()}}">Zur Prüfübersicht</a></p>
-<h2>{{types[kind]}} bearbeiten</h2>
-{% if task.reason %}<div class="notice"><b>{{statuses[task.status]}}</b> · {{task.reason}}</div>{% endif %}
-{% if flag and flag.resolved %}<p>Geprüfter Hinweis · {{flag.reason}}</p>{% endif %}
+<p><a href="{{link()}}">← Zur Prüfübersicht</a></p>
+<h2>{{types[kind]}} {{'prüfen' if kind=='source' else 'bearbeiten'}}</h2>
+{% if error %}<div class="notice" role="alert"><strong>Noch nicht gespeichert.</strong> {{error}}</div>{% endif %}
+{% if task.reason %}<p class="notice"><b>{{statuses[task.status]}}</b> · {{task.reason}}</p>{% endif %}
+{% if flag and flag.resolved %}<p>Bereits geprüft · {{flag.reason}}</p>{% endif %}
 <section class="panel">
-{% if kind!='summary' %}<p>Betroffene Berichte</p>{{scope_list(task.scopes)}}{% endif %}
 <form method="post" id="ft-edit">{{security()}}
-{% if kind=='statement' %}
-{% set row=rev.statements[key] %}
-<label>Wortlaut der Aussage<textarea name="body" rows="4" required maxlength="8000">{{row.body}}</textarea></label>
-<div class="formgrid">
-<label>Frage oder eigenes Thema<select name="target">{% for id,title in rev.targets|dictsort(by='value') %}<option value="{{id}}" {{'selected' if row.target==id}}>{{title}}</option>{% endfor %}</select></label>
-<label>Unterthema<select name="subtopic"><option value="">Ohne Unterthema</option>
-{% for id,t in rev.topics.items() if t.parent %}<option data-parent="{{t.parent}}" value="{{id}}" {{'selected' if row.subtopic==id}}>{{t.label}}</option>{% endfor %}</select></label>
-<label>Aussageart<select name="kind">{% for art in kinds %}<option {{'selected' if row.kind==art}}>{{art}}</option>{% endfor %}</select></label>
-<label>Angesprochene Führungsebene<input name="leadership" value="{{row.leadership}}" placeholder="Nur bei eindeutiger Nennung oder Frage"></label>
-<label>Sichtbarkeit<select name="visibility"><option value="show">Gemäss Freigaberegeln</option><option value="hide" {{'selected' if row.hidden}}>Überall ausblenden</option></select></label>
-</div>
-{% if flag and flag.required and flag.resolved!=1 %}<p class="hint">Die Aussage bleibt bis zur ausdrücklichen Freigabe ausgeschlossen.</p>{% endif %}
-{% if flag %}<label class="check"><input type="checkbox" name="reviewed">Hinweis geprüft und die Aussage in dieser Form freigegeben</label>{% endif %}
-<label class="check"><input type="checkbox" name="supported">Bei geändertem Wortlaut tragen alle zugeordneten Antworten die neue Formulierung.</label>
-<label class="check"><input type="checkbox" name="meaning">Die Korrektur der Art oder Führungsebene ändert den Inhalt der Zusammenfassung oder der Beispiele.</label>
-{% elif kind=='source' %}
-<p>Diese Entscheidung gilt für alle Aussagen, die sich auf die folgende Antwort stützen. Andere Belege bleiben erhalten.</p>
-<label>Umgang mit der Quelle<select name="decision" required><option value="">Entscheiden</option><option value="exclude">Quelle ausgeschlossen lassen</option><option value="clear">Quelle nach Prüfung freigeben</option></select></label>
-<h3>Zugeordnete Aussagen</h3>
-{% for id in rev.by_source[key] %}<p><a href="{{link(edit='statement',key=id)}}">{{rev.statements[id].body}}</a></p>{% else %}Keine{% endfor %}
-{% elif kind=='topic' %}
-<label>{{'Unterthema' if rev.topics[key].parent else 'Thema'}}<input name="label" value="{{task.text}}" required></label>
-<p>Die Bezeichnung ändert sich in allen Verwendungen. Die Zuordnung der Aussagen bleibt erhalten.</p>
-{% elif kind=='summary' %}
-<h3>{{task.text}}</h3><p>{{rev.targets[task.target]}} · {{members|length}} zugelassene Aussagen</p>
-<p>Verknüpfe jeden Gedanken mit allen tragenden Aussagen. Wähle unabhängig davon drei bis fünf Beispiele aus. Prüfe auch die Gewichtung und allfällige Personenzahlen.</p>
-<script type="application/json" id="ft-data">{{dict(summary=summary,members=members)|tojson}}</script>
-<input type="hidden" name="summary">
-<div id="thoughts"></div>
-<button type="button" class="secondary" id="add-thought">Gedanken ergänzen</button>
-<div id="examples"></div>
-<dialog id="picker"><h3></h3><label>In den zugelassenen Aussagen suchen<input type="search"></label>
-<div class="ft-choices"></div><div class="ft-row"><span aria-live="polite"></span><button type="button">Auswahl übernehmen</button><button type="button" class="secondary" id="cancel-pick">Abbrechen</button></div></dialog>
-<noscript>Für die Auswahl der Aussagen ist JavaScript erforderlich.</noscript>
-<label class="check"><input type="checkbox" name="confirmed" required>Ich habe Text, Gewichtung, Belege und Beispiele für diese Einheit geprüft.</label>
-{% endif %}
+{% if kind!='summary' %}<div class="hint">Betroffene Berichte · {{scope_list(task.scopes)}}</div>{% endif %}
 {% if originals %}
-<h3>Originalantworten · {{originals|length}}</h3>
-<p class="hint">Nur für die interne Prüfung. Die Quellen bleiben unverändert.</p>
+<h3>{{'Originalantwort' if originals|length==1 else 'Originalantworten (' ~ originals|length ~ ')'}}</h3>
 {% for ref,original in originals %}
 <blockquote><small>{{original.wording}}</small><p>{{original.text}}</p>
 {% if kind=='statement' and ('source',ref) in rev.flags %}
-<a href="{{link(edit='source',key=ref)}}">Sensible Quelle · {{'freigegeben' if rev.flags['source',ref].resolved==1 else 'gesperrt'}}</a>{% endif %}
+{% set source=rev.flags['source',ref] %}
+<p>{{'Von HR berücksichtigt' if source.resolved==1 else 'Von HR ausgeschlossen' if source.resolved==2 else 'Entscheidung offen'}} · {{source.reason}}</p>
+<a href="{{link(edit='source',key=ref)}}">Über diese Originalantwort entscheiden</a>{% endif %}
 </blockquote>{% endfor %}
 {% endif %}
-<button>Auswirkungen prüfen</button> <a href="{{link()}}">Abbrechen</a>
+{% if kind=='statement' %}
+{% set row=rev.statements[key] %}
+{% set values=draft or row %}
+<label>Wortlaut der Aussage<textarea name="body" data-original="{{row.body}}" rows="3" required maxlength="8000">{{values.body}}</textarea></label>
+<label class="check ft-decision"><input type="checkbox" name="supported" {{'checked' if draft.supported}}>Ich habe den Wortlaut geändert und geprüft, dass alle zugehörigen Antworten diese Formulierung stützen.</label>
+<div class="formgrid">
+<label>Frage oder eigenes Thema<select name="target">{% for id,title in rev.targets|dictsort(by='value') %}<option value="{{id}}" {{'selected' if values.target==id}}>{{title}}</option>{% endfor %}</select></label>
+<label>Unterthema<select name="subtopic"><option value="">Ohne Unterthema</option>
+{% for id,t in rev.topics.items() if t.parent %}<option data-parent="{{t.parent}}" value="{{id}}" {{'selected' if values.subtopic==id}}>{{t.label}}</option>{% endfor %}</select></label>
+<label>Aussageart<select name="kind" data-original="{{row.kind}}">{% for art in kinds %}<option {{'selected' if values.kind==art}}>{{art}}</option>{% endfor %}</select></label>
+<label>Angesprochene Führungsebene<input name="leadership" data-original="{{row.leadership}}" value="{{values.leadership}}" placeholder="Nur bei eindeutiger Nennung oder Frage"></label>
+</div>
+<label class="check"><input type="checkbox" name="meaning" {{'checked' if draft.meaning}}>Die neue Aussageart oder Führungsebene ändert auch die Bedeutung im Bericht. Zusammenfassung erneut prüfen.</label>
+{% set hidden=draft.visibility=='hide' if draft else row.hidden %}
+<label>Wie soll die Aussage verwendet werden?
+<select name="visibility"><option value="show">Für Berichte berücksichtigen</option><option value="hide" {{'selected' if hidden}}>In allen Berichten ausblenden</option></select></label>
+{% if flag and flag.resolved!=1 %}
+<label>Deine Entscheidung zum Hinweis
+<select name="reviewed" required>
+<option value="">Bitte wählen</option>
+<option value="on" {{'selected' if draft.reviewed=='on'}}>Geprüft und in diesem Wortlaut freigeben</option>
+{% if flag.resolved!=2 %}<option value="later" {{'selected' if draft.reviewed=='later'}}>Später entscheiden · {{'vorerst zurückstellen' if flag.required else 'weiterhin berücksichtigen'}}</option>{% endif %}
+</select></label>
+{% endif %}
+{% elif kind=='source' %}
+<h3>Was ändert deine Entscheidung?</h3>
+<p>Sie gilt für alle {{rev.by_source[key]|length}} Aussagen unten. Die Antwort zählt nach der Freigabe für jede dieser Aussagen mit, soweit die Aussage selbst freigegeben ist. Andere Antworten bleiben unverändert.</p>
+{% for id in rev.by_source[key] %}
+{% set item=rev.flags.get(('statement',id)) %}
+<p><a href="{{link(edit='statement',key=id)}}">{{rev.statements[id].body}}</a>
+{% if rev.statements[id].hidden %} · Von HR ausgeblendet{% elif item and item.required and not item.resolved %} · Zusätzlich einzeln prüfen{% endif %}</p>
+{% else %}Keine zugeordneten Aussagen.{% endfor %}
+<label>Wie soll die Originalantwort verwendet werden?<select name="decision" required><option value="">Bitte wählen</option>
+<option value="clear" {{'selected' if draft.decision=='clear'}}>Für die Auswertung berücksichtigen</option>
+<option value="exclude" {{'selected' if draft.decision=='exclude'}}>Für alle Aussagen ausschliessen</option></select></label>
+{% elif kind=='topic' %}
+<label>{{'Unterthema' if rev.topics[key].parent else 'Thema'}}<input name="label" value="{{draft.label if draft else task.text}}" required maxlength="8000"></label>
+<p>Die Bezeichnung ändert sich überall. Die Zuordnung der Aussagen bleibt erhalten.</p>
+{% elif kind=='summary' %}
+<h3>{{task.text}} · {{rev.targets[task.target]}}</h3>
+{% if history.changes %}
+<h4>Was hat sich seit {{'der letzten Bestätigung' if history.confirmed else 'dem Import'}} geändert?</h4>
+<p>{{history.count}} → {{members|length}} Aussagen zu dieser Frage oder diesem Thema</p>
+{% for entry in history.changes %}
+<blockquote class="ft-change"><strong>{{entry.notes}}</strong> · Personen {{entry.old}} → {{entry.new}}
+{% if entry.previous %}<p><small>Bisher</small> {{entry.previous}}</p>{% endif %}
+<p>{{entry.body}}</p>
+{% if entry.positions %}<strong>Prüfe Abschnitt {{entry.positions|join(', ')}}.</strong>
+{% elif entry.available %}Prüfe, ob diese Aussage zu einem Abschnitt passt oder einen neuen Aspekt einbringt.
+{% else %}Diese Aussage stützt keinen bisherigen Abschnitt.{% endif %}
+{% if entry.example %} Sie war als Beispiel ausgewählt.{% endif %}
+</blockquote>
+{% endfor %}
+{% elif task.status=='required' and summary.gedanken %}<p>Seit dem letzten Stand hat sich die Auswahl insgesamt nicht geändert. Prüfe, ob der Text weiterhin passt.</p>
+{% endif %}
+{% if not summary.gedanken %}<p>Für diese Einheit gibt es jetzt mindestens 17 Aussagen. Wähle für jeden Abschnitt zuerst die passenden Aussagen aus und fasse sie dann im Textfeld zusammen.</p>{% endif %}
+<h3>1. Text für den Bericht prüfen</h3>
+<p>Die Textfelder ergeben zusammen die Zusammenfassung. Darunter siehst du jeweils die einzelnen Aussagen, auf denen der Abschnitt beruht. Der Text darf sie in eigenen Worten bündeln.</p>
+<p>Die Personenzahl zählt jede Person im Abschnitt einmal, auch wenn sie mehrere Antworten gegeben hat. Prüfe, ob alle den ganzen Abschnitt stützen und die Zahlen im Text noch stimmen. Passe bei Bedarf den Text oder die Auswahl an. Wenn alles passt, kannst du den Text unverändert bestätigen.</p>
+<script type="application/json" id="ft-data">{{dict(summary=summary,members=members)|tojson}}</script>
+<input type="hidden" name="summary">
+<div id="thoughts"></div>
+<button type="button" class="secondary" id="add-thought">Abschnitt ergänzen</button>
+<h3>2. Beispiele prüfen</h3>
+<p>Wähle drei bis fünf einzelne Aussagen, die das Thema veranschaulichen. Sie werden separat gezeigt und können sich von der Auswahl oben unterscheiden.</p>
+<div id="examples"></div>
+<dialog id="picker"><h3></h3><label>In den Aussagen suchen<input type="search"></label>
+<div class="ft-choices"></div><div class="ft-row"><span aria-live="polite"></span><button type="button">Auswahl übernehmen</button><button type="button" class="secondary" id="cancel-pick">Abbrechen</button></div></dialog>
+<noscript>Für die Auswahl der Aussagen ist JavaScript erforderlich.</noscript>
+<label class="check ft-decision"><input type="checkbox" name="confirmed" required {{'checked' if draft.confirmed}}>Ich habe Text, Personenzahlen und Beispiele für diese Einheit geprüft.</label>
+{% endif %}
+<p class="hint">Im nächsten Schritt siehst du die Auswirkungen. Erst danach speicherst du.</p>
+<button>Weiter zur Vorschau</button> <a href="{{link()}}">Abbrechen</a>
 </form></section>
 <script src="{{url_for('static',filename='ft_review.js')}}"></script>
 {% endblock %}

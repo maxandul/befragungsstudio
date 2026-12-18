@@ -323,10 +323,10 @@ class AnalysisTests(unittest.TestCase):
         def upload(raw):
             return self.client.post(job_url,data=dict(csrf=self.csrf,action='import',
                                     file=(BytesIO(raw),'Ergebnis.zip')))
-        self.assertIn('Neue Prüffassung', self._follow(upload(archive)))
+        self.assertIn('Auswertung importiert', self._follow(upload(archive)))
         with self.db as c:
             c.execute("UPDATE ft_statements SET body='HR' WHERE id='0'")
-        self.assertIn('Identische Rückgabe',self._follow(upload(archive)))
+        self.assertIn('Diese Auswertung ist bereits vorhanden',self._follow(upload(archive)))
         self.assertEqual(self.db.execute("SELECT body FROM ft_statements WHERE id='0'").fetchone()[0],'HR')
         self.assertEqual(upload(b'bad').status_code,400)
         def corrupt():

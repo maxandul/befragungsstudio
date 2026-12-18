@@ -101,8 +101,8 @@ def register(app, db, project, missing):
                     if not upload:
                         raise ValueError('Bitte Ergebnis.zip auswählen.')
                     _, created = import_version(c,job,group,upload.read())
-                    flash('Neue Prüffassung gespeichert.' if created else
-                          'Identische Rückgabe bereits vorhanden. Korrekturen bleiben erhalten.')
+                    flash('Auswertung importiert. Öffne die Prüfübersicht, um fortzufahren.' if created else
+                          'Diese Auswertung ist bereits vorhanden. Korrekturen bleiben erhalten.')
                 elif action in ('save','download'):
                     if version != request.form.get('revision'):
                         raise ValueError('Der Auftrag wurde inzwischen geändert. Bitte neu laden.')

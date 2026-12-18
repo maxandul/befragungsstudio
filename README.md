@@ -416,27 +416,32 @@ Bei einem Chatwechsel mit dem Zwischenstand weiterarbeiten. Das Prüfprogramm
 markiert Formulierungen und Zahlen zur Gegenprobe. Die Prüfung der Bedeutung,
 der Belege und der Anonymität bleibt eine fachliche Aufgabe.
 Nur das vollständige Ergebnis-ZIP importieren. Eine identische Rückgabe erhält die
-manuellen Korrekturen. Eine abweichende Rückgabe erzeugt eine neue Prüffassung.
+manuellen Korrekturen. Eine abweichende Rückgabe erzeugt eine neue Auswertung zur Prüfung.
 
 Unter **Textauswertung** die Welle wählen, den Auftrag des Amtes öffnen und nach
-dem Import bei der gewünschten Fassung **Prüfübersicht öffnen** wählen.
-Die Statusfelder zählen alle Einträge, einschliesslich sensibler Quellen,
-Themen und Zusammenfassungen. Für die reine Aussagenliste den Filter
-**Eintrag** auf **Aussage** setzen.
+dem Import bei der gewünschten Auswertung **Prüfübersicht öffnen** wählen.
 
-1. Zuerst die Pflichtprüfungen ansehen. Gesperrte Aussagen und Quellen bleiben
-   bis zur ausdrücklichen Freigabe ausgeschlossen. Empfehlungen und Stichproben
-   können separat bearbeitet werden.
-2. Beim Redigieren die Originalantworten prüfen. Die Zuordnung zu den Quellen
-   ist fest. **Auswirkungen prüfen** zeigt die Folgen pro Berichtseinheit.
-   Erst **Änderung speichern** übernimmt die Korrektur.
-3. Ab 17 zulässigen Aussagen je Einheit und Frage oder Thema offene
-   Zusammenfassungen bearbeiten. Die tragenden Aussagen pro Gedanke und drei
-   bis fünf Beispiele separat auswählen. Bei höchstens 16 Aussagen genügt die Liste.
-4. **Freigabe prüfen** zeigt die verfügbaren und zurückgehaltenen Einheiten.
-   **Fassung freigeben** aktiviert diese Auswertung. Eine bisher aktive Fassung
-   bleibt im Archiv. Änderungen an der aktiven Fassung wirken mit dem Speichern.
-   Offene Zusammenfassungen halten nur die betroffenen Einheiten zurück.
+1. Markierte Originalantworten zuerst prüfen. «Antwort noch zu prüfen» bedeutet,
+   dass eine Aussage auf diese Entscheidung wartet. Die Freigabe einer Antwort
+   gilt für alle zugehörigen Aussagen. Eine eigene offene Pflichtprüfung einer
+   Aussage bleibt bestehen. Unter «Durch HR ausgeschlossen» erscheinen nur
+   ausdrückliche Entscheidungen von HR und deren Folgen. Antworten ohne eigene
+   Aussage sind separat mit der Begründung der KI einsehbar.
+2. Aussagen mit den Originalantworten vergleichen. Bei geändertem Wortlaut
+   bestätigen, dass alle zugehörigen Antworten die Formulierung stützen.
+   **Weiter zur Vorschau** zeigt die Folgen. Über **Zurück zum Bearbeiten**
+   lässt sich der Entwurf anpassen. Erst **Änderung speichern** übernimmt ihn.
+3. Ab 17 Aussagen für eine Frage oder ein Thema in einer Einheit die offenen
+   Zusammenfassungen prüfen. Der Vergleich zeigt Änderungen seit dem Import
+   oder der letzten Bestätigung für diese Einheit und Frage. Jeder Abschnitt
+   fasst die darunter aufgeführten Aussagen zusammen. Personenzahlen zählen
+   dieselbe Person pro Abschnitt nur einmal. Drei bis fünf Beispiele werden
+   separat ausgewählt. Wenn Text, Zahlen und Beispiele weiterhin passen, kann
+   der bestehende Text unverändert bestätigt werden.
+4. **Freigabe prüfen** zeigt verfügbare und zurückgehaltene Einheiten.
+   **Auswertung freigeben** aktiviert die Auswertung. Der bisherige Stand
+   bleibt im Archiv. Änderungen an einer freigegebenen Auswertung wirken mit
+   dem Speichern. Offene Zusammenfassungen halten nur betroffene Einheiten zurück.
 
 Die Freigabe gilt für die Analysedaten. Die Anbindung an den Berichtsgenerator
 folgt separat. Bereits exportierte Dateien bleiben unverändert.

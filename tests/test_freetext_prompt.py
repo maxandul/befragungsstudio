@@ -136,3 +136,23 @@ class PromptTests(unittest.TestCase):
         hints=review_hints(self.data,self.manifest,{})
         self.assertEqual({h['stelle'] for h in hints},{'aussagen/A'+str(i) for i in (1,2,3,4,6,7,8)})
         self.assertEqual(before,encode(self.data))
+
+    def test_source_crosscheck_keeps_content_private_and_flags_lost_meaning(self):
+        from freetext_rules import source_hints
+        self.fill()
+        folder = self.folder/'pakete'
+        for path in folder.glob('Teil_*.json'):
+            part = self.read(path.relative_to(self.folder))
+            if self.refs[0] in part['antworten']:
+                part['antworten'][self.refs[0]] = dict(frage='Wie ist der Führungsstil?',
+                                                      text='Gut, ausser bei W/N.')
+                path.write_bytes(encode(part))
+        self.data['aussagen']['A1']['text']='Die Führung ist gut.'
+        self.data['sensible_quellen'][self.refs[0]]='Bezug prüfen'
+        hints=source_hints(self.data,folder)
+        self.assertEqual(len(hints),1)
+        self.assertEqual(len(hints[0]['hinweise']),3)
+        self.assertNotIn('W/N',str(hints))
+        self.data['aussagen']['A1']['text']='Der Führungsstil ist gut, ausser bei W/N.'
+        self.data['sensible_quellen'].clear()
+        self.assertEqual(source_hints(self.data,folder),[])
