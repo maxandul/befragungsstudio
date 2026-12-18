@@ -1,0 +1,17 @@
+{% if freitext and freitext.faelle %}
+<section class="report-section ft-overview" id="freitext">
+  <div class="ft-heading"><h2>Freitext im Überblick</h2><a href="#aussagenverzeichnis">Aussagenverzeichnis ›</a></div>
+  <p class="v5-note">Die Aussagen beziehen sich auf {{display_unit}} und die Welle {{reference_wave}}. Die Anzahl Aussagen entspricht nicht der Anzahl Personen.</p>
+  <div class="ft-overview-grid">
+  {% for fall in freitext.faelle %}
+    <article class="ft-overview-card">
+      <small>{{fall.typ}}</small>
+      <h3><a href="#freitext-{{fall.id}}">{{fall.titel}} ›</a></h3>
+      {% if fall.skalenfrage %}<p class="v5-note">{{fall.skalenfrage}}{% if fall.skalenkarte %} · <a href="#{{fall.skalenkarte}}">Zur Skalenfrage</a>{% endif %}</p>{% endif %}
+      <p>{{fall.anzahl}} {{'Aussage' if fall.anzahl==1 else 'Aussagen'}}{% if fall.personen is defined %} · {{fall.personen}} {{'Person' if fall.personen==1 else 'Personen'}}{% endif %}</p>
+      <div class="ft-links"><a href="#freitext-{{fall.id}}">{{'Zusammenfassung und Beispiele' if fall.ansicht=='Zusammenfassung' else 'Alle Aussagen'}} ›</a>{% if fall.ansicht=='Zusammenfassung' %}<a href="#freitext-list-{{fall.id}}">Alle Aussagen ›</a>{% endif %}<a href="#aussagenverzeichnis" data-ft-dir-case="{{fall.id}}">Im Verzeichnis ›</a></div>
+    </article>
+  {% endfor %}
+  </div>
+</section>
+{% endif %}

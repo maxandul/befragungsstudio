@@ -94,27 +94,74 @@ def _case(review, unit, case, members):
     return result
 
 
-def _project(review, unit):
+def _project(review, unit, card_for_target=None):
     scope = review.snapshot['scopes'].get(unit)
     if scope not in review.ready:
         return None
-    cases = [_case(review,unit,case,members) for case,members in review.cases.items()
-             if case[0]==scope and members]
+    cases = []
+    for case, members in review.cases.items():
+        if case[0] != scope or not members:
+            continue
+        item = _case(review,unit,case,members)
+        if card_for_target and item['typ'] == 'Frage' and 'skalenfrage' in item:
+            card = card_for_target(case[1])
+            if card is not None:
+                item['skalenkarte'] = card
+        cases.append(item)
     cases.sort(key=lambda case:(case['typ'],case['titel'].casefold()))
     return dict(einheit=review.reports[scope],faelle=[dict(id='F'+str(i),**case) for i,case in enumerate(cases,1)])
 
 
-def for_report(c, pid, wave, unit, missing):
+class ReportRead:
+    """Private wave cache for ONE caller-owned read transaction, never global."""
+    def __init__(self, c, pid, wave, missing):
+        check(c.in_transaction, 'Die Berichtsdaten benötigen eine gemeinsame Lesetransaktion.')
+        self.key = (c, pid, wave, missing)
+        # No approval: no need to build a potentially large source matrix.
+        approved = c.execute('SELECT 1 FROM ft_active WHERE project=? AND wave=? LIMIT 1',
+                             (pid,wave)).fetchone()
+        self.groups = bundles(c,pid,wave,missing) if approved else {}
+        self.reviews = {}
+
+
+def for_report(c, pid, wave, unit, missing, *, read=None, scale_cards=None):
     """Read a single local OE id within one consistent SQLite snapshot.
 
     None means no valid release. A valid, empty report has an empty case list.
-    No HR state, source IDs or fallback content are returned in either case.
+    Optionally link to a caller's visible scale cards by canonical question
+    key; the output only contains the report-local card reference.
     """
     check(c.in_transaction,'Die Berichtsdaten benötigen eine gemeinsame Lesetransaktion.')
-    matches = [(office, group) for office,group in bundles(c,pid,wave,missing).items()
+    if read is None:
+        read = ReportRead(c,pid,wave,missing)
+    check(read.key == (c,pid,wave,missing),'Berichtsdaten passen nicht zur Lesetransaktion.')
+    matches = [(office, group) for office,group in read.groups.items()
                if unit in group['reports']]
     if len(matches)!=1:
         return None
     office, group = matches[0]
-    review = active_review(c,pid,wave,office,group)
-    return _project(review,unit) if review else None
+    if office not in read.reviews:
+        read.reviews[office] = active_review(c,pid,wave,office,group)
+    review = read.reviews[office]
+    if not review:
+        return None
+
+    def card_for_target(target):
+        # Resolve the redigierte Ziel-Frage, NOT the original sources of an
+        # individual statement. Identical display wordings are irrelevant.
+        canonicals = [q for q, token in review.snapshot['questions'].items() if token == target]
+        if len(canonicals) != 1:
+            return None
+        parents = {r[0] for r in c.execute('''SELECT DISTINCT q.text_parent
+            FROM questions q JOIN answers a ON a.project=q.project AND a.source=q.source
+            LEFT JOIN question_exclusions e ON e.project=a.project AND e.source=a.source AND e.wave=a.wave
+            WHERE q.project=? AND a.wave=? AND q.canonical=? AND q.type='text'
+              AND q.include=1 AND e.source IS NULL''',(pid,wave,canonicals[0]))}
+        # Confirm against the current matrix too, including all original
+        # question variants with an actual usable response.
+        parents.update(r['parent'] for r in group['sources'] if r['canonical'] == canonicals[0])
+        if len(parents) != 1:
+            return None
+        return scale_cards.get(next(iter(parents)))
+
+    return _project(review,unit,card_for_target if scale_cards else None)

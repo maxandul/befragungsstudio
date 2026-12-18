@@ -1,4 +1,42 @@
-# Berichte insgesamt oder zu einer Bezugswelle
+# Bericht V5 – Bedienung
+
+Der V5-Bericht hat die Hauptansichten **Überblick** und **Vertiefung**.
+Im Überblick stehen aktuelle Kennzahlen, die kompakte Rücklauftabelle und
+Freitextverweise; die Vertiefung enthält Zeitverläufe, OE-Vergleiche,
+Einzelfragen sowie die freigegebenen Freitextlisten und Zusammenfassungen.
+Über **Ansicht** werden die Darstellungsoptionen angepasst, über **Lesehilfe**
+die Erklärungen geöffnet. Die historischen Erläuterungen unten gelten
+weiterhin für Berechnungsregeln und Datenhaltung.
+
+- **Rücklauf nach Einheit:** Die Tabelle zeigt direkt nachgelagerte Einheiten,
+  Führungsteam und gegebenenfalls virtuelle direkt unterstellte Mitarbeitende
+  getrennt. «Unter 5» und «Nicht ausgewiesen» schützen kleine Teilnahmen;
+  «–» bezeichnet fehlende Angaben.
+- **Aussagenverzeichnis:** Nur freigegebene Aussagen der gewählten Einheit und
+  Bezugswelle; keine Rohantworten oder nicht freigegebenen Inhalte.
+  Suche, kombinierbare Filter, Sortierung und Folienvormerkungen.
+- **Folien:** Über Plus-Schaltflächen oder den Inhaltskatalog Bausteine auf
+  die aktuelle Folie übernehmen. Eigene Texte, Reihenfolge, Metrik,
+  Wellenfenster, Intervalle und Vergleiche je Folie festlegen. Die
+  Präsentation als eigenständiges HTML enthält nur ausgewählte Bausteine.
+  Umfangreiche Folien sind scrollbar.
+- **Speichern:** Arbeitskopie als eigenständiges HTML inklusive vollständig
+  freigegebenem Bericht, Ansicht, Filtern, Vormerkungen und Folien.
+  Beim erneuten Öffnen derselben Datei werden diese Einstellungen
+  wiederhergestellt. Eine Arbeitskopie ist keine Kopie der Datenbank und
+  aktualisiert sich nicht automatisch. Für die Weitergabe nur die passende
+  Berichtseinheit bzw. den ausgewählten Präsentationsexport verwenden.
+- Die bisherigen PNG-, ZIP- und Druckwege bleiben verfügbar. Arbeitskopie
+  und Präsentation ergänzen den bestehenden Berichtsdateinamen um einen
+  eindeutigen Suffix.
+
+Der technische Abnahmestand, die Testergebnisse und die noch offene
+visuelle Browserabnahme sind in [BERICHTE_V5_ETAPPEN.md](BERICHTE_V5_ETAPPEN.md)
+dokumentiert.
+
+---
+
+## Berichte insgesamt oder zu einer Bezugswelle
 
 Unter «Berichtsgestaltung» lässt sich der Berichtsumfang auswählen:
 

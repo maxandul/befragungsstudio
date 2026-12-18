@@ -128,7 +128,7 @@ class LeadershipTeamTests(unittest.TestCase):
         self.assertTrue(all(not card['children'] for card in payload['cards']))
         self.assertNotIn('<summary>Führungsteam <span',hidden)
         small,_=self.report(include_children=0,min_n=4,download=1)
-        self.assertIn('<tr><td>Führungsteam</td><td>n &lt; 4</td><td>3</td><td>n &lt; 4</td></tr>',participation(small))
+        self.assertIn('<tr><td>Führungsteam</td><td>Unter 4</td><td>Nicht ausgewiesen</td><td>Nicht ausgewiesen</td></tr>',participation(small))
         self.assertNotIn('<td>100.0 %</td>',participation(small).split('<td>Führungsteam</td>',1)[1])
 
     def test_missing_or_ambiguous_basis_never_uses_partial_sum_or_published_rate(self):

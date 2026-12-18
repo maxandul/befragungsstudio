@@ -4,6 +4,7 @@ import json
 import secrets
 import sqlite3
 from collections import Counter
+from contextlib import closing, nullcontext
 from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import quote, urlencode
@@ -18,7 +19,9 @@ from organisation import tree, organisation_entries
 from population import direct_invitations
 import freetext_store
 from segment_preview import SegmentPreviews
-from survey_sources import SurveySources, install_source_revisions
+from survey_sources import SurveySources, install_source_revisions, load_sources
+from report_data_boundary import quantitative_row, freetext_unit
+from report_groups import virtual_units, in_report_branch, report_unit_name
 
 ROOT = Path(__file__).resolve().parent
 DIMENSIONS = ['Amt', 'Bereich', 'Abteilung', 'RAV Gruppe', 'RAV', 'Team']
@@ -40,6 +43,8 @@ class ReportOutline:
     nodes: list
     reference_nodes: list
     dated: dict
+    virtual_by_wave: dict
+    virtual_issues: dict
 
 
 @dataclass
@@ -51,6 +56,7 @@ class ReportSelection(ReportOutline):
     wave_nodes: dict
     participation_policies: dict
     comparison_rows: dict = field(default_factory=dict)
+    freetext_read: object = None
 
     def filename(self, unit):
         period=wave_period(self.reference_wave,self.dated.get(self.reference_wave))
@@ -135,8 +141,8 @@ def create_app(instance=None):
         install_source_revisions(c)
         freetext_store.install(c)
 
-    def project(pid):
-        with db() as c:
+    def project(pid, connection=None):
+        with (nullcontext(connection) if connection is not None else closing(db())) as c:
             p = c.execute('SELECT * FROM projects WHERE id=?', (pid,)).fetchone()
         if not p:
             abort(404)
@@ -156,9 +162,9 @@ def create_app(instance=None):
     def result_sources(pid, wave=None):
         return survey_snapshot(pid,wave)[0]
 
-    def adjusted_grounds(pid, records, grounds):
+    def adjusted_grounds(pid, records, grounds, connection=None):
         role_waves={r['wave'] for r in records if 'Kadertyp (subject)' in r['raw'] or 'Kadertyp' in r['raw']}
-        with db() as c:
+        with (nullcontext(connection) if connection is not None else closing(db())) as c:
             leader_totals={(r['wave'],r['dimension'],r['unit']):r['total'] for r in c.execute('SELECT * FROM ground_leaders WHERE project=?',(pid,))}
         adjusted=[]
         for ground in grounds:
@@ -641,8 +647,8 @@ def create_app(instance=None):
             versions=[r[0] for r in c.execute('SELECT valid_from FROM organisation_history ORDER BY valid_from DESC')]
         return render_template('organisation.html',entries=entries,nodes=tree(entries),versions=versions,today=date.today().isoformat())
 
-    def report_tree(observed, date=''):
-        with db() as c:
+    def report_tree(observed, date='', connection=None):
+        with (nullcontext(connection) if connection is not None else closing(db())) as c:
             entries=organisation_entries(c,date)
         amts={d['Amt'] for d in observed.values() if d.get('Amt')}
         if amts:
@@ -651,9 +657,9 @@ def create_app(instance=None):
         nodes=tree(entries,observed.values())
         return nodes,tree(entries) if entries else nodes
 
-    def report_outline(pid,args):
-        p=project(pid)
-        with db() as c:
+    def report_outline(pid,args,connection=None):
+        p=project(pid,connection)
+        with (nullcontext(connection) if connection is not None else closing(db())) as c:
             dated={r[0]:r[1] for r in c.execute('SELECT wave,MIN(NULLIF(date,\'\')) FROM answers WHERE project=? GROUP BY wave',(pid,))}
         available=sorted(dated,key=lambda w:(dated.get(w) or '9999',w))
         focus_wave=args.get('focus_wave','').strip()
@@ -667,30 +673,48 @@ def create_app(instance=None):
                 raise ValueError('Eine ausgewählte Welle ist nicht vorhanden.')
         selected=[w for w in available if w in selected]
         reference_wave=focus_wave or (selected[-1] if selected else '')
-        sources,dimensions=survey_snapshot(pid)
-        nodes,reference_nodes=report_tree(dimensions,(dated.get(reference_wave) or '')[:10])
-        return ReportOutline(p,available,focus_wave,selected,reference_wave,report_minimum(),
-                             sources,dimensions,nodes,reference_nodes,dated)
+        sources,dimensions=(load_sources(connection,pid,None,DEFAULT_MISSING)
+                            if connection is not None else survey_snapshot(pid))
+        nodes,reference_nodes=report_tree(dimensions,(dated.get(reference_wave) or '')[:10],connection)
+        minimum=report_minimum()
+        virtual_by_wave={}
+        virtual_issues={}
+        from core import heads_unit
+        leaders_by_wave={}
+        for r in sources[0]:
+            if heads_unit(r['raw']):
+                leaders_by_wave.setdefault(r['wave'],set()).add((r['wave'],r['feedback']))
+        with (nullcontext(connection) if connection is not None else closing(db())) as c:
+            for wave in selected:
+                entries=organisation_entries(c,(dated.get(wave) or '')[:10])
+                invitations,issues=direct_invitations(c,pid,wave,entries)
+                wave_dims={k:d for k,d in dimensions.items() if k[0]==wave}
+                virtual_by_wave[wave]=virtual_units(sources[0],wave_dims,wave,
+                    tree(entries,wave_dims.values()),invitations,minimum,leaders_by_wave.get(wave,set()))
+                virtual_issues[wave]=issues
+        nodes += [n for n in virtual_by_wave.get(reference_wave,{}).values() if n['reportable']]
+        return ReportOutline(p,available,focus_wave,selected,reference_wave,minimum,
+                             sources,dimensions,nodes,reference_nodes,dated,virtual_by_wave,virtual_issues)
 
-    def prepare_report_selection(pid):
-        outline=report_outline(pid,request.args)
+    def prepare_report_selection(pid,connection=None):
+        outline=report_outline(pid,request.args,connection)
         selected,dimensions,dated=outline.selected,outline.dimensions,outline.dated
         records,_,_,_,grounds,_=outline.sources
-        grounds=adjusted_grounds(pid,records,grounds)
+        grounds=adjusted_grounds(pid,records,grounds,connection)
         eligible=set()
         if outline.focus_wave:
             # Die Bezugswelle bestimmt den Fragenumfang unabhängig von Segment und Fallzahl.
             # Globale und wellenspezifische Ausschlüsse gelten auch für die Fragenauswahl.
-            with db() as c:
+            with (nullcontext(connection) if connection is not None else closing(db())) as c:
                 eligible={r[0] for r in c.execute('''SELECT DISTINCT q.canonical
                     FROM answers a JOIN questions q ON q.project=a.project AND q.source=a.source
                     LEFT JOIN question_exclusions e ON e.project=a.project AND e.source=a.source AND e.wave=a.wave
                     WHERE a.project=? AND a.wave=? AND q.include=1 AND e.source IS NULL''',(pid,outline.focus_wave))}
         # Grundmengen gehören zu einer Welle. Frühere Antwortpfade dürfen die
         # Zuordnung im aktuellen Organisationsstand nicht mehrdeutig machen.
-        wave_nodes={w:report_tree({k:d for k,d in dimensions.items() if k[0]==w},(dated.get(w) or '')[:10])[0] for w in selected}
+        wave_nodes={w:report_tree({k:d for k,d in dimensions.items() if k[0]==w},(dated.get(w) or '')[:10],connection)[0] for w in selected}
 
-        with db() as c:
+        with (nullcontext(connection) if connection is not None else closing(db())) as c:
             participation_policies={(r['wave'],r['dimension'],r['unit']):dict(r)
                                     for r in c.execute('SELECT * FROM participation_policies WHERE project=?',(pid,))}
         selected_waves=set(selected)
@@ -711,9 +735,9 @@ def create_app(instance=None):
             dimension,unit=node['dimension'],node['unit']
         return node,dimension,unit
 
-    def report_data(pid, selection=None):
+    def report_data(pid, selection=None, connection=None):
         if selection is None:
-            selection=prepare_report_selection(pid)
+            selection=prepare_report_selection(pid,connection)
         p=selection.project
         available,selected=selection.available,selection.selected
         focus_wave,reference_wave=selection.focus_wave,selection.reference_wave
@@ -724,6 +748,7 @@ def create_app(instance=None):
         selected_records=selection.selected_records
         node,dimension,unit=report_scope(nodes,request.args)
         node_id=node['id'] if node else ''
+        virtual=bool(node and node.get('virtual'))
 
         def ground_path_matches(wave, target):
             paths=[n['path'] for n in selection.wave_nodes[wave]
@@ -735,14 +760,24 @@ def create_app(instance=None):
         child_scope=node or (single_root if not dimension else None)
         child_parent=child_scope['id'] if child_scope else ''
         child_nodes=[]
-        if reference_wave and (node or not dimension):
+        if reference_wave and not virtual and (node or not dimension):
             child_nodes=[n for n in reference_nodes if n['parent']==child_parent]
 
         def scoped_results(data, dimension='', unit='', path=()):
             return aggregate(data,questions,mappings,aliases,dimension,unit,exclusions,path,
                              exclude_leaders=True,dimensions=dimensions)
 
-        rows,participation=scoped_results(selected_records,dimension,unit,node['path'] if node else ())
+        def direct_results(group, data):
+            members=group['members']
+            return scoped_results([r for r in data if (r['wave'],r['feedback']) in members],path=group['path'])
+
+        if virtual:
+            # Historical points require a consistent, reportable cohort of their own.
+            members=set().union(*(g['members'] for w in selected
+                          if (g:=selection.virtual_by_wave[w].get(node_id)) and g['reportable']))
+            rows,participation=direct_results(dict(members=members,path=node['path']),selected_records)
+        else:
+            rows,participation=scoped_results(selected_records,dimension,unit,node['path'] if node else ())
 
         def mark_complete_population(items, participants, population, target=None, dim='', name=''):
             # Use actual, leader-adjusted counts, never displayed historical rates.
@@ -760,21 +795,37 @@ def create_app(instance=None):
                 if row['complete_population']:
                     row['mean_ci95']=row['top2_ci95']=None
 
-        mark_complete_population(rows,participation,grounds,node,dimension,unit)
+        if virtual:
+            for row in rows:
+                group=selection.virtual_by_wave[row['wave']][node_id]
+                total=group['invited']
+                row['complete_population']=row['type']=='scale' and row['n']==total
+                if row['complete_population']:
+                    row['mean_ci95']=row['top2_ci95']=None
+        else:
+            mark_complete_population(rows,participation,grounds,node,dimension,unit)
         if focus_wave:
             rows=[r for r in rows if r['canonical'] in selection.eligible]
         rows=[r for r in rows if r['wave'] in selected]
 
         minimum=selection.minimum
-        from participation import apply_participation_policy
+        from participation import apply_participation_policy, protect_participation
         rates=[]
         for wave in available:
             n=participation.get(wave,0)
             if wave not in selected:
                 continue
+            if virtual:
+                group=selection.virtual_by_wave[wave].get(node_id)
+                valid=bool(group and group['reportable'])
+                rates.append(dict(wave=wave,n=n if valid else None,total=group['invited'] if valid else None,
+                                  rate=group['rate'] if valid else None,unavailable=not valid,rate_mode='',rate_note=''))
+                continue
             matches=[g for g in grounds if g['wave']==wave and g['dimension']==dimension and g['unit']==unit]
             total=matches[0]['total'] if matches else None
-            ambiguous=bool(node and not ground_path_matches(wave,node))
+            ambiguous=bool((node and not ground_path_matches(wave,node)) or
+                           (not node and dimension and len([n for n in selection.wave_nodes[wave]
+                           if n['dimension']==dimension and n['unit']==unit])!=1))
             if ambiguous:
                 total=None  # Mehrdeutige Grundmengen dürfen nicht für Teilpfade verwendet werden.
             rates.append(apply_participation_policy(dict(wave=wave,n=n,total=total,rate=100*n/total if total else None,
@@ -852,6 +903,24 @@ def create_app(instance=None):
                                          [dict(wave=reference_wave,dimension='',unit='',total=team_total)])
                 leadership=True
                 child_results.append((team,[r for r in team_rows if r['type']!='text']))
+        if child_scope and not virtual:
+            direct=selection.virtual_by_wave.get(reference_wave,{}).get(child_scope['id']+'-direct')
+            if direct:
+                n=len(direct['members'])
+                child_rates.append(dict(unit=direct['unit'],n=n if n>=minimum else None,
+                    total=direct['invited'] if not direct['inconsistent'] else None,
+                    rate=direct['rate'],warning=direct['inconsistent'],rate_mode='',rate_note=''))
+                if direct['reportable'] and include_children:
+                    dr,dp=direct_results(direct,selected_records)
+                    for row in dr:
+                        row['complete_population']=row['type']=='scale' and row['n']==direct['invited']
+                        if row['complete_population']:
+                            row['mean_ci95']=row['top2_ci95']=None
+                    child_results.append((dict(direct,group_kind='direct'),[r for r in dr if r['type']!='text']))
+        rates,child_rates,complementary=protect_participation(rates,child_rates,reference_wave,minimum)
+        child_results=[(child,cr) for child,cr in child_results if child['unit'] not in complementary]
+        if leadership_rate:
+            leadership_rate=next((r for r in child_rates if r['unit']=='Führungsteam'),None)
         parent=next((x for x in nodes if node and x['id']==node['parent']),None)
         comparisons=[]
         candidates=([('parent','Übergeordnete OE: '+parent['unit'],parent['path'])] if parent else [])
@@ -862,15 +931,15 @@ def create_app(instance=None):
             key=tuple(path)
             if key not in selection.comparison_rows:
                 comp,comp_participation=scoped_results(selected_records,path=path)
-                comp_node=next((n for n in nodes if n['path']==path),None)
+                comp_node=next((n for n in nodes if n['path']==path and not n.get('virtual')),None)
                 mark_complete_population(comp,comp_participation,grounds,comp_node)
                 selection.comparison_rows[key]=[r for r in comp if r['n']>=minimum and r['type']!='text']
             comparisons.append(dict(kind=kind,label=label,rows=selection.comparison_rows[key]))
-        display_unit=unit or (single_root['unit'] if single_root else 'Alle Organisationseinheiten')
+        display_unit=report_unit_name(node) if virtual else (unit or (single_root['unit'] if single_root else 'Alle Organisationseinheiten'))
         scope=node_id or (dimension+'|'+unit if dimension else '')
         root_scope=bool(single_root and ((not node and not dimension) or (node and node['id']==single_root['id'])))
         if root_scope:scope=single_root['id']
-        with db() as c:
+        with (nullcontext(connection) if connection is not None else closing(db())) as c:
             notes=editorial_values(c,pid,scope,reference_wave,root_scope)
         note_themes=list(dict.fromkeys(['Erkenntnisse auf einen Blick']+
             [group[0]['theme'] or 'Weitere Fragen' for group in grouped.values()]+['Nächste Schritte']))
@@ -879,28 +948,42 @@ def create_app(instance=None):
                     dimension=dimension,unit=unit,selected=selected,available=available,focus_wave=focus_wave,
                     nodes=nodes,node=node,node_id=node_id,display_unit=display_unit,single_root=single_root,child_rates=child_rates,child_results=child_results,
                     include_children=include_children,leadership=leadership,leadership_rate=leadership_rate,
-                    batch_nodes=[n for n in nodes if not node or n['path'][:len(node['path'])]==node['path']],
+                    batch_nodes=[n for n in nodes if in_report_branch(node,n)],
                     comparisons=comparisons,reference_wave=reference_wave,notes=notes,scope=scope,root_scope=root_scope,
                     afa=afa,
                     profile=profile,print_mode=print_mode,explicit_profile='profile' in request.args,
                     note_themes=note_themes)
 
     @app.route('/p/<int:pid>/report')
-    def report(pid, selection=None):
+    def report(pid, selection=None, connection=None):
         if request.args.get('preparing')=='1':
             args=request.args.to_dict(flat=False)
             args.pop('preparing')
             destination=url_for('report',pid=pid)+'?'+urlencode(args,doseq=True)
             return render_template('preparing.html',destination=destination)
-        if selection is None:
-            selection=prepare_report_selection(pid)
-        ctx=report_data(pid,selection=selection)
+        if connection is None:
+            with closing(db()) as c, c:
+                c.execute('BEGIN')
+                return report(pid,prepare_report_selection(pid,c),c)
+        ctx=report_data(pid,selection=selection,connection=connection)
         cards=[]
         for canonical,rows in ctx['grouped'].items():
-            children=[dict(unit=child['unit'],group_kind=child.get('group_kind','oe'),**next(r for r in cr if r['canonical']==canonical and r['wave']==ctx['reference_wave']))
+            children=[dict(unit=child['unit'],group_kind=child.get('group_kind','oe'),**quantitative_row(next(r for r in cr if r['canonical']==canonical and r['wave']==ctx['reference_wave'])))
                       for child,cr in ctx['child_results'] if any(r['canonical']==canonical and r['wave']==ctx['reference_wave'] and r['n']>=ctx['minimum'] for r in cr)]
-            comparisons=[dict(kind=comp['kind'],label=comp['label'],rows=[r for r in comp['rows'] if r['canonical']==canonical]) for comp in ctx['comparisons']]
-            cards.append(dict(canonical=canonical,label=rows[-1]['label'],wording=rows[-1]['wording'],theme=rows[-1]['theme'] or 'Weitere Fragen',rows=rows,children=children,comparisons=comparisons))
+            comparisons=[dict(kind=comp['kind'],label=comp['label'],rows=[quantitative_row(r) for r in comp['rows'] if r['canonical']==canonical]) for comp in ctx['comparisons']]
+            cards.append(dict(canonical=canonical,label=rows[-1]['label'],wording=rows[-1]['wording'],theme=rows[-1]['theme'] or 'Weitere Fragen',rows=[quantitative_row(r) for r in rows],children=children,comparisons=comparisons))
+        from freetext_output import ReportRead, for_report
+        wave=ctx['reference_wave']
+        scope_id=freetext_unit(ctx['node'],ctx['dimension'],ctx['unit'],wave,
+                               selection.dimensions,selection.wave_nodes.get(wave,[]))
+        freitext=None
+        if scope_id:
+            if selection.freetext_read is None:
+                selection.freetext_read=ReportRead(connection,pid,wave,DEFAULT_MISSING)
+            scale_cards={card['canonical']:f'q{i+1}' for i,card in enumerate(cards)
+                         if any(r['wave']==wave and r['type']=='scale' for r in card['rows'])}
+            freitext=for_report(connection,pid,wave,scope_id,DEFAULT_MISSING,
+                                read=selection.freetext_read,scale_cards=scale_cards)
         themes={}
         for index,card in enumerate(cards):
             themes.setdefault(card['theme'],[]).append(dict(card,index=index))
@@ -909,13 +992,23 @@ def create_app(instance=None):
         themes=dict(sorted(themes.items(),key=lambda item:(theme_order.get(item[0],len(theme_order)),item[0])))
         overviews=topic_overviews(cards,ctx['reference_wave'],
                                   overview_groups=json.loads(ctx['p']['config']).get('overview_groups'))
+        from report_overview import overview_cards
+        overview_models=overview_cards(cards,ctx['selected'],ctx['reference_wave'])
         chart_library=(ROOT/'static/vendor/chart.umd.js').read_text(encoding='utf-8')
         chart_renderer=(ROOT/'static/report-charts.js').read_text(encoding='utf-8')
         payload=dict(project=ctx['p']['name'],unit=ctx['display_unit'],
                      focus_wave=ctx['focus_wave'],cards=cards,overviews=overviews,
-                     selected=ctx['selected'],reference_wave=ctx['reference_wave'])
+                     selected=ctx['selected'],reference_wave=ctx['reference_wave'],
+                     filename=selection.filename(ctx['display_unit']))
         html=render_template('report.html',**ctx,report_icon=report_icon,cards=cards,chart_library=chart_library,
-                             chart_renderer=chart_renderer,chart_payload=payload,
+                             chart_renderer=chart_renderer,chart_payload=payload,freitext=freitext,
+                             overview_models=overview_models,
+                             layout_css=(ROOT/'static/report-v5.css').read_text(encoding='utf-8'),
+                             layout_script=(ROOT/'static/report-v5.js').read_text(encoding='utf-8'),
+                             freetext_css=(ROOT/'static/report-freetext.css').read_text(encoding='utf-8'),
+                             freetext_script=(ROOT/'static/report-freetext.js').read_text(encoding='utf-8'),
+                             slides_css=(ROOT/'static/report-slides.css').read_text(encoding='utf-8'),
+                             slides_script=(ROOT/'static/report-slides.js').read_text(encoding='utf-8'),
                              auto_zip=request.args.get('zip')=='1',themes=themes,overviews=overviews,
                              standalone=bool(request.args.get('download')),
                              app_url=request.url_root.rstrip('/')+url_for('view_results',pid=pid)+'?'+request.query_string.decode())
@@ -923,13 +1016,17 @@ def create_app(instance=None):
                          download_name=selection.filename(ctx['display_unit']))
 
     @app.post('/p/<int:pid>/reports.zip')
-    def report_package(pid):
+    def report_package(pid, connection=None):
         import zipfile
-        selection=prepare_report_selection(pid)
+        if connection is None:
+            with closing(db()) as c, c:
+                c.execute('BEGIN')
+                return report_package(pid,c)
+        selection=prepare_report_selection(pid,connection)
         scope,_,_=report_scope(selection.nodes,request.args)
         selected=list(dict.fromkeys(request.form.getlist('report_oe')))
         path=scope['path'] if scope else []
-        allowed={n['id']:n for n in selection.nodes if not path or n['path'][:len(path)]==path}
+        allowed={n['id']:n for n in selection.nodes if in_report_branch(scope,n)}
         if not selected or len(selected)>50 or any(node not in allowed for node in selected):
             raise ValueError('Bitte eine bis höchstens 50 OEs aus dem gewählten Organisationszweig auswählen.')
         params=request.args.to_dict(flat=False)
@@ -937,13 +1034,13 @@ def create_app(instance=None):
         params['download']=['1']
         base_url=request.url_root
         stream=io.BytesIO()
-        names={node_id:selection.filename(allowed[node_id]['unit']) for node_id in selected}
+        names={node_id:selection.filename(report_unit_name(allowed[node_id])) for node_id in selected}
         counts=Counter(name.casefold() for name in names.values())
         with zipfile.ZipFile(stream,'w',zipfile.ZIP_DEFLATED) as archive:
             for i,node_id in enumerate(selected,1):
                 params['oe']=[node_id]
                 with app.test_request_context('/p/'+str(pid)+'/report?'+urlencode(params,doseq=True),base_url=base_url):
-                    response=report(pid,selection)
+                    response=report(pid,selection,connection)
                     response.direct_passthrough=False
                     html=response.get_data()
                     response.close()

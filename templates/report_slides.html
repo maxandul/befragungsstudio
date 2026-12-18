@@ -1,0 +1,31 @@
+<details class="report-section slides-editor" id="slides">
+  <summary>Folien gestalten</summary>
+  <p class="v5-note">Wähle Inhalte für die aktuelle Folie. Du kannst mehrere Inhalte kombinieren und eigene Texte ergänzen. Die exportierte Präsentation enthält nur die ausgewählten Bausteine; die Arbeitskopie enthält den vollständigen Bericht.</p>
+  <div class="slides-workspace">
+    <div class="slides-sidebar">
+      <h3>Folien</h3><div id="slides-list"></div><button type="button" id="slides-new">+ Neue Folie</button>
+      <h3>Inhalt hinzufügen</h3>
+      <label>Berichtsinhalte durchsuchen<input type="search" id="slides-search" placeholder="Frage, Thema oder Aussage"></label>
+      <label>Inhalt<select id="slides-catalog" size="6"></select></label>
+      <button type="button" id="slides-add" class="primary">+ Auf aktuelle Folie</button>
+      {% if freitext and freitext.faelle %}<button type="button" id="slides-marked">Vorgemerkte Aussagen übernehmen</button>{% endif %}
+      <button type="button" id="slides-text">+ Eigener Text</button>
+    </div>
+    <div class="slides-main">
+      <div class="slides-options">
+        <label class="slides-title">Folientitel<input type="text" id="slides-title"></label>
+        <label>Metrik<select id="slides-metric"><option value="top2">Zustimmung</option><option value="mean">Mittelwert</option></select></label>
+        <label>Letzte Welle im Zeitfenster<select id="slides-end"></select></label>
+        <label>Maximale Anzahl Wellen<select id="slides-count">{% for count in range(1,7) %}<option value="{{count}}"{% if count==6 %} selected{% endif %}>{{count}}</option>{% endfor %}</select></label>
+        <label class="slides-check"><input type="checkbox" id="slides-ci"> 95%-Konfidenzintervalle (Einzelfragen)</label>
+        <label class="slides-check"><input type="checkbox" id="slides-comparisons"> Vergleiche mit übergeordneten Einheiten</label>
+        <p id="slides-window" class="v5-note"></p>
+      </div>
+      <h3>Ausgewählte Inhalte</h3><div id="slides-blocks"></div>
+      <h3>Vorschau</h3><iframe id="slides-preview" title="Vorschau der aktuellen Folie" sandbox="allow-scripts" allowfullscreen></iframe>
+      <div class="slides-actions"><button type="button" id="slides-export" class="primary">Präsentation als HTML speichern</button><button type="button" onclick="document.getElementById('report-save').click()">Arbeitskopie speichern</button></div>
+      <p id="slides-status" class="v5-note" role="status"></p>
+    </div>
+  </div>
+</details>
+<script id="report-workcopy-state" type="application/json">{}</script>

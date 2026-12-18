@@ -22,3 +22,28 @@ def leadership_team(sources, children, wave, parent_path=(), dimensions=None):
     node=dict(id='leadership-team',unit='Führungsteam',dimension='__leadership_team__',
               path=[*parent_path,('__leadership_team__','Führungsteam')],group_kind='leadership_team')
     return node,rows,people,participation.get(wave,0)
+
+
+def virtual_units(records, dimensions, wave, nodes, invitations, minimum, leaders=None):
+    """The same exact-path cohort as freetext_scope, including empty inventory."""
+    from organisation import report_units
+    origins = {person: oe_path(dims) for person, dims in dimensions.items() if person[0] == wave}
+    if leaders is None:
+        leaders = {(wave, r['feedback']) for r in records
+                   if r['wave'] == wave and heads_unit(r['raw'])}
+    return {n['id']: n for n in report_units(nodes, origins, leaders, minimum, invitations)
+            if n['virtual']}
+
+
+def in_report_branch(node, candidate):
+    if node is None:
+        return True
+    if node.get('virtual'):
+        return node['id'] == candidate['id']
+    return candidate['path'][:len(node['path'])] == node['path']
+
+
+def report_unit_name(node):
+    if node and node.get('virtual'):
+        return node['path'][-1][1] + ' – ' + node['unit']
+    return node['unit'] if node else ''

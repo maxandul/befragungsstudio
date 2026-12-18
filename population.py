@@ -108,6 +108,9 @@ def direct_invitations(connection, project, wave, entries):
         if multiplicity[key] != 1:
             issues[path] = 'Grundmenge nicht eindeutig zuordenbar'
             continue
+        if (codes or snapshot) and (not complete or path not in inclusive):
+            issues[path] = 'Direkte Besetzungsgrundlage unvollständig'
+            continue
         if complete and path in inclusive:
             gross = exact[path]
             if inclusive[path] != total or any(
