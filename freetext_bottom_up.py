@@ -102,7 +102,7 @@ class Graph:
     """Internal-only derived leaf sets, question binding and person weights."""
     def __init__(self, manifest, data, *, complete=True):
         self.manifest, self.data = manifest, data
-        fields(manifest, 'version auftrag fingerprint fragen quellen baum', 'Auftrag')
+        fields(manifest, 'version auftrag fingerprint basis fragen quellen baum', 'Auftrag')
         check(manifest['version'] == VERSION and manifest['fingerprint'] ==
               digest({k:v for k,v in manifest.items() if k != 'fingerprint'}), 'Auftragsfingerabdruck ungültig.')
         fields(data, 'version auftrag fingerprint aussagen ausgelassen sensible_quellen codierung_hash synthesen initial final abgleich muster qualitaet', 'Analyse')
