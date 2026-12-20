@@ -13,7 +13,7 @@
 <p>Die Mindestfallzahl von fünf gilt je Einheit für die ursprüngliche Frage. Berücksichtigt werden nur vollständige Gruppen nach Ausschluss der eigenen Leitung.</p>
 {% if group.ready or group.held %}
 <section><h4>Analysedaten bereit · {{group.ready|length}} von {{group.reports|length}} Berichtseinheiten</h4>
-<p>Die interne Vorschau zeigt die freigegebenen Daten der gewählten Einheit. Diese werden auch im V5-Bericht verwendet.</p>
+<p>Die interne Vorschau zeigt die freigegebenen Daten der gewählten Einheit. Diese historische Vorschau enthält Format-4-Daten. Neu erzeugte V5-Berichte verwenden ausschliesslich Bottom-up.</p>
 <details><summary>Berichtseinheit auswählen</summary>
 <ul>{% for id,r in group.reports.items() %}<li>{% if id in group.ready %}
 <a href="{{url_for('freitext_preview',pid=p.id,wave=wave,unit=id)}}">{{r.label}}</a>
@@ -26,13 +26,6 @@
 <p><a class="button" href="{{url_for('freitext_job',pid=p.id,jid=job.id)}}">Auftrag öffnen</a> · {{job.versions}} importierte Auswertungen</p>
 {% else %}<p><a href="{{url_for('freitext_job',pid=p.id,jid=job.id)}}">Früherer Auftrag vom {{job.created}}</a> · Datenstand veraltet{% if job.id in group.reusable %} · <a class="button secondary small" href="{{url_for('freitext_job',pid=p.id,jid=job.id)}}">Bestehende Auswertung erneut prüfen</a>{% endif %}</p>{% endif %}
 {% endfor %}
-{% if not active.found and group.usable %}
-{% if group.reusable %}<p class="notice">Eine bestehende Auswertung kann ohne erneute KI-Analyse weiterverwendet werden. Öffne sie zur erneuten Prüfung und Freigabe.</p>{% endif %}
-<p>Bereite die Antworten für die KI vor, falls du eine neue Analyse möchtest. Du erhältst eine ZIP-Datei für das ganze Amt.</p>
-<form method="post"><input type="hidden" name="csrf" value="{{session.csrf}}"><input type="hidden" name="office" value="{{office}}">
-<label>Antworten pro Teil des KI-Auftrags<select name="size">{% for key, size in sizes.items() %}<option value="{{key}}" {{'selected' if key=='standard'}}>{{size[0]}} · bis {{size[1]}} Antworten</option>{% endfor %}</select></label>
-<button>Gesamtauftrag vorbereiten</button></form>
-{% endif %}
 {% if group.direct_groups or group.issues %}
 <details><summary>Direkt unterstellte Mitarbeitende · {{group.direct_groups|length}} Gruppen</summary>
 <p>Die Grundmenge umfasst die direkt eingeladenen Mitarbeitenden ohne eigene Leitung. Ein eigener Bericht setzt mindestens fünf Teilnehmende voraus.</p>

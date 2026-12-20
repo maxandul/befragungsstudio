@@ -6,7 +6,7 @@ from flask import abort, flash, redirect, render_template, request, send_file, u
 
 from freetext_exchange import export, prepare, import_version
 from freetext_rules import VERSION
-from freetext_output import bundles as wave_bundles, for_report, active_review
+from freetext_output import bundles as wave_bundles, for_legacy_report as for_report, active_review
 from text_analysis import digest, redact
 from wave_analysis import BATCH_SIZES, batch_limits
 from freetext_review_routes import register as register_review
@@ -43,24 +43,9 @@ def register(app, db, project, missing):
                 abort(404)
             groups = bundles(c, pid, wave) if wave else {}
             if request.method == 'POST':
-                office = request.form.get('office','')
-                if office not in groups:
-                    raise ValueError('Keine aktuelle Berichtseinheit gefunden.')
-                group = groups[office]
-                key = (pid,wave,office,VERSION,group['content_hash'],group['scope_hash'])
-                existing = c.execute('''SELECT id FROM ft_jobs WHERE project=? AND wave=? AND office=?
-                                        AND format=? AND content_hash=? AND scope_hash=?''', key).fetchone()
-                if existing:
-                    jid = existing[0]
-                else:
-                    snapshot = prepare(group)
-                    size = request.form.get('size','standard')
-                    batch_limits(size)
-                    snapshot.update(size=size, frozen=False)
-                    jid = snapshot['manifest']['auftrag']
-                    c.execute('''INSERT INTO ft_jobs(id,project,wave,office,format,content_hash,scope_hash,snapshot)
-                                 VALUES(?,?,?,?,?,?,?,?)''', (jid,*key,json.dumps(snapshot)))
-                return redirect(url_for('freitext_job',pid=pid,jid=jid))
+                # Existing format-4 jobs remain reviewable. All new jobs use
+                # the Bottom-up workflow.
+                return redirect(url_for('bu_home',pid=pid,focus_wave=wave),code=303)
             for office, group in groups.items():
                 active = active_review(c,pid,wave,office,group)
                 group['ready'] = {active.local[k] for k in active.ready} if active else set()

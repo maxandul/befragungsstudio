@@ -269,10 +269,17 @@ class AnalysisTests(unittest.TestCase):
         url = '/p/1/freitext?focus_wave=W'
         page = self.client.get(url)
         self.assertEqual(page.status_code,200)
-        office = re.search('name="office" value="(.*?)"',page.text)[1]
-        result = self.client.post(url,data=dict(csrf=self.csrf,office=office))
-        self.assertEqual(result.status_code,302)
-        job_url = result.location
+        from text_analysis import digest
+        office = digest((('Amt','Office'),))
+        # Historical format-4 fixture: no new legacy job via the UI.
+        group = self.bundle()
+        snapshot = prepare(group)
+        snapshot.update(size='standard',frozen=False)
+        jid=snapshot['manifest']['auftrag']
+        with self.db as c:
+            c.execute('INSERT INTO ft_jobs(id,project,wave,office,format,content_hash,scope_hash,snapshot) VALUES(?,1,?,?,?,?,?,?)',
+                      (jid,'W',office,4,group['content_hash'],group['scope_hash'],json.dumps(snapshot)))
+        job_url = '/p/1/freitext/'+jid
         page = self.client.get(job_url)
         form = dict(re.findall(r'<textarea name="(.*?)" rows="\d+">(.*?)</textarea>',page.text))
         form.update(csrf=self.csrf,action='download',revision=re.search('name="revision" value="(.*?)"',page.text)[1])

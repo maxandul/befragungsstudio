@@ -127,6 +127,9 @@ def register(app,db,project,missing):
                 c.execute('INSERT INTO ft_changes(version,revision,changes) VALUES(?,?,?)',
                           (vid,version['revision']+1,json.dumps({k:v for k,v in request.form.items() if k not in ('csrf','revision')})))
                 return redirect(url_for('bu_review',pid=pid,jid=jid,vid=vid),code=303)
+            originals={tuple(r['key']):r for r in group['sources']} if group and not stale else {}
+            original_texts={ref:originals.get(tuple(row['key']),row)['text']
+                            for ref,row in snapshot['sources'].items()}
             tasks=list(rev.tasks())
             q=request.args.get('q','').casefold()
             kind=request.args.get('kind','')
@@ -138,5 +141,5 @@ def register(app,db,project,missing):
             pages=max(1,(len(tasks)+24)//25)
             tasks=tasks[(page-1)*25:page*25]
         return render_template('bu_review.html',p=p,job=job,v=version,revision=revision,stale=stale,
-                               tasks=tasks,rev=rev,q=q,kind=kind,status=status,page=page,pages=pages,
+                               tasks=tasks,rev=rev,original_texts=original_texts,q=q,kind=kind,status=status,page=page,pages=pages,
                                active=bool(active and active[0]==vid),tab='texts')

@@ -226,6 +226,24 @@ class ReviewRouteTests(unittest.TestCase):
         self.assertEqual(self.client.post(review,data=dict(action='release',csrf=self.csrf,revision=revision(page))).status_code,303)
         page=self.client.get(review)
         self.assertIn('Aktiv freigegeben',page.text)
+        from v5_helpers import payload as report_payload
+        report=self.client.get('/p/1/report?wave=W')
+        self.assertEqual(report.status_code,200)
+        self.public_html=report.data
+        public=report_payload(report.text)['freitext']
+        self.assertEqual(public['format'],5)
+        self.assertTrue(public['faelle'])
+        self.assertTrue(any(f['gedanken'] for f in public['faelle']))
+        raw=json.dumps(public,ensure_ascii=False)
+        for secret in (m['auftrag'],*m['quellen'],*m['baum'],*m['fragen']):
+            self.assertNotIn(secret,raw)
+        for f in public['faelle']:
+            self.assertNotIn('beispiele',f)
+            self.assertTrue(all('personen' not in a for a in f['aussagen']))
+        result=self.client.post('/p/1/reports.zip?wave=W',data=dict(csrf=self.csrf,report_oe=next(k for k,r in self.bundle()['reports'].items() if r['label']=='Office')))
+        self.assertEqual(result.status_code,200)
+        with ZipFile(BytesIO(result.data)) as z:
+            self.assertTrue(any(b'"format": 5' in z.read(n) for n in z.namelist()))
         from freetext_bu_review import load
         vid=review.split('/')[-1]
         with self.db as c:
@@ -236,9 +254,11 @@ class ReviewRouteTests(unittest.TestCase):
         for visibility,decision,expect in [('hide','unchanged',False),('show','protect',True)]:
             page=self.client.get(review)
             self.assertEqual(self.client.post(review,data=dict(action='edit',csrf=self.csrf,revision=revision(page),
-                kind='statement',key=leaf,body='Redigiert.',visibility=visibility,decision=decision)).status_code,303)
+                kind='statement',key=leaf,body='SCHUTZMARKER_SYNTHETISCH.',visibility=visibility,decision=decision)).status_code,303)
             with self.db as c:
                 rev=load(c,vid,snap)
                 self.assertEqual(rev.protected(synthesis),expect)
                 self.assertEqual(rev.body(synthesis),d['synthesen'][synthesis]['text'])
+        report=self.client.get('/p/1/report?wave=W')
+        self.assertNotIn('SCHUTZMARKER_SYNTHETISCH',report.text)
         self.assertIn('Prüfübersicht öffnen',self.client.get(job).text)

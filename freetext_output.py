@@ -124,7 +124,7 @@ class ReportRead:
         self.reviews = {}
 
 
-def for_report(c, pid, wave, unit, missing, *, read=None, scale_cards=None):
+def for_legacy_report(c, pid, wave, unit, missing, *, read=None, scale_cards=None):
     """Read a single local OE id within one consistent SQLite snapshot.
 
     None means no valid release. A valid, empty report has an empty case list.
@@ -165,3 +165,21 @@ def for_report(c, pid, wave, unit, missing, *, read=None, scale_cards=None):
         return scale_cards.get(next(iter(parents)))
 
     return _project(review,unit,card_for_target if scale_cards else None)
+
+
+def for_report(c, pid, wave, unit, missing, *, read=None, scale_cards=None):
+    """Current recipient contract: exclusively approved format 5; no fallback."""
+    from freetext_bu_output import active, project
+    check(c.in_transaction,'Die Berichtsdaten benötigen eine gemeinsame Lesetransaktion.')
+    if read is None:
+        read=ReportRead(c,pid,wave,missing)
+    check(read.key == (c,pid,wave,missing),'Berichtsdaten passen nicht zur Lesetransaktion.')
+    matches=[(office,group) for office,group in read.groups.items() if unit in group['reports']]
+    if len(matches)!=1:
+        return None
+    office,group=matches[0]
+    key=('bottom_up',office)
+    if key not in read.reviews:
+        read.reviews[key]=active(c,pid,wave,office,group)
+    review=read.reviews[key]
+    return project(review,unit,scale_cards) if review else None

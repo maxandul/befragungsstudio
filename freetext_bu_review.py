@@ -38,7 +38,7 @@ class Review:
         allowed=self.visible_statements(case)
         oe=case.split('/')[0]
         if self.graph.height[oe]<=1:
-            return sorted(allowed)
+            return [sid for sid in self.data['final'][case] if sid in allowed] + sorted(allowed-set(self.data['final'][case]))
         return [sid for sid in self.data['final'][case] if not self.protected(sid)
                 and (sid in allowed if sid in self.graph.statements else
                      not self.edit('synthesis',case+'/'+sid).get('hidden'))]
@@ -56,9 +56,10 @@ class Review:
                        protected=self.protected(sid),hidden=bool(self.edit('statement',sid).get('hidden')),
                        reviewed=bool(self.edit('statement',sid).get('reviewed')),
                        question=self.graph.questions_by_id[sid],refs=[row['quelle']],art=row['art'])
-        for ref,reason in self.data['sensible_quellen'].items():
+        for ref in self.graph.sources:
+            reason=self.data['sensible_quellen'].get(ref,'')
             yield dict(kind='source',key=ref,text=self.snapshot['sources'][ref]['text'],reason=reason,
-                       protected=not self.edit('source',ref).get('reviewed') or bool(self.edit('source',ref).get('protected')),
+                       protected=(ref in self.data['sensible_quellen'] and not self.edit('source',ref).get('reviewed')) or bool(self.edit('source',ref).get('protected')),
                        hidden=False,reviewed=bool(self.edit('source',ref).get('reviewed')),
                        question=self.graph.sources[ref]['frage'],refs=[ref],art='')
         for case,view in self.data['final'].items():

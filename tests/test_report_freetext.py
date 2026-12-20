@@ -25,14 +25,10 @@ class FreetextViewTests(TestCase):
         self.commit('release','')
         page=self.client.get(url).text
         data=payload(page)['freitext']
-        self.assertEqual(data,self.output())
-        expected={(f['id'],a['id']) for f in data['faelle'] for a in f['aussagen']}
-        self.assertEqual(len(expected),sum(len(f['aussagen']) for f in data['faelle']))
+        self.assertIsNone(data)
+        self.assertIsNotNone(self.output())  # historical HR projection only
+        self.assertNotIn('Gedanke 0',page)
         self.assertNotIn('mail@example.org',page)
-        # Exercise the actual released projection with the current renderer.
-        result=subprocess.run(['node',str(Path(__file__).with_name('check_original_v5.cjs')),'--released'],
-                              input=json.dumps(payload(page)),capture_output=True,text=True)
-        self.assertEqual(result.returncode,0,result.stdout+result.stderr)
 
     def test_filters_and_pagination_in_node(self):
         result=subprocess.run(['node',str(Path(__file__).with_name('check_original_v5.cjs'))],capture_output=True,text=True)

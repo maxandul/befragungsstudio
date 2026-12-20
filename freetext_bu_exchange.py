@@ -95,4 +95,14 @@ def import_version(c, job, bundle, payload):
     vid = token()
     c.execute("INSERT INTO ft_versions(id,job,digest,original,state) VALUES(?,?,?,?,'review')",
               (vid,job['id'],fingerprint,json.dumps(data,ensure_ascii=False)))
+    # An explicitly repeated synthesis with the identical frozen coding must
+    # not undo editorial changes or protection decisions on the source layer.
+    prior=c.execute('SELECT id,original FROM ft_versions WHERE job=? AND id<>? ORDER BY rowid DESC',(job['id'],vid)).fetchall()
+    for previous in prior:
+        old=json.loads(previous['original'])
+        if old.get('codierung_hash')==data['codierung_hash']:
+            c.execute('''INSERT INTO ft_bu_edits(version,object_type,object_id,body,hidden,protected,reviewed)
+                         SELECT ?,object_type,object_id,body,hidden,protected,reviewed FROM ft_bu_edits
+                         WHERE version=? AND object_type IN ('statement','source')''',(vid,previous['id']))
+            break
     return vid,True
