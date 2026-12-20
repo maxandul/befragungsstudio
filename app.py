@@ -1075,6 +1075,8 @@ def create_app(instance=None):
 
     from freetext_routes import register as register_freetext
     register_freetext(app,db,project,DEFAULT_MISSING)
+    from freetext_bu_routes import register as register_bottom_up
+    register_bottom_up(app,db,project,DEFAULT_MISSING)
     from report_cockpit import register as register_cockpit
     register_cockpit(app,db,project,report_outline,report_scope,report_data)
 

@@ -1,0 +1,65 @@
+{
+  "auftrag": {
+    "version": 5,
+    "auftrag": "synthetisch",
+    "basis": "Beispiel",
+    "fragen": {
+      "Q": "Was funktioniert gut?"
+    },
+    "baum": {
+      "OE": {
+        "parent": "",
+        "label": "Beispiel",
+        "virtual": false,
+        "reportable": true
+      }
+    },
+    "quellen": {
+      "R": {
+        "person": "P",
+        "frage": "Q",
+        "berichte": {
+          "OE": ""
+        }
+      }
+    },
+    "fingerprint": "3d25b9b2fe1e284f0c56007e0b6c1550a27cbd5739855c1e6f637eda23287859"
+  },
+  "analyse": {
+    "version": 5,
+    "auftrag": "synthetisch",
+    "fingerprint": "3d25b9b2fe1e284f0c56007e0b6c1550a27cbd5739855c1e6f637eda23287859",
+    "aussagen": {
+      "A": {
+        "quelle": "R",
+        "text": "Im Team helfen wir uns gegenseitig.",
+        "art": "Rückmeldung",
+        "fuehrung": "",
+        "pruefung": "",
+        "grund": ""
+      }
+    },
+    "ausgelassen": {},
+    "sensible_quellen": {},
+    "codierung_hash": "78397607ca3bb9b114ea3a2e03400e1de50ec2136b53c32535f2100e7585eb28",
+    "synthesen": {},
+    "initial": {
+      "OE/Q": [
+        "A"
+      ]
+    },
+    "final": {
+      "OE/Q": [
+        "A"
+      ]
+    },
+    "abgleich": {},
+    "muster": [],
+    "qualitaet": {
+      "quellen": true,
+      "sprache": true,
+      "schutz": true,
+      "synthese": true
+    }
+  }
+}

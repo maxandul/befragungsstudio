@@ -1,0 +1,15 @@
+{% extends 'base.html' %}
+{% block content %}
+<h2>Freitextanalyse · Bottom-up</h2>
+<p><a href="{{url_for('freitext',pid=p.id,focus_wave=wave)}}">Frühere Freitextanalysen</a></p>
+<form class="panel" method="get"><label>Welle<select name="focus_wave">{% for w in waves %}<option {{'selected' if w==wave}}>{{w}}</option>{% endfor %}</select></label><button>Welle anzeigen</button></form>
+{% for office,group in groups.items() %}
+<section class="panel"><h3>{{group.label}} · {{wave}}</h3>
+{% for job in jobs if job.office==office %}
+<p><a class="button secondary" href="{{url_for('bu_job',pid=p.id,jid=job.id)}}">Auftrag vom {{job.created}} öffnen</a> · {{job.versions}} Auswertungen</p>
+{% endfor %}
+{% if group.sources|selectattr('allowed')|list %}
+<form method="post"><input type="hidden" name="csrf" value="{{session.csrf}}"><input type="hidden" name="office" value="{{office}}"><button>Neuen Gesamtauftrag vorbereiten</button></form>
+{% endif %}</section>
+{% endfor %}
+{% endblock %}

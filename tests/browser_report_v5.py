@@ -16,19 +16,17 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from test_report_freetext import FreetextViewTests
+from test_freetext_bottom_up import ReviewRouteTests
 from test_report_slides import SlidesTests
 
 
 def generate(directory):
-    text = FreetextViewTests('test_projection_and_unique_canonical_records')
+    text = ReviewRouteTests('test_job_review_and_protection')
     try:
         text.setUp()
-        text.commit('release', '')
-        response = text.client.get('/p/1/report?wave=W&oe='+text.unit()+'&download=1')
-        assert response.status_code == 200
+        text.test_job_review_and_protection()
         ft = directory / 'freitext.html'
-        ft.write_bytes(response.data)
+        ft.write_bytes(text.public_html)
     finally:
         text.doCleanups()
     quantitative = SlidesTests('test_offline_composer_and_work_copy_state')
@@ -66,11 +64,11 @@ def run(directory, headed=False, executable=None):
         data = json.loads(page.locator('#chart-data').text_content())['freitext']
         index,case = next((i,f) for i,f in enumerate(data['faelle']) if f.get('gedanken'))
         page.get_by_role('button',name='Aussagenverzeichnis ›').click()
-        page.locator('#dirSearch').fill('Gedanke 0')
-        expect(page.locator('#hits .result')).to_have_count(1)
+        page.locator('#dirSearch').fill('Das ist sehr gut.')
+        expect(page.locator('#hits .entry').first).to_be_visible()
         page.get_by_role('button',name='Textantworten',exact=True).click()
         page.locator('select.menu').select_option(str(index))
-        expect(page.get_by_role('heading',name='Zusammenfassung',exact=True)).to_be_visible()
+        expect(page.get_by_text(case['gedanken'][0]['text'],exact=True)).to_be_visible()
         page.locator('[data-key="'+str(index)+'-t0"]').click()
         page.get_by_role('button',name='Folien · 1').click()
         expect(page.get_by_role('heading',name='Meine Folien')).to_be_visible()

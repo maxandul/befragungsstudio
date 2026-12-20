@@ -10,7 +10,8 @@ def back_up_before_upgrade(folder):
         return
     with closing(sqlite3.connect(path)) as src:
         if src.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='ft_schema'").fetchone():
-            return
+            if src.execute('SELECT COALESCE(MAX(version),0) FROM ft_schema').fetchone()[0] >= 2:
+                return
         target = folder / 'backups' / f'vor-freitext-{datetime.now():%Y%m%d-%H%M%S-%f}.sqlite3'
         target.parent.mkdir(exist_ok=True)
         with closing(sqlite3.connect(target)) as dst:
@@ -25,12 +26,16 @@ def install(c):
     try:
         c.execute('CREATE TABLE IF NOT EXISTS ft_schema(version INTEGER PRIMARY KEY)')
         version = c.execute('SELECT COALESCE(MAX(version),0) FROM ft_schema').fetchone()[0]
-        if version > 1:
+        if version > 2:
             raise ValueError('Diese Datenbank benötigt eine neuere Version des Befragungsstudios.')
         if version == 0:
             for statement in SCHEMA:
                 c.execute(statement)
             c.execute('INSERT INTO ft_schema VALUES(1)')
+        if version < 2:
+            for statement in BOTTOM_UP_SCHEMA:
+                c.execute(statement)
+            c.execute('INSERT INTO ft_schema VALUES(2)')
         c.execute('RELEASE freetext_upgrade')
     except Exception:
         c.execute('ROLLBACK TO freetext_upgrade')
@@ -91,4 +96,18 @@ SCHEMA = [
     """CREATE TABLE ft_changes(
        version TEXT NOT NULL REFERENCES ft_versions(id), revision INTEGER NOT NULL,
        changes TEXT NOT NULL, created TEXT DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(version,revision))""",
+]
+
+
+# Immutable format-5 graph stays in ft_versions.original. Separate mutable
+# HR overrides preserve the original evidence and version history.
+BOTTOM_UP_SCHEMA = [
+    """CREATE TABLE ft_bu_edits(
+       version TEXT NOT NULL REFERENCES ft_versions(id),
+       object_type TEXT NOT NULL CHECK(object_type IN ('statement','synthesis','source')),
+       object_id TEXT NOT NULL,
+       body TEXT, hidden INTEGER NOT NULL DEFAULT 0,
+       protected INTEGER NOT NULL DEFAULT 0,
+       reviewed INTEGER NOT NULL DEFAULT 0,
+       PRIMARY KEY(version,object_type,object_id))""",
 ]

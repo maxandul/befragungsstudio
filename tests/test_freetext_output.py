@@ -8,7 +8,7 @@ from unittest import TestCase
 
 import test_freetext_review as fixture
 from app import DEFAULT_MISSING, create_app
-from freetext_output import for_report
+from freetext_output import for_legacy_report as for_report
 from freetext_rules import counts, project
 
 
@@ -169,13 +169,13 @@ class OutputTests(TestCase):
             if '/editor' in suffix:
                 self.assertNotIn('Gedanke 0',page.text)
             else:
-                self.assertIn('Gedanke 0',page.text)
+                self.assertNotIn('Gedanke 0',page.text)
         result=self.client.post('/p/1/reports.zip'+query,data=dict(csrf=self.csrf,report_oe=self.unit()))
         self.assertEqual(result.status_code,200)
         with zipfile.ZipFile(io.BytesIO(result.data)) as archive:
             html=archive.read(archive.namelist()[0])
             self.assertNotIn(b'mail@example.org',html)
-            self.assertIn(b'Gedanke 0',html)
+            self.assertNotIn(b'Gedanke 0',html)
 
     def test_report_uses_reference_wave_and_live_release_only(self):
         url='/p/1/report?wave=W'
@@ -184,8 +184,8 @@ class OutputTests(TestCase):
         for suffix in ('', '&download=1', '&oe='+self.unit(), '&dimension=Amt&unit=Office'):
             page=self.client.get(url+suffix)
             self.assertEqual(page.status_code,200)
-            self.assertTrue(report_payload(page.text)['freitext']['faelle'])
-            self.assertIn('Gedanke 0', page.text)
+            self.assertIsNone(report_payload(page.text)['freitext'])
+            self.assertNotIn('Gedanke 0', page.text)
             self.assertIn('Zugehörige Aussagen',page.text)
             self.assertNotIn('mail@example.org',page.text)
             self.assertNotIn('Sensibler Hinweis',page.text)
@@ -209,7 +209,7 @@ class OutputTests(TestCase):
         with zipfile.ZipFile(io.BytesIO(response.data)) as archive:
             self.assertEqual(len(archive.namelist()),2)
             content=[archive.read(name) for name in archive.namelist()]
-            self.assertEqual(sum(b'Gedanke 0' in html for html in content),1)
+            self.assertEqual(sum(b'Gedanke 0' in html for html in content),0)
             for html in content:
                 self.assertNotIn(b'mail@example.org',html)
                 self.assertNotIn(b'Sensibler Hinweis',html)
@@ -292,4 +292,4 @@ class ScaleLinkTests(TestCase):
             self.assertFalse(any('skalenkarte' in f for f in invisible['faelle']))
         page=self.client.get('/p/1/report?wave=W')
         self.assertEqual(page.status_code,200)
-        self.assertEqual(report_payload(page.text)['freitext'],result)
+        self.assertIsNone(report_payload(page.text)['freitext'])

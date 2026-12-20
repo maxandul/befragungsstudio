@@ -1,0 +1,24 @@
+{% extends 'base.html' %}
+{% block content %}
+<p><a href="{{url_for('bu_home',pid=p.id,focus_wave=job.wave)}}">← Zur Welle</a></p>
+<h2>Bottom-up · {{job.wave}} · {{job.created}}</h2>
+{% if stale %}<p class="notice">Die Grundlage hat sich geändert. Nur historische Prüfung verfügbar.</p>{% endif %}
+<section class="panel"><h3>Auswertungen und HR-Prüfung</h3>
+{% for v in versions %}
+<p><a class="button secondary" href="{{url_for('bu_review',pid=p.id,jid=job.id,vid=v.id)}}">Prüfübersicht öffnen</a> · {{v.created}} · {{v.state}}</p>
+{% if not stale %}<form method="post"><input type="hidden" name="csrf" value="{{session.csrf}}"><input type="hidden" name="revision" value="{{revision}}"><input type="hidden" name="version" value="{{v.id}}"><button name="action" value="repeat" class="secondary">Nur Synthese wiederholen (ZIP)</button></form>{% endif %}
+{% else %}<p>Noch keine Auswertung importiert.</p>{% endfor %}</section>
+{% if not stale %}
+<form class="panel" method="post" action="?page={{page}}">
+<input type="hidden" name="csrf" value="{{session.csrf}}"><input type="hidden" name="revision" value="{{revision}}">
+<h3>Gesamtauftrag als ZIP</h3><p>Im ZIP: ANLEITUNG.md, FACHKONZEPT.md, SPRACHREGELN.md und das eigenständig lauffähige Prüfprogramm.</p>
+{% if not frozen %}
+<p>Exporttexte vor Weitergabe auf direkte und indirekte Personenbezüge prüfen. Beim Download wird der Auftrag festgeschrieben.</p>
+<details><summary>Exporttexte prüfen · Seite {{page}} von {{pages}}</summary>
+{% for n in range(1,pages+1) %}<a href="?page={{n}}">{{n}}</a> {% endfor %}
+{% for ref,row in rows %}<fieldset><label>Frage<textarea name="wording{{ref}}" rows="2">{{row.wording}}</textarea></label><label>Text<textarea name="text{{ref}}" rows="3">{{row.text}}</textarea></label></fieldset>{% endfor %}
+<button name="action" value="save">Seite speichern</button></details>{% endif %}
+<button name="action" value="download">Gesamtauftrag herunterladen</button></form>
+{% if frozen %}<form class="panel" method="post" enctype="multipart/form-data"><input type="hidden" name="csrf" value="{{session.csrf}}"><input type="hidden" name="revision" value="{{revision}}"><label>Vollständiges Ergebnis-ZIP<input name="file" type="file" accept=".zip" required></label><button name="action" value="import">Prüfen und importieren</button></form>{% endif %}
+{% endif %}
+{% endblock %}

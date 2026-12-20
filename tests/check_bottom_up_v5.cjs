@@ -1,0 +1,30 @@
+const fs=require('fs'),vm=require('vm'),assert=require('assert');
+const src=fs.readFileSync('static/report-original-v5.js','utf8');
+const data={unit:'Amt',project:'Test',filename:'2026_11_Puls_Amt.html',cards:[],selected:['W'],reference_wave:'W',groups:[],participation:{current:[],history:[],children:[]},
+freitext:{format:5,faelle:[{id:'F1',typ:'Frage',titel:'Frage A',ansicht:'Bottom-up',
+aussagen:[{id:'A1',text:'DETAILMARKER_ALPHA',art:'Rückmeldung',herkunft:['Nord']},{id:'A2',text:'DETAILMARKER_BETA',art:'Wunsch',herkunft:['Süd']},{id:'A3',text:'WEITEREMARKER',art:'Vorschlag',herkunft:['Nord']}],
+gedanken:[{id:'S1',text:'SYNTHMARKER',aussagen:['A1','A2']}],
+hauptansicht:[{art:'Synthese',id:'S1'},{art:'Aussage',id:'A3'}],weitere:['A3']}] }};
+const nodes=new Map();function node(s){if(!nodes.has(s))nodes.set(s,{innerHTML:'',textContent:'',outerHTML:'<style></style>',showModal(){},close(){},scrollIntoView(){},focus(){}});return nodes.get(s)}
+node('chart-data').textContent=JSON.stringify(data);node('logic').textContent=src;
+const ctx=vm.createContext({console,document:{getElementById:node,querySelector:node,querySelectorAll:()=>[],body:{className:'',classList:{contains:()=>false}},addEventListener(){}},window:{addEventListener(){}},scrollY:0,scrollTo(){},setTimeout(){},clearTimeout(){}});
+vm.runInContext(src,ctx);const run=code=>vm.runInContext(code,ctx);
+run('openItem(0)');
+assert(node('main').innerHTML.includes('SYNTHMARKER'));
+assert(!node('main').innerHTML.includes('Beispiele'));
+assert(node('main').innerHTML.indexOf('SYNTHMARKER')<node('main').innerHTML.indexOf('WEITEREMARKER'));
+run('browse()');
+assert(node('#hits').innerHTML.includes('Weitere Aussagen ohne Zusammenfassung'));
+assert.equal((node('#hits').innerHTML.match(/DETAILMARKER_ALPHA/g)||[]).length,1);
+run("setDir('origin','Nord');setDir('kinds',['Rückmeldung']);setDir('q','DETAILMARKER')");
+assert(node('#hits').innerHTML.includes('DETAILMARKER_ALPHA'));
+assert(!node('#hits').innerHTML.includes('DETAILMARKER_BETA'));
+assert(!node('#hits').innerHTML.includes('WEITEREMARKER'));
+assert(!node('#hits').innerHTML.includes('Treffern'));
+ctx.output='';run("download=(html,suffix)=>{output=html};S.deck=[draft('0-t0')];publish()");
+assert(ctx.output.includes('SYNTHMARKER'));
+assert(!ctx.output.includes('DETAILMARKER_ALPHA'));
+assert(!ctx.output.includes('WEITEREMARKER'));
+assert(!ctx.output.includes('chart-data'));
+run('work()');assert(ctx.output.includes('DETAILMARKER_ALPHA'));
+console.log('Bottom-up V5 offline views OK');

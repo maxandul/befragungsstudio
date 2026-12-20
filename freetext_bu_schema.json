@@ -1,0 +1,229 @@
+{
+  "type": "object",
+  "properties": {
+    "version": {
+      "const": 5
+    },
+    "auftrag": {
+      "type": "string",
+      "minLength": 1
+    },
+    "fingerprint": {
+      "type": "string",
+      "minLength": 1
+    },
+    "aussagen": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "quelle": {
+            "type": "string",
+            "minLength": 1
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1
+          },
+          "art": {
+            "enum": [
+              "Rückmeldung",
+              "Wunsch",
+              "Vorschlag"
+            ]
+          },
+          "fuehrung": {
+            "type": "string"
+          },
+          "pruefung": {
+            "enum": [
+              "",
+              "empfohlen",
+              "erforderlich",
+              "sensibel"
+            ]
+          },
+          "grund": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "quelle",
+          "text",
+          "art",
+          "fuehrung",
+          "pruefung",
+          "grund"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "ausgelassen": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "sensible_quellen": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "codierung_hash": {
+      "type": "string"
+    },
+    "synthesen": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "fall": {
+            "type": "string",
+            "minLength": 1
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1
+          },
+          "kinder": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "uniqueItems": true,
+            "minItems": 2
+          },
+          "phase": {
+            "enum": [
+              "initial",
+              "abgleich"
+            ]
+          },
+          "vorgaenger": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "fall",
+          "text",
+          "kinder",
+          "phase",
+          "vorgaenger"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "initial": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "minLength": 1
+        },
+        "uniqueItems": true
+      }
+    },
+    "final": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "minLength": 1
+        },
+        "uniqueItems": true
+      }
+    },
+    "abgleich": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "faelle": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "uniqueItems": true
+          },
+          "notiz": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "faelle",
+          "notiz"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "muster": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "aussagen": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "uniqueItems": true
+          },
+          "tiefste": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "uniqueItems": true
+          },
+          "notiz": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "aussagen",
+          "tiefste",
+          "notiz"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "qualitaet": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "boolean"
+      }
+    }
+  },
+  "required": [
+    "version",
+    "auftrag",
+    "fingerprint",
+    "aussagen",
+    "ausgelassen",
+    "sensible_quellen",
+    "codierung_hash",
+    "synthesen",
+    "initial",
+    "final",
+    "abgleich",
+    "muster",
+    "qualitaet"
+  ],
+  "additionalProperties": false,
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

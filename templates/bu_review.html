@@ -1,0 +1,21 @@
+{% extends 'base.html' %}
+{% block content %}
+<p><a href="{{url_for('bu_job',pid=p.id,jid=job.id)}}">← Zum Auftrag</a></p>
+<h2>HR-Prüfung · Bottom-up</h2>
+<p>{{job.wave}} · {{v.created}} · {{'Aktiv freigegeben' if active else v.state}}</p>
+{% if stale %}<p class="notice">Grundlage veraltet – historische Ansicht.</p>{% endif %}
+{% if active and not stale %}<details class="panel"><summary>Freigegebenen Bericht öffnen</summary>{% for unit,r in rev.snapshot.reports.items() %}<p><a href="{{url_for('report',pid=p.id,wave=job.wave,oe=unit)}}">{{r.label}}</a></p>{% endfor %}</details>{% endif %}
+<form class="panel" method="get"><label>Suche<input name="q" value="{{q}}"></label><label>Element<select name="kind"><option value="">Alle</option>{% for id,label in [('statement','Aussage'),('synthesis','Synthese'),('source','Quelle')] %}<option value="{{id}}" {{'selected' if kind==id}}>{{label}}</option>{% endfor %}</select></label>
+<label>Status<select name="status"><option value="">Alle</option><option value="protected" {{'selected' if status=='protected'}}>Schutz</option><option value="hidden" {{'selected' if status=='hidden'}}>Ausgeblendet</option></select></label><button>Filtern</button></form>
+{% for t in tasks %}<section class="panel"><p>{{rev.graph.questions[t.question]}}{% if t.case %} · {{rev.graph.nodes[t.case.split('/')[0]].label}}{% endif %}</p>
+{% if t.reason %}<p><strong>Prüfgrund:</strong> {{t.reason}}</p>{% endif %}{% if t.protected %}<p class="notice">Schutzsperre – auch abgeleitete Synthesen gesperrt</p>{% endif %}
+{% if t.hidden %}<p>Redaktionell ausgeblendet{% if t.kind=='statement' %}; bestehende Synthesen bleiben unverändert{% endif %}.</p>{% endif %}
+<details><summary>Originalbelege ansehen</summary>{% for ref in t.refs %}<blockquote>{{original_texts[ref]}}</blockquote>{% endfor %}</details>
+{% if not stale and v.state!='archived' %}<form method="post"><input type="hidden" name="csrf" value="{{session.csrf}}"><input type="hidden" name="revision" value="{{revision}}"><input type="hidden" name="kind" value="{{t.kind}}"><input type="hidden" name="key" value="{{t.key}}">
+{% if t.kind!='source' %}<label>Wortlaut<textarea name="body" rows="3">{{t.text}}</textarea></label>
+<label>Redaktionelle Sichtbarkeit<select name="visibility"><option value="show">Einblenden</option><option value="hide" {{'selected' if t.hidden}}>Ausblenden</option></select></label>{% endif %}
+{% if t.kind!='synthesis' %}<label>Schutzentscheid<select name="decision"><option value="unchanged">Unverändert</option><option value="protect">Schutzbedingte Sperre</option><option value="clear">Geprüft und freigegeben</option></select></label>{% endif %}
+<button name="action" value="edit">Änderung speichern</button></form>{% else %}<p>{{t.text}}</p>{% endif %}</section>{% endfor %}
+<p>{% for n in range(1,pages+1) %}<a href="?page={{n}}&q={{q|urlencode}}&kind={{kind}}&status={{status}}">{{n}}</a> {% endfor %}</p>
+{% if not stale and not active %}<form class="panel" method="post"><input type="hidden" name="csrf" value="{{session.csrf}}"><input type="hidden" name="revision" value="{{revision}}"><p>Freigabe aktiviert diese Version. Schutzsperren bleiben wirksam.</p><button name="action" value="release">Geprüfte Auswertung freigeben</button></form>{% endif %}
+{% endblock %}

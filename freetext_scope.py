@@ -96,7 +96,26 @@ def build(sources, wave, entries=(), invitations=None, issues=None):
             offices[office]['sources'].append(item)
     for office in sorted(set(inventory) | {path[:1] for path in (issues or {})}):
         offices.setdefault(office, dict(reports={}, sources=[]))
+    # Actual organisational height includes non-reportable nodes and virtual
+    # direct reports; retain this separately from the legacy format-4 hash.
+    hierarchy = {n['id']: dict(parent=n['parent'], label=n['label'],
+                              virtual=False, reportable=n['id'] in reports)
+                 for n in nodes}
+    for node in report_units(nodes, origins, leaders, MINIMUM, invitations or {}):
+        if node['virtual']:
+            hierarchy[node['id']] = dict(parent=node['parent'], label=node['label'],
+                                         virtual=True, reportable=node['id'] in reports)
+    if 'total' in reports:
+        hierarchy['total'] = dict(parent='', label='Gesamt', virtual=False, reportable=True)
     for office, bundle in offices.items():
+        roots = {n['id'] for n in nodes if tuple(n['path'][:1]) == office and not n['parent']}
+        if not office and 'total' in reports:
+            roots.add('total')
+        def belongs(key):
+            while hierarchy[key]['parent']:
+                key = hierarchy[key]['parent']
+            return key in roots
+        bundle['tree'] = {k:v for k,v in hierarchy.items() if belongs(k)}
         bundle['label'] = office[0][1] if office else 'Gesamt'
         bundle['direct_groups'] = inventory[office]
         bundle['issues'] = [(' / '.join(name for dim,name in path), reason)
@@ -107,4 +126,5 @@ def build(sources, wave, entries=(), invitations=None, issues=None):
         membership = sorted((p, path, p in leaders) for p, path in origins.items() if path[:1] == office)
         bundle['scope_hash'] = digest([MINIMUM, membership, bundle['reports'],
                                        [(r['key'], r['allowed']) for r in local]])
+        bundle['bottom_up_scope_hash'] = digest([bundle['scope_hash'], bundle['tree']])
     return offices
