@@ -68,7 +68,7 @@ def register(app, db, project, missing):
                 group['usable'] = sum(bool(item['allowed']) for item in group['sources'])
                 group['jobs'] = c.execute('''SELECT j.id, j.created, j.format, j.content_hash, j.scope_hash, j.snapshot,
                         COUNT(v.id) AS versions FROM ft_jobs j LEFT JOIN ft_versions v ON v.job=j.id
-                        WHERE j.project=? AND j.wave=? AND j.office=? GROUP BY j.id ORDER BY j.rowid DESC''',
+                        WHERE j.project=? AND j.wave=? AND j.office=? AND j.format=4 GROUP BY j.id ORDER BY j.rowid DESC''',
                         (pid,wave,office)).fetchall()
                 group['reusable'] = {j['id'] for j in group['jobs'] if j['versions'] and
                                      equivalent(j,group,json.loads(j['snapshot']))}

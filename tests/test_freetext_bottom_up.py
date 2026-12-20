@@ -172,3 +172,73 @@ class ExchangeTests(unittest.TestCase):
             self.assertFalse(c.execute('SELECT * FROM ft_active').fetchall())
             self.assertEqual(c.execute('SELECT state FROM ft_versions').fetchone()[0],'review')
         c.close()
+
+
+class ReviewRouteTests(unittest.TestCase):
+    from test_freetext import AnalysisTests
+    setUp=AnalysisTests.setUp
+    add=AnalysisTests.add
+    bundle=AnalysisTests.bundle
+
+    def test_job_review_and_protection(self):
+        from io import BytesIO
+        import re, json
+        from zipfile import ZipFile
+        from freetext_bottom_up import encode, read_json
+        home='/p/1/freitext-bottom-up?focus_wave=W'
+        page=self.client.get(home)
+        self.assertEqual(page.status_code,200)
+        office=re.search('name="office" value="(.*?)"',page.text)[1]
+        job=self.client.post(home,data=dict(office=office,csrf=self.csrf)).location
+        page=self.client.get(job)
+        def revision(page):return re.search('name="revision" value="(.*?)"',page.text)[1]
+        form=dict(re.findall(r'<textarea name="(.*?)" rows="\d+">(.*?)</textarea>',page.text))
+        form.update(action='download',revision=revision(page),csrf=self.csrf)
+        res=self.client.post(job,data=form)
+        self.assertEqual(res.status_code,200)
+        with ZipFile(BytesIO(res.data)) as archive:
+            m=read_json(archive.read('auftrag.json'))
+            d=read_json(archive.read('analyse.json'))
+        d['aussagen']={'s'+str(i):dict(quelle=ref,text='Das ist sehr gut.',art='Rückmeldung',
+                                      fuehrung='',pruefung='',grund='') for i,ref in enumerate(m['quellen'])}
+        d['codierung_hash']=coding_hash(d)
+        g=Graph(m,d)
+        for i,case in enumerate(g.order()):
+            candidates=g.candidates(case,d['initial'])
+            if g.height[case.split('/')[0]]>=2 and not g.fits(candidates):
+                sid='x'+str(i)
+                d['synthesen'][sid]=dict(fall=case,text='Das läuft gut.',kinder=candidates)
+                g=Graph(m,d)
+                candidates=[sid]
+            d['initial'][case]=candidates
+        totals=finish(m,d)
+        payload=BytesIO()
+        with ZipFile(payload,'w') as z:
+            z.writestr('analyse.json',encode(d));z.writestr('zahlen.json',encode(totals))
+        payload.seek(0)
+        res=self.client.post(job,data=dict(action='import',csrf=self.csrf,revision=revision(self.client.get(job)),
+                                           file=(payload,'Ergebnis.zip')))
+        self.assertEqual(res.status_code,303,res.text)
+        review=res.location
+        page=self.client.get(review)
+        self.assertEqual(page.status_code,200,page.text)
+        self.assertIn('HR-Prüfung',page.text)
+        self.assertEqual(self.client.post(review,data=dict(action='release',csrf=self.csrf,revision=revision(page))).status_code,303)
+        page=self.client.get(review)
+        self.assertIn('Aktiv freigegeben',page.text)
+        from freetext_bu_review import load
+        vid=review.split('/')[-1]
+        with self.db as c:
+            snap=json.loads(c.execute('SELECT snapshot FROM ft_jobs WHERE id=?',(m['auftrag'],)).fetchone()[0])
+            rev=load(c,vid,snap)
+            synthesis=next(iter(d['synthesen']))
+            leaf=next(iter(rev.graph.leaves[synthesis]))
+        for visibility,decision,expect in [('hide','unchanged',False),('show','protect',True)]:
+            page=self.client.get(review)
+            self.assertEqual(self.client.post(review,data=dict(action='edit',csrf=self.csrf,revision=revision(page),
+                kind='statement',key=leaf,body='Redigiert.',visibility=visibility,decision=decision)).status_code,303)
+            with self.db as c:
+                rev=load(c,vid,snap)
+                self.assertEqual(rev.protected(synthesis),expect)
+                self.assertEqual(rev.body(synthesis),d['synthesen'][synthesis]['text'])
+        self.assertIn('Prüfübersicht öffnen',self.client.get(job).text)
