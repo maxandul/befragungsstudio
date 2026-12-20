@@ -39,7 +39,7 @@ immer alle zulässigen Einzelaussagen enthalten, unabhängig vom Umfang.
 
 Andernfalls sinnvoll verwandte Gedanken zu separaten Absätzen zusammenfassen.
 Jeder neue Absatz unter synthesen mit neuer ID, fall, text, kinder (mindestens
-zwei unmittelbare Kandidaten). Es muss echte Textverkürzung geben. Keine künstlichen
+zwei unmittelbare Kandidaten), phase: "initial", vorgaenger: []. Es muss echte Textverkürzung geben. Keine künstlichen
 Sammelabsätze oder Themenlabels. Originalbelege bei Bedarf gezielt nachlesen.
 Allgemeine Zufriedenheit und Unzufriedenheit genauso wie konkrete Anliegen nach
 belegten Personen gewichten, nicht nach vermeintlichem Nutzen oder Dringlichkeit.
@@ -56,13 +56,13 @@ ausgeschiedenen Aussagen pro Paket und allen betroffenen initialen Fällen.
 Vergleiche auch einzelne Aspekte mit bestehenden Synthesen. Führe über Pakete
 hinweg eine kompakte Musterliste. In muster einen Eintrag je Muster anlegen
 (aussagen: IDs, tiefste: Liste tiefster gemeinsamer zulässiger OE-IDs, notiz).
-Der Prüfkern berechnet die zulässigen tiefsten OEs (Graph.deepest); auch
+Mit `python pruefen.py muster` berechnet der Prüfkern die tiefsten zulässigen OEs für alle Mustereinträge; auch
 allgemeine positive und negative Einschätzungen berücksichtigen. Prüfe dort
 Integration, neuen Absatz oder Austausch nach Personengewicht; danach alle
 betroffenen Vorfahren prüfen. Für jede ausgeschiedene Aussage unter abgleich
 die vollständige Liste faelle aus dem Skript und eine konkrete notiz zum Entscheid
 festhalten. Neue Textrevisionen nur mit neuen Synthese-IDs, vorhandene nie
-überschreiben. In final die vollständige finale Fallliste speichern.
+überschreiben. Neue Absätze erhalten phase: "abgleich" und vorgaenger: die ersetzten Absatz-IDs desselben Falls (bei ganz neuen Absätzen []). In final die vollständige finale Fallliste speichern.
 Unberücksichtigte Aussagen verbleiben im vollständigen Verzeichnis.
 
 ## E – Schlussprüfung

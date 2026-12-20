@@ -59,7 +59,7 @@ class BottomUpTests(unittest.TestCase):
     def test_word_limit_and_real_shortening(self):
         m,d=fixture(9,30)
         initial(m,d)
-        d['synthesen']['x']=dict(fall='office/q',text=' '.join(['Wort']*23),kinder=['s0','s1'])
+        d['synthesen']['x']=dict(fall='office/q',phase='initial',vorgaenger=[],text=' '.join(['Wort']*23),kinder=['s0','s1'])
         d['initial']['office/q']=['x']+['s'+str(i) for i in range(2,9)]
         self.assertEqual(finish(m,d)['office/q']['woerter'],233)
         d['synthesen']['x']['text']=' '.join(['Wort']*60)
@@ -71,7 +71,7 @@ class BottomUpTests(unittest.TestCase):
         m['fingerprint']=digest({k:v for k,v in m.items() if k!='fingerprint'})
         d['fingerprint']=m['fingerprint']
         initial(m,d)
-        d['synthesen']['x']=dict(fall='office/q',text='Kurz.',kinder=['s0','s1','s2'])
+        d['synthesen']['x']=dict(fall='office/q',phase='initial',vorgaenger=[],text='Kurz.',kinder=['s0','s1','s2'])
         d['initial']['office/q']=['x']+['s'+str(i) for i in range(3,12)]
         self.assertEqual(finish(m,d)['office/q']['gewichte']['x'],2)
         for children in (['s0'],['s0','s0'],['x','s0']):
@@ -89,7 +89,7 @@ class BottomUpTests(unittest.TestCase):
         m['fingerprint']=digest({k:v for k,v in m.items() if k!='fingerprint'})
         d['fingerprint']=m['fingerprint']
         initial(m,d)
-        d['synthesen']['x']=dict(fall='office/q',text='Kurz.',kinder=['s0','s1','s2'])
+        d['synthesen']['x']=dict(fall='office/q',phase='initial',vorgaenger=[],text='Kurz.',kinder=['s0','s1','s2'])
         d['initial']['office/q']=['x']+['s'+str(i) for i in range(3,12)]
         g=Graph(m,d)
         candidates=g.candidates('root/q',d['initial'])
@@ -105,7 +105,7 @@ class BottomUpTests(unittest.TestCase):
         d['codierung_hash']=coding_hash(d)
         g=initial(m,d)
         self.assertNotIn('s0',g.cases['office/q'])
-        d['synthesen']['x']=dict(fall='office/q',text='Kurz.',kinder=['s0','s1'])
+        d['synthesen']['x']=dict(fall='office/q',phase='initial',vorgaenger=[],text='Kurz.',kinder=['s0','s1'])
         with self.assertRaisesRegex(ValueError,'gesperrte'): Graph(m,d)
 
 
@@ -207,7 +207,7 @@ class ReviewRouteTests(unittest.TestCase):
             candidates=g.candidates(case,d['initial'])
             if g.height[case.split('/')[0]]>=2 and not g.fits(candidates):
                 sid='x'+str(i)
-                d['synthesen'][sid]=dict(fall=case,text='Das läuft gut.',kinder=candidates)
+                d['synthesen'][sid]=dict(fall=case,phase='initial',vorgaenger=[],text='Das läuft gut.',kinder=candidates)
                 g=Graph(m,d)
                 candidates=[sid]
             d['initial'][case]=candidates
@@ -262,3 +262,36 @@ class ReviewRouteTests(unittest.TestCase):
         report=self.client.get('/p/1/report?wave=W')
         self.assertNotIn('SCHUTZMARKER_SYNTHETISCH',report.text)
         self.assertIn('Prüfübersicht öffnen',self.client.get(job).text)
+
+
+class ReconciliationTests(unittest.TestCase):
+    def test_restoration_revision_and_deepest_common_scope(self):
+        m,d=fixture(12,5)
+        initial(m,d)
+        d['initial']['office/q']=d['initial']['office/q'][:10]
+        g=Graph(m,d)
+        dropped=g.initial()
+        self.assertEqual(len(dropped),2)
+        omitted=sorted(dropped)
+        self.assertEqual(g.deepest(omitted),['team'])
+        d['abgleich']={sid:dict(faelle=cases,notiz='Wiederkehrendes Muster geprüft.')
+                      for sid,cases in dropped.items()}
+        d['muster']=[dict(aussagen=omitted,tiefste=g.deepest(omitted),notiz='Gemeinsamer Gedanke')]
+        d['synthesen']['revision']=dict(fall='office/q',text='Gemeinsamer Gedanke.',kinder=omitted,
+                                         phase='abgleich',vorgaenger=[])
+        d['final']=deepcopy(d['initial'])
+        d['final']['office/q']=d['final']['office/q'][:-1]+['revision']
+        d['qualitaet']=dict(quellen=True,sprache=True,schutz=True,synthese=True)
+        self.assertEqual(verify(d,m)['office/q']['gewichte']['revision'],2)
+        d['muster'][0]['tiefste']=['office']
+        with self.assertRaisesRegex(ValueError,'tiefste gemeinsame OE'):verify(d,m)
+
+    def test_no_unnecessary_final_rewrite(self):
+        m,d=fixture(4,5)
+        initial(m,d)
+        d['final']=deepcopy(d['initial'])
+        d['synthesen']['new']=dict(fall='office/q',text='Neu.',kinder=['s0','s1'],
+                                   phase='abgleich',vorgaenger=[])
+        d['final']['office/q']=['new','s2','s3']
+        d['qualitaet']=dict(quellen=True,sprache=True,schutz=True,synthese=True)
+        with self.assertRaisesRegex(ValueError,'unbegründete Revision'):verify(d,m)

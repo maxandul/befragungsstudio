@@ -86,7 +86,10 @@ def import_version(c, job, bundle, payload):
     snapshot = json.loads(job['snapshot'])
     manifest = snapshot['manifest']
     data, totals = unpack(payload)
-    computed = rules.verify(data,manifest)
+    try:
+        computed = rules.verify(data,manifest)
+    except (KeyError,TypeError,RecursionError) as error:
+        raise ValueError("Ungültige Struktur des Format-5-Ergebnisses.") from error
     rules.check(rules.encode(computed) == rules.encode(totals),'Berechnete Fallzahlen stimmen nicht.')
     fingerprint = rules.digest(data)
     existing = c.execute('SELECT id FROM ft_versions WHERE job=? AND digest=?',(job['id'],fingerprint)).fetchone()
@@ -104,5 +107,17 @@ def import_version(c, job, bundle, payload):
             c.execute('''INSERT INTO ft_bu_edits(version,object_type,object_id,body,hidden,protected,reviewed)
                          SELECT ?,object_type,object_id,body,hidden,protected,reviewed FROM ft_bu_edits
                          WHERE version=? AND object_type IN ('statement','source')''',(vid,previous['id']))
+            # Retain a synthesis correction only if the exact graph node and
+            # (for report visibility) the exact case usage survive unchanged.
+            for edit in c.execute("SELECT * FROM ft_bu_edits WHERE version=? AND object_type='synthesis'",(previous['id'],)).fetchall():
+                key=edit['object_id']
+                sid=key.rsplit('/',1)[-1]
+                same=old.get('synthesen',{}).get(sid)==data['synthesen'].get(sid) and sid in data['synthesen']
+                if '/' in key:
+                    case=key.rsplit('/',1)[0]
+                    same=same and sid in data['final'].get(case,[])
+                if same:
+                    c.execute('INSERT INTO ft_bu_edits VALUES(?,?,?,?,?,?,?)',
+                              (vid,'synthesis',key,edit['body'],edit['hidden'],edit['protected'],edit['reviewed']))
             break
     return vid,True

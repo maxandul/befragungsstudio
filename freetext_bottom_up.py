@@ -178,7 +178,10 @@ class Graph:
         check(sid in self.syntheses and sid not in self._visiting, sid + ': unbekannter Verweis oder Zyklus')
         self._visiting.add(sid)
         row = self.syntheses[sid]
-        fields(row, 'fall text kinder', sid)
+        fields(row, 'fall text kinder phase vorgaenger', sid)
+        check(row['phase'] in ('initial','abgleich'), sid + ': ungültige Synthesephase')
+        ids(row['vorgaenger'], sid)
+        check(row['phase']=='abgleich' or not row['vorgaenger'], sid + ': initialer Absatz hat keinen Vorgänger')
         case = row['fall']
         check(case in self.cases and self.height[case.split('/')[0]] >= 2, sid + ': unzulässiger Synthesefall')
         string(row['text'], sid)
@@ -198,6 +201,11 @@ class Graph:
         check(leaves <= self.cases[case], sid + ': unzulässige oder gesperrte Belege')
         check(len(row['text'].split()) < sum(len(self.texts[k].split()) for k in row['kinder']),
               sid + ': keine tatsächliche Textverkürzung')
+        for predecessor in row['vorgaenger']:
+            check(predecessor in self.syntheses and self.syntheses[predecessor]['fall']==case,
+                  sid + ': ungültiger Revisionsvorgänger')
+            previous = self.resolve(predecessor)
+            check(previous & leaves, sid + ': Revision ohne gemeinsame Belege')
         self.leaves[sid] = leaves
         self.texts[sid] = row['text']
         self.refs[sid] = {self.statements[k]['quelle'] for k in leaves}
@@ -264,6 +272,7 @@ class Graph:
 
     def initial_view(self, case, elements, candidates):
         self.valid_view(case, elements)
+        check(all(k not in self.syntheses or self.syntheses[k]['phase']=='initial' for k in elements), case + ': Abgleichabsatz in initialer Ansicht')
         if self.height[case.split('/')[0]] <= 1:
             return
         if self.fits(candidates):
@@ -287,7 +296,7 @@ class Graph:
         # discarded freshly composed synthesis can be declared via its graph
         # node; it must use only otherwise unused candidates.
         for sid, row in self.syntheses.items():
-            if row['fall'] != case or sid in elements or sid in self.data['final'].get(case, []):
+            if row['fall'] != case or row['phase']!='initial' or sid in elements:
                 continue
             used = set(row['kinder'])
             if used <= available and not used & consumed:
@@ -369,7 +378,12 @@ class Graph:
                 # Only restored initial exclusions can extend the final
                 # bottom-up candidate set. Revisions may merge these with
                 # existing evidence, never invent or import another question.
-                reachable = self.covered(candidates) | {sid for sid in dropped if sid in self.cases[case]}
+                restored = {sid for sid in dropped if sid in self.cases[case]}
+                reachable = self.covered(candidates) | restored
+                if not restored and candidates == self.candidates(case,self.data['initial']):
+                    check(elements == self.data['initial'][case],
+                          case + ': unbegründete Revision ohne Schlussabgleich')
+
                 check(covered <= reachable, case + ': Belege nicht aus Weitergabe oder Schlussabgleich')
         fields(self.data['qualitaet'], 'quellen sprache schutz synthese', 'Qualitätsprüfung')
         for k,v in self.data['qualitaet'].items():
@@ -388,7 +402,7 @@ def main():
     import argparse
     parser = argparse.ArgumentParser()
     parser.add_argument('aktion', choices=['status','einfrieren','faelle','abgleich','kontrollieren',
-                                           'zwischenstand','abschliessen','synthese-neu'])
+                                           'zwischenstand','abschliessen','synthese-neu','muster'])
     parser.add_argument('--weiter')
     args = parser.parse_args()
     folder = Path(__file__).resolve().parent
@@ -427,6 +441,11 @@ def main():
         packages = [rows[i:i+30] for rows in by_question.values() for i in range(0,len(rows),30)]
         (folder/'abgleichpakete.json').write_bytes(encode(packages))
         print(len(packages), 'Abgleichpakete')
+    elif args.aktion == 'muster':
+        graph.initial()
+        for row in data['muster']:
+            row['tiefste']=graph.deepest(row['aussagen'])
+        path.write_bytes(encode(data))
     elif args.aktion == 'zwischenstand':
         check(args.weiter and args.weiter.strip(), 'Konkreten nächsten Schritt mit --weiter angeben.')
         with ZipFile(folder/'Zwischenstand.zip','w',ZIP_DEFLATED) as archive:

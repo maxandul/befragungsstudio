@@ -96,12 +96,27 @@
             },
             "uniqueItems": true,
             "minItems": 2
+          },
+          "phase": {
+            "enum": [
+              "initial",
+              "abgleich"
+            ]
+          },
+          "vorgaenger": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "uniqueItems": true
           }
         },
         "required": [
           "fall",
           "text",
-          "kinder"
+          "kinder",
+          "phase",
+          "vorgaenger"
         ],
         "additionalProperties": false
       }

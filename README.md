@@ -3,6 +3,15 @@
 Erste lokale Umsetzung für Befragungsdaten. Charts mit lokal mitgeliefertem Chart.js 4.4.8; Matplotlib wird nicht benötigt. Python 3.11 oder neuer mit Python
 Launcher unter Windows. Alle Oberflächendateien werden mitgeliefert.
 
+
+## Freitextanalyse: Bottom-up (Format 5)
+Der Einstieg erfolgt über **Textauswertung**. Neue Gesamtaufträge enthalten
+die verbindlichen Bottom-up-Anleitungen und das offline lauffähige Prüfprogramm.
+Format 4 bleibt nur als historischer interner Prüfpfad erhalten; für neue
+V5-Berichte ist eine aktuelle, explizit freigegebene Format-5-Analyse nötig.
+Siehe [Entwicklungs- und Abnahmestand](FREITEXT_BOTTOM_UP_ETAPPEN.md).
+Die älteren Freitext-Anleitungen dienen ausschliesslich der Historie.
+
 ## Start
 
 1. ZIP vollständig entpacken.
