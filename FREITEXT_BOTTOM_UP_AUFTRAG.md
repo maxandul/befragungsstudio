@@ -34,12 +34,23 @@ Ein Zwischenbericht im Chat ist kein Grund, die Arbeit zu unterbrechen.
   Erfasst bedeutet noch nicht inhaltlich geprüft. Ein Gesamtprozentsatz oder
   eine Restzeit lässt sich aus den Paketen nicht ableiten.
 
+## Bewertung von Rückmeldungen und Zusammenfassungen
+
+Setze das Feld `bewertung` bei jeder neuen Einzelaussage und jeder neuen Synthese, auch beim Abgleich. Bewerte nur den vorliegenden Wortlaut. Die Bewertung beeinflusst weder Auswahl noch Bündelung, Reihenfolge oder Formulierung.
+
+- `"Positiv"` für eine klar positive Erfahrung oder Einschätzung. Beispiel „Im Team kann ich mich auf die anderen verlassen.“
+- `"Kritisch"` für einen klaren Mangel oder eine negative Erfahrung. Beispiel „Von Änderungen erfahre ich oft zu spät.“
+- `"Neutral"` für eine rein sachliche Feststellung ohne Wertung. Beispiel „Das Team trifft sich jeden Montag.“
+- `""` bei gemischten, mehrdeutigen oder unklaren Aussagen. Beispiel „Das Team hilft mir, aber die Absprachen dauern zu lange.“ Auch bei Wünschen und Vorschlägen immer `""`. Ein Wunsch ist keine implizite Kritik.
+
+Eine Zusammenfassung erhält nur dann eine Bewertung, wenn der gesamte Absatz eindeutig ist. Keine Mehrheitsentscheidung, keine Ableitung aus Skalenwerten oder aus dem Ton der Frage. Reine Wünsche und Vorschläge bleiben auch als Zusammenfassung ohne Bewertung. Keine Aufteilung, um eindeutige Bewertungen zu erzeugen.
+
 ## A – Codierung
 Lies die Pakete nacheinander. Eine Quelle ist durch ihre ID, Fragekontext und Text
 definiert. Jede unabhängige Aussage erhält eine stabile, eindeutige ID (z.B. A0001)
 und genau eine quelle. Erhalte eine ausdrücklich beschriebene Folge bei der
 Erfahrung und den genannten Zweck bei der vorgeschlagenen Handlung.
-Felder: quelle, text, art (Rückmeldung/Wunsch/Vorschlag), fuehrung (nur eindeutig
+Felder: quelle, text, bewertung, art (Rückmeldung/Wunsch/Vorschlag), fuehrung (nur eindeutig
 angesprochene Ebene, sonst ""), pruefung und grund (sonst beide ""). Keine erfundenen
 Ich-/Wir-Stimmen; vorhandene Perspektive anonymitätsverträglich belassen. Alle Quellen
 vollständig gegenprüfen. Leere/inhaltslose Quellen unter ausgelassen mit Grund
@@ -72,7 +83,7 @@ immer alle zulässigen Einzelaussagen enthalten, unabhängig vom Umfang.
 
 Andernfalls sinnvoll verwandte Gedanken zu separaten Absätzen zusammenfassen.
 Jeder neue Absatz unter synthesen mit neuer ID, fall, text, kinder (mindestens
-zwei unmittelbare Kandidaten), phase: "initial", vorgaenger: []. Es muss echte Textverkürzung geben. Keine künstlichen
+zwei unmittelbare Kandidaten), bewertung (siehe oben), phase: "initial", vorgaenger: []. Es muss echte Textverkürzung geben. Keine künstlichen
 Sammelabsätze oder Themenlabels. Beginne mit dem gemeinsamen Gedanken.
 Ein Satz genügt oft. Lass entbehrliche Beispiele im Verzeichnis. Prüfe bei
 weiterer Verdichtung an den ursprünglichen Aussagen, ob der Arbeitsalltag

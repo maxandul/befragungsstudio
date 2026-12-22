@@ -15,6 +15,7 @@ VERSION = 5
 MAX_ELEMENTS = 10
 MAX_WORDS = 250
 KINDS = ('Rückmeldung', 'Wunsch', 'Vorschlag')
+RATINGS = ('Positiv', 'Kritisch', 'Neutral', '')
 BLOCKED = ('erforderlich', 'sensibel')
 
 
@@ -47,6 +48,15 @@ def read_json(raw):
 def fields(value, names, where):
     check(type(value) is dict and set(value) == set(names.split()),
           f'{where}: erwartet {names}.')
+
+
+def rated_fields(row, names, sid):
+    # Results and frozen codings from older format-5 jobs lack this attribute.
+    fields(row, names + (' bewertung' if isinstance(row, dict) and 'bewertung' in row else ''), sid)
+    value = row.get('bewertung', '')
+    check(value in RATINGS, sid + ': unbekannte Bewertung.')
+    check(not value or row.get('art', 'Rückmeldung') == 'Rückmeldung',
+          sid + ': Wünsche und Vorschläge erhalten keine Bewertung.')
 
 
 def keyed(value, where):
@@ -145,7 +155,7 @@ class Graph:
         self.questions_by_id = {}
         self.refs = {}
         for sid, row in self.statements.items():
-            fields(row, 'quelle text art fuehrung pruefung grund', sid)
+            rated_fields(row, 'quelle text art fuehrung pruefung grund', sid)
             ref = row['quelle']
             check(ref in self.sources and ref not in data['ausgelassen'], sid + ': unzulässige Quelle')
             for k in ('text', 'fuehrung', 'grund'):
@@ -179,7 +189,7 @@ class Graph:
         check(sid in self.syntheses and sid not in self._visiting, sid + ': unbekannter Verweis oder Zyklus')
         self._visiting.add(sid)
         row = self.syntheses[sid]
-        fields(row, 'fall text kinder phase vorgaenger', sid)
+        rated_fields(row, 'fall text kinder phase vorgaenger', sid)
         check(row['phase'] in ('initial','abgleich'), sid + ': ungültige Synthesephase')
         ids(row['vorgaenger'], sid)
         check(row['phase']=='abgleich' or not row['vorgaenger'], sid + ': initialer Absatz hat keinen Vorgänger')

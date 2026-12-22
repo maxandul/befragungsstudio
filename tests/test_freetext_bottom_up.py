@@ -37,6 +37,19 @@ def finish(m,d):
 
 
 class BottomUpTests(unittest.TestCase):
+    def test_rating_values_and_legacy_compatibility(self):
+        m,d=fixture()
+        row=next(iter(d['aussagen'].values()))
+        for value in ('Positiv','Kritisch','Neutral',''):
+            row['bewertung']=value
+            d['codierung_hash']=coding_hash(d)
+            Graph(m,d)
+        for kind,value in [('Wunsch','Kritisch'),('Vorschlag','Positiv'),('Rückmeldung','Gemischt')]:
+            row.update(art=kind,bewertung=value)
+            d['codierung_hash']=coding_hash(d)
+            with self.assertRaisesRegex(ValueError,'Bewertung'):
+                Graph(m,d)
+
     def test_lower_levels_complete_and_both_limits(self):
         m,d=fixture(24,14)
         g=initial(m,d)
@@ -294,7 +307,7 @@ class ReviewRouteTests(unittest.TestCase):
         with ZipFile(BytesIO(res.data)) as archive:
             m=read_json(archive.read('auftrag.json'))
             d=read_json(archive.read('analyse.json'))
-        d['aussagen']={'s'+str(i):dict(quelle=ref,text='Das ist sehr gut.',art='Rückmeldung',
+        d['aussagen']={'s'+str(i):dict(quelle=ref,text='Das ist sehr gut.',art='Rückmeldung',bewertung='Positiv',
                                       fuehrung='',pruefung='',grund='') for i,ref in enumerate(m['quellen'])}
         d['codierung_hash']=coding_hash(d)
         g=Graph(m,d)
@@ -302,7 +315,7 @@ class ReviewRouteTests(unittest.TestCase):
             candidates=g.candidates(case,d['initial'])
             if g.height[case.split('/')[0]]>=2 and not g.fits(candidates):
                 sid='x'+str(i)
-                d['synthesen'][sid]=dict(fall=case,phase='initial',vorgaenger=[],text='Das läuft gut.',kinder=candidates)
+                d['synthesen'][sid]=dict(fall=case,phase='initial',vorgaenger=[],text='Das läuft gut.',bewertung='Positiv',kinder=candidates)
                 g=Graph(m,d)
                 candidates=[sid]
             d['initial'][case]=candidates
@@ -346,6 +359,30 @@ class ReviewRouteTests(unittest.TestCase):
             self.assertTrue(any(b'"format": 5' in z.read(n) for n in z.namelist()))
         from freetext_bu_review import load
         vid=review.split('/')[-1]
+        self.assertTrue(all(x['bewertung']=='Positiv' for f in public['faelle']
+                            for x in f['aussagen']+f['gedanken']))
+        job_page=self.client.get(job)
+        fields=dict(csrf=self.csrf,version=vid,revision=revision(job_page),
+                    version_revision=re.search('name="version_revision" value="(.*?)"',job_page.text)[1])
+        download=self.client.post(job,data=dict(fields,action='ratings_export'))
+        self.assertEqual(download.status_code,200)
+        with ZipFile(BytesIO(download.data)) as archive:
+            task=read_json(archive.read('auftrag.json'))
+            values={}
+            for name in task['pakete']:
+                for key,row in read_json(archive.read('pakete/'+name)).items():
+                    self.assertEqual(set(row),{'art','text'})
+                    values[key]='Neutral'
+        def send(token,items):
+            payload=BytesIO(encode(dict(kennung=token,bewertungen=items)))
+            return self.client.post(job,data=dict(fields,action='ratings_import',file=(payload,'result.json')))
+        for token,items in [('wrong',values),(task['kennung'],{}),(task['kennung'],dict.fromkeys(values,'Falsch'))]:
+            self.assertEqual(send(token,items).status_code,400)
+        self.assertEqual(send(task['kennung'],values).status_code,303)
+        rated=report_payload(self.client.get('/p/1/report?wave=W').text)['freitext']
+        self.assertTrue(all(x['bewertung']=='Neutral' for f in rated['faelle']
+                            for x in f['aussagen']+f['gedanken']))
+        self.assertEqual(send(task['kennung'],values).status_code,400)
         with self.db as c:
             snap=json.loads(c.execute('SELECT snapshot FROM ft_jobs WHERE id=?',(m['auftrag'],)).fetchone()[0])
             rev=load(c,vid,snap)
@@ -358,6 +395,12 @@ class ReviewRouteTests(unittest.TestCase):
             with self.db as c:
                 rev=load(c,vid,snap)
                 self.assertEqual(rev.protected(synthesis),expect)
+                self.assertEqual(rev.rating(leaf),'')
+                from freetext_ratings import selection
+                ids,rows,_=selection(rev)
+                self.assertNotIn(leaf,ids.values())
+                if expect:
+                    self.assertNotIn(synthesis,ids.values())
                 self.assertEqual(rev.body(synthesis),d['synthesen'][synthesis]['text'])
         report=self.client.get('/p/1/report?wave=W')
         self.assertNotIn('SCHUTZMARKER_SYNTHETISCH',report.text)

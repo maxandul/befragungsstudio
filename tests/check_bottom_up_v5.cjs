@@ -2,8 +2,8 @@ const fs=require('fs'),vm=require('vm'),assert=require('assert');
 const src=fs.readFileSync('static/report-original-v5.js','utf8');
 const data={unit:'Amt',project:'Test',filename:'2026_11_Puls_Amt.html',cards:[],selected:['W'],reference_wave:'W',groups:[],participation:{current:[],history:[],children:[]},
 freitext:{format:5,faelle:[{id:'F1',typ:'Frage',titel:'Frage A',bezeichnung:'Kurzname',skalenfrage:'SKALENWORTLAUT',skalenkarte:'q1',ansicht:'Bottom-up',
-aussagen:[{id:'A1',text:'DETAILMARKER_ALPHA',art:'Rückmeldung',herkunft:['Nord']},{id:'A2',text:'DETAILMARKER_BETA',art:'Wunsch',herkunft:['Süd']},{id:'A3',text:'WEITEREMARKER',art:'Vorschlag',herkunft:['Nord']}],
-gedanken:[{id:'S1',text:'SYNTHMARKER',aussagen:['A1','A2']}],
+aussagen:[{id:'A1',text:'DETAILMARKER_ALPHA',art:'Rückmeldung',bewertung:'Kritisch',herkunft:['Nord']},{id:'A2',text:'DETAILMARKER_BETA',art:'Wunsch',herkunft:['Süd']},{id:'A3',text:'WEITEREMARKER',art:'Vorschlag',herkunft:['Nord']}],
+gedanken:[{id:'S1',text:'SYNTHMARKER',bewertung:'Positiv',aussagen:['A1','A2']}],
 hauptansicht:[{art:'Synthese',id:'S1'},{art:'Aussage',id:'A3'}],weitere:['A3']}] }};
 const nodes=new Map();function node(s){if(!nodes.has(s))nodes.set(s,{innerHTML:'',textContent:'',outerHTML:'<style></style>',showModal(){},close(){},scrollIntoView(){},focus(){}});return nodes.get(s)}
 node('chart-data').textContent=JSON.stringify(data);node('logic').textContent=src;
@@ -56,7 +56,22 @@ run('browse()');
 assert(node('#hits').innerHTML.includes('Ohne Zusammenfassung'));
 assert(node('#hits').innerHTML.includes('data-key="0-t0"'));
 assert(node('#hits').innerHTML.includes('class="members"'));
-run("setDir('synthesis','0-t0')");
+assert(run("slide(draft('0-t0'),0)").includes('ratingChip positive'));
+assert(run("slide(draft('0-0'),0)").includes('ratingChip critical'));
+run("setDir('rating','Kritisch')");
+assert(node('#hits').innerHTML.includes('DETAILMARKER_ALPHA'));
+assert(!node('#hits').innerHTML.includes('SYNTHMARKER'));
+run("setDir('rating','Positiv')");
+assert(node('#hits').innerHTML.includes('SYNTHMARKER'));
+assert(!node('#hits').innerHTML.includes('DETAILMARKER_ALPHA'));
+run("setDir('rating','none')");
+assert(node('#hits').innerHTML.includes('DETAILMARKER_BETA'));
+assert(!node('#hits').innerHTML.includes('ratingChip'));
+run("config('ratings',false)");
+assert.equal(run('S.filter.rating'),'');
+assert(!run("slide(draft('0-t0'),0)").includes('ratingChip'));
+assert(!run('bottomDirectory()').includes('Alle Bewertungen'));
+run("config('ratings',true);setDir('synthesis','0-t0')");
 assert(!node('#hits').innerHTML.includes('WEITEREMARKER'));
 run("setDir('synthesis','only')");
 assert(!node('#hits').innerHTML.includes('WEITEREMARKER'));

@@ -36,6 +36,10 @@ def install(c):
             for statement in BOTTOM_UP_SCHEMA:
                 c.execute(statement)
             c.execute('INSERT INTO ft_schema VALUES(2)')
+        c.execute("""CREATE TABLE IF NOT EXISTS ft_bu_ratings(
+            version TEXT NOT NULL REFERENCES ft_versions(id) ON DELETE CASCADE,
+            object_id TEXT NOT NULL, body_hash TEXT NOT NULL, rating TEXT NOT NULL,
+            PRIMARY KEY(version,object_id))""")
         c.execute('RELEASE freetext_upgrade')
     except Exception:
         c.execute('ROLLBACK TO freetext_upgrade')

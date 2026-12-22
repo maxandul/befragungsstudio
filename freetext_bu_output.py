@@ -68,6 +68,8 @@ def project(review,unit,scale_cards=None):
             if origin:
                 item['herkunft']=[origin]
             # Single-source statement never carries a person count.
+            if rating:=review.rating(sid):
+                item['bewertung']=rating
             statements.append(item)
         thoughts=[]
         main_view=[]
@@ -88,6 +90,8 @@ def project(review,unit,scale_cards=None):
                         thought['personen']=len(set().union(*groups.values()))
                         if all(groups):
                             thought['herkunft']=sorted(groups)
+                if rating:=review.rating(sid):
+                    thought['bewertung']=rating
                 thoughts.append(thought)
                 main_view.append(dict(art='Synthese',id=thought['id']))
                 assigned.update(refs)

@@ -88,6 +88,21 @@ def register(app,db,project,missing):
                     if action=='download':
                         return send_file(BytesIO(payload),mimetype='application/zip',as_attachment=True,
                                          download_name=archive_name(label,'Gesamtauftrag',jid))
+                elif action in ('ratings_export','ratings_import') and frozen:
+                    from freetext_ratings import export_ratings, import_ratings
+                    vid=request.form.get('version')
+                    version=c.execute("SELECT revision,state FROM ft_versions WHERE job=? AND id=?",(jid,vid)).fetchone()
+                    check(version and version['state']=='approved','Nur für die freigegebene Auswertung verfügbar.')
+                    check(str(version['revision'])==request.form.get('version_revision'),'Auswertung geändert. Bitte neu laden.')
+                    review=load(c,vid,snapshot)
+                    if action=='ratings_export':
+                        label=export_label(c,job,group)
+                        return send_file(BytesIO(export_ratings(review,label)),mimetype='application/zip',
+                                         as_attachment=True,download_name=archive_name(label,'Nachklassifizierung',jid))
+                    upload=request.files.get('file')
+                    check(upload is not None,'Bewertungsdatei fehlt.')
+                    count=import_ratings(c,review,upload.read(4_000_001))
+                    flash(f'Bewertung für {count} Texte verarbeitet. Bitte Berichte neu exportieren.')
                 elif action=='import' and frozen:
                     upload=request.files.get('file')
                     check(upload is not None,'Ergebnis-ZIP fehlt.')
@@ -107,7 +122,7 @@ def register(app,db,project,missing):
                                      download_name=archive_name(label,'Syntheseauftrag',jid))
                 else: raise ValueError('Aktion nicht verfügbar.')
                 return redirect(url_for('bu_job',pid=pid,jid=jid,page=page),code=303)
-            versions=c.execute('SELECT id,state,created FROM ft_versions WHERE job=? ORDER BY rowid DESC',(jid,)).fetchall()
+            versions=c.execute('SELECT id,state,created,revision FROM ft_versions WHERE job=? ORDER BY rowid DESC',(jid,)).fetchall()
         return render_template('bu_job.html',p=p,job=job,stale=stale,revision=revision,rows=rows,
                                page=page,pages=pages,frozen=frozen,versions=versions,tab='texts')
 

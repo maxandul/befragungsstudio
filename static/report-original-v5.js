@@ -16,8 +16,8 @@ function model(p){
   kind:c.typ==='Frage'?'Frage':'Eigenständiges Thema',title:c.titel,nav:c.bezeichnung||c.titel,question:c.skalenfrage||'',people:c.personen,total:c.anzahl,
   mode:c.ansicht==='Bottom-up'?'bottom':c.ansicht==='Zusammenfassung'?'all':'list',
   main:(c.hauptansicht||[]).map(e=>({kind:e.art,index:e.art==='Synthese'?(c.gedanken||[]).findIndex(t=>t.id===e.id):c.aussagen.findIndex(r=>r.id===e.id)})),
-  rows:c.aussagen.map(r=>({text:r.text,kind:r.art,group:r.unterthema||'',target:r.fuehrung||'',origin:(r.herkunft||[]).map(originLabel).join(', '),people:r.personen,example:(c.beispiele||[]).includes(r.id)})),
-  thoughts:(c.gedanken||[]).map(t=>({text:t.text,people:t.personen,origin:(t.herkunft||[]).map(originLabel).join(', '),refs:t.aussagen.map(id=>c.aussagen.findIndex(r=>r.id===id)).filter(i=>i>=0)})), card:c.skalenkarte
+  rows:c.aussagen.map(r=>({text:r.text,rating:r.art==='Rückmeldung'?r.bewertung:'',kind:r.art,group:r.unterthema||'',target:r.fuehrung||'',origin:(r.herkunft||[]).map(originLabel).join(', '),people:r.personen,example:(c.beispiele||[]).includes(r.id)})),
+  thoughts:(c.gedanken||[]).map(t=>({text:t.text,rating:t.bewertung,people:t.personen,origin:(t.herkunft||[]).map(originLabel).join(', '),refs:t.aussagen.map(id=>c.aussagen.findIndex(r=>r.id===id)).filter(i=>i>=0)})), card:c.skalenkarte
  }));
  const jump={};sections.forEach((c,i)=>{if(/^q[0-9]+$/.test(c.card||'')){let j=Number(c.card.slice(1))-1;(jump[j]??=[]).push(i)}});
  return {bottom:p.freitext?.format===5,unit:p.unit,title:p.project,date,groups,data,sections,jump,start:groups.flatMap(g=>g.scale.concat(g.mc))[0]??0,participation:p.participation};
@@ -25,12 +25,18 @@ function model(p){
 const h=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;');
 const B=(txt,code,c='',attr='')=>`<button type="button" class="${c}" onclick="${code}" ${attr}>${txt}</button>`;
 if(!String.prototype.replaceAll)String.prototype.replaceAll=function(a,b){return this.split(a).join(b)}
-const blank=c=>({page:'home',deck:[],filter:fresh(),localKinds:[],section:0,full:false,meta:true,group:true,dirty:false,back:'home',query:'',part:'',q:c.start,mode:'num',avg:true,n:true,hist:true,delta:true,oe:true,ci:false,windows:{},chartSlides:{},brief:true,scroll:0,editing:0});
+const blank=c=>({page:'home',deck:[],filter:fresh(),localKinds:[],section:0,full:false,meta:true,group:true,dirty:false,back:'home',query:'',part:'',q:c.start,mode:'num',avg:true,n:true,hist:true,delta:true,oe:true,ci:false,windows:{},chartSlides:{},brief:true,ratings:true,scroll:0,editing:0});
 const states=all.map(blank);if(source.saved)states[0]=source.saved;
 let current=0,S=states[0],C=all[0],pos=0,timer;
 const isExample=(s,r)=>s.mode==='sample'||s.mode==='all'&&!!r.example;
 const label=s=>s.mode==='bottom'?(s.thoughts.length?'Ausgewählte Aussagen und Zusammenfassungen':'Aussagen') :s.mode==='list'?'Alle Aussagen':s.mode==='sample'?'Zusammenfassung und '+s.rows.length+' Beispiele':'Zusammenfassung, Beispiele und alle Aussagen';
-const type=r=>`<span class="kind ${r.kind==='Vorschlag'?'suggest':r.kind==='Wunsch'?'wish':''}">${h(['Wunsch','Vorschlag'].includes(r.kind)?r.kind+' aus der Befragung':r.kind)}</span>`;
+const ratingNames=['Positiv','Kritisch','Neutral'];
+const hasRatings=()=>C.bottom&&C.sections.some(s=>s.rows.some(r=>r.rating)||s.thoughts.some(t=>t.rating));
+function ratingChip(r){
+ const index=ratingNames.indexOf(r.rating);
+ return S.ratings&&index>=0?'<span class="kind ratingChip '+['positive','critical','neutral'][index]+'">'+ratingNames[index]+'</span>':''
+}
+const type=r=>`<span class="kind ${r.kind==='Vorschlag'?'suggest':r.kind==='Wunsch'?'wish':''}">${h(['Wunsch','Vorschlag'].includes(r.kind)?r.kind+' aus der Befragung':r.kind)}</span>${ratingChip(r)}`;
 function notify(m){let a=$('#msg');if(!a)return;clearTimeout(timer);a.textContent=m;timer=setTimeout(()=>a.textContent='',3200)}
 function header(){
  $('nav').innerHTML=`<strong class="brand">Puls ${h(C.unit)}</strong>${B('Überblick',"go('home')",'nav '+(S.page==='home'?'on':''))}${B('Vertiefung',"go('detail')",'nav '+(S.page==='detail'?'on':''))}<div class="grow"></div>${B('Ansicht','drawer(0)','link')}${B('Lesehilfe','drawer(1)','link')}${B('Speichern'+(S.dirty?' *':''),'drawer(2)')}${B('Folien · '+S.deck.length,"go('deck')",'primary')}`
@@ -90,16 +96,16 @@ function readingGuide(){
  return '<div class="readingGuide">'+group('Wer zählt mit?',participationNotes)+group('Zahlen und Vergleiche',numbers)+group('Textantworten',texts)+'</div>'
 }
 function drawer(k){
- const a=$('#drawer'),options={avg:'Mittelwert im Überblick',n:'Gültige Antworten im Überblick',...(hasHistory()?{hist:'Verlaufslinien im Überblick',delta:'Veränderung zur vorherigen Welle'}:{}),...(C.data.some(x=>x.o.length)?{oe:'OE-Vergleich in der Vertiefung'}:{}),ci:'95%-Intervall der Zustimmung in der Vertiefung',...(C.sections.length?{brief:'Vorhandene Zusammenfassungen im Überblick',meta:'Personenzahl und Herkunft bei Aussagen',group:'Vollständige Listen nach Unterthema gliedern'}:{})};
+ const a=$('#drawer'),options={avg:'Mittelwert im Überblick',n:'Gültige Antworten im Überblick',...(hasHistory()?{hist:'Verlaufslinien im Überblick',delta:'Veränderung zur vorherigen Welle'}:{}),...(C.data.some(x=>x.o.length)?{oe:'OE-Vergleich in der Vertiefung'}:{}),ci:'95%-Intervall der Zustimmung in der Vertiefung',...(C.sections.length?{brief:'Vorhandene Zusammenfassungen im Überblick',meta:'Personenzahl und Herkunft bei Aussagen',...(hasRatings()?{ratings:'Bewertungen in Bericht und Folien'}:{}),group:'Vollständige Listen nach Unterthema gliedern'}:{})};
  a.innerHTML=`<div class="row split"><h2>${['Ansicht','Lesehilfe','Speichern'][k]}</h2>${B('Schliessen',"$('#drawer').close()",'link')}</div>`+[
  Object.entries(options).map(([id,n])=>`${id==='avg'?'<h3>Zahlen</h3>':id==='brief'?'<h3>Textantworten</h3>':''}<label><input type="checkbox" ${S[id]?'checked':''} onchange="config('${id}',this.checked)"> ${n}</label>`).join('')+'<p class="hint">Die Einstellungen gelten für diesen Bericht. Bei einem Zeitverlauf übernimmt die Folie den gewählten Ausschnitt und die Einstellung für die Intervalle. Beides kannst du auf der Folie separat anpassen.</p>',
  k===1?readingGuide():'',
  `<h3>Weiterarbeiten</h3><p>Die Arbeitskopie enthält die Daten für ${h(C.unit)}, die Ansicht und alle bearbeiteten Folien. Öffne die neu gespeicherte Datei zum Fortsetzen. Änderungen werden nicht automatisch gespeichert.</p><div class="spaced">${B('Arbeitskopie speichern','work()','primary')}</div><h3>Präsentieren</h3><p>Die HTML-Präsentation enthält nur deine Folien samt eigenen Ergänzungen. Prüfe die Auswahl vor einer Weitergabe.</p><div class="spaced">${S.deck.length?B('Präsentation exportieren','publish()'):'Noch keine Folien ausgewählt.'}</div>`][k];a.showModal();if(k===1)a.scrollTop=0
 }
-function config(k,v){S[k]=v;if(k==='meta'&&!v){S.filter.min=0;S.filter.origin='';S.filter.sort='group'}S.dirty=true;render();drawer(0)}
+function config(k,v){S[k]=v;if(k==='ratings'&&!v)S.filter.rating='';if(k==='meta'&&!v){S.filter.min=0;S.filter.origin='';S.filter.sort='group'}S.dirty=true;render();drawer(0)}
 const f=(x,p=1)=>Number.isFinite(x)?x.toFixed(p).replace('.',','):'–',pct=x=>Number.isFinite(x)?f(x)+' %':'–',last=i=>C.data[i].h.slice(-1)[0],hasHistory=()=>C.data.some(x=>x.h.length>1);
 
-function fresh(){return {q:'',question:'',synthesis:'',topic:'',kinds:[],origin:'',target:'',min:0,selected:false,sort:'group',page:0,bundle:false,per:20}}
+function fresh(){return {q:'',question:'',synthesis:'',rating:'',topic:'',kinds:[],origin:'',target:'',min:0,selected:false,sort:'group',page:0,bundle:false,per:20}}
 const kindList=['Rückmeldung','Wunsch','Vorschlag'];
 const stripKind=name=>name.replace(' aus der Befragung','');
 function simple(txt){return String(txt).toLocaleLowerCase('de-CH').replace(/ä/g,'ae').replace(/ü/g,'ue').replace(/ö/g,'oe').replace(/[^a-z0-9éèà]+/gi,' ').trim()}
@@ -129,13 +135,14 @@ function refreshDir(){$('#directory').innerHTML=directory();results()}
 function bottomDirectory(){
  const m=S.filter,origins=[...new Set(indexOfRows().flatMap(({r})=>r.origin? r.origin.split(', '):[]))].sort((a,b)=>a.localeCompare(b,'de-CH'));
  const field=(name,key,values,first)=>`<label>${name}<select onchange="setDir('${key}',this.value)">${options([['',first],...values],m[key])}</select></label>`;
+ const ratings=S.ratings&&hasRatings()?field('Bewertung','rating',[...ratingNames.map(v=>[v,v]),['none','Ohne Bewertung']],'Alle Bewertungen'):'';
  const choices=[['with','Mit Zusammenfassung'],['none','Ohne Zusammenfassung'],['direct','Einzeln unter Textantworten'],['only','Nur im Verzeichnis']];
  const grouped=C.sections.map((s,i)=>(m.question===''||+m.question===i)&&s.thoughts.length?`<optgroup label="${h(s.title)}">${options(s.thoughts.map((t,j)=>[i+'-t'+j,t.text]),m.synthesis)}</optgroup>`:'').join('');
  return `<div class="cap">${h(C.unit)} · ${h(C.date)}</div><h1>Aussagenverzeichnis</h1><p class="note">Jede Einzelaussage stammt aus einer Antwort. Eine Person kann mehrere Einzelaussagen beitragen.</p>
  <section class="filters5">
  <div class="fields">${field('Frage','question',C.sections.map((s,i)=>[i,s.title]),'Alle Fragen')}
  <label>Zusammenfassung<select id="synthesis" onchange="setDir('synthesis',this.value)">${options([['','Alle Aussagen'],...choices],m.synthesis)}${grouped}</select></label>
- ${field('Herkunft','origin',origins,'Alle Herkünfte')}</div>
+ ${field('Herkunft','origin',origins,'Alle Herkünfte')}${ratings}</div>
  <div class="findrow"><label>Wortsuche<input type="search" id="dirSearch" value="${h(m.q)}" oninput="setDir('q',this.value)" placeholder="Aussagen durchsuchen"></label>
  <div class="row kinds">${chips(m.kinds,'toggleKind')}</div>${B('Filter zurücksetzen','resetDir()','link reset')}</div></section><div id="hits"></div>`;
 }
@@ -144,13 +151,17 @@ function bottomResults(){
  let html='';
  C.sections.forEach((s,i)=>{
   if(m.question!==''&&+m.question!==i)return;
-  const matches=j=>{let r=s.rows[j];return (!m.kinds.length||m.kinds.includes(stripKind(r.kind)))&&(!m.origin||r.origin.split(', ').includes(m.origin))&&terms.every(t=>simple(r.text).includes(t))};
+  const rated=r=>!m.rating||(m.rating==='none'?!r.rating:r.rating===m.rating);
+  const matches=j=>{let r=s.rows[j];return rated(r)&&(!m.kinds.length||m.kinds.includes(stripKind(r.kind)))&&(!m.origin||r.origin.split(', ').includes(m.origin))&&terms.every(t=>simple(r.text).includes(t))};
   const f=m.synthesis,{direct,assigned}=statementGroups(s);
   let content=s.thoughts.map((t,j)=>{
    const key=i+'-t'+j;
    if(f&&f!=='with'&&f!==key)return '';
-   const ids=t.refs.filter(matches);if(!ids.length)return '';
-   return `<div class="sGroup"><div class="entry syn"><div>${summaryChip}<p>${h(t.text)}</p>${detailsMeta(t,S.meta)}</div>${plus(key)}</div><div class="members">${ids.map(k=>bottomStatement(s,i,k)).join('')}</div></div>`
+   const ids=t.refs.filter(matches);
+   const showSummary=rated(t)&&(ids.length||(m.rating&&!m.kinds.length&&!m.origin&&terms.every(term=>simple(t.text).includes(term))));
+   const entries=ids.map(k=>bottomStatement(s,i,k)).join('');
+   if(!showSummary)return entries;
+   return `<div class="sGroup"><div class="entry syn"><div>${summaryChip}${ratingChip(t)}<p>${h(t.text)}</p>${detailsMeta(t,S.meta)}</div>${plus(key)}</div>${entries?'<div class="members">'+entries+'</div>':''}</div>`
   }).join('');
   if(!f||['direct','none','only'].includes(f)){
    const ids=s.rows.map((_,j)=>j).filter(j=>!assigned.has(j)&&matches(j)&&(f==='direct'?direct.has(j):f==='only'?!direct.has(j):true));
@@ -170,7 +181,7 @@ function freitextRows(i){
  return s.main.map(e=>{
   if(e.kind!=='Synthese')return bottomStatement(s,i,e.index);
   const t=s.thoughts[e.index];if(!t)return '';
-  return `<div class="entry syn"><div>${summaryChip}<p>${h(t.text)}</p>${detailsMeta(t,S.meta)}
+  return `<div class="entry syn"><div>${summaryChip}${ratingChip(t)}<p>${h(t.text)}</p>${detailsMeta(t,S.meta)}
   ${t.refs.length?`<details><summary>Zugehörige Aussagen</summary>${t.refs.map(j=>bottomStatement(s,i,j)).join('')}</details>`:''}</div>${plus(i+'-t'+e.index)}</div>`;
  }).join('');
 }
@@ -387,7 +398,7 @@ function home(){
  ${textHome()}
  ${S.brief?C.sections.map((s,i)=>s.thoughts.length?block(B(h(s.title)+' ›','openItem('+i+')','question'),null,thoughts(s,i,false)):'').join(''):''}`:''}`
 }
-function thoughts(s,i,refs=true){return s.thoughts.map((t,j)=>`<div class="entry${C.bottom?' syn':''}"><div>${C.bottom?summaryChip:''}<p>${h(t.text)}</p>${refs?`<details><summary>Zugehörige Aussagen</summary>${t.refs.map(k=>`<div class="entry"><div>${type(s.rows[k])}<p>${h(s.rows[k].text)}</p>${detailsMeta(s.rows[k],S.meta)}</div>${plus(i+'-'+k)}</div>`).join('')}</details>`:''}</div>${plus(i+'-t'+j)}</div>`).join('')}
+function thoughts(s,i,refs=true){return s.thoughts.map((t,j)=>`<div class="entry${C.bottom?' syn':''}"><div>${C.bottom?summaryChip+ratingChip(t):''}<p>${h(t.text)}</p>${refs?`<details><summary>Zugehörige Aussagen</summary>${t.refs.map(k=>`<div class="entry"><div>${type(s.rows[k])}<p>${h(s.rows[k].text)}</p>${detailsMeta(s.rows[k],S.meta)}</div>${plus(i+'-'+k)}</div>`).join('')}</details>`:''}</div>${plus(i+'-t'+j)}</div>`).join('')}
 
 function numbers(){
  if(!C.data.length)return '<p>Keine ausweisbaren quantitativen Ergebnisse.</p>';let i=S.q,r=last(i),c=C.data[i],j=C.jump[i],mcq=r.type!=='scale';
@@ -453,7 +464,7 @@ function content(key){
  let i=Number(key.slice(1).split('_')[0]),t=key[0];
  if(key.includes('-')){
   let [idx,n]=key.split('-'),s=C.sections[idx],thought=n.startsWith('t'),a=thought?null:s.rows[n];
-  return {title:s.title,tag:thought?'Zusammenfassung':isExample(s,a)?'Ausgewähltes Beispiel':'Aussage',text:thought?s.thoughts[Number(n.slice(1))].text:a.text,txt:true,context:s.title,target:a?.target,kind:a?type(a):'',meta:a?detailsMeta(a,S.meta):thought?detailsMeta(s.thoughts[Number(n.slice(1))],S.meta):''}
+  return {title:s.title,tag:thought?'Zusammenfassung':isExample(s,a)?'Ausgewähltes Beispiel':'Aussage',text:thought?s.thoughts[Number(n.slice(1))].text:a.text,txt:true,context:s.title,target:a?.target,kind:a?type(a):ratingChip(s.thoughts[Number(n.slice(1))]),meta:a?detailsMeta(a,S.meta):thought?detailsMeta(s.thoughts[Number(n.slice(1))],S.meta):''}
  }
  if(key==='p1')return {title:'Rücklauf nach Einheit',html:participationTable(),tag:'Teilnahme',large:true};
  if(t==='p')return {title:'Teilnahme und Rücklauf',html:participation(),tag:'Teilnahme'};

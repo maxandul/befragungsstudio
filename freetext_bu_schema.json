@@ -32,6 +32,9 @@
               "Vorschlag"
             ]
           },
+          "bewertung": {
+            "enum": ["Positiv", "Kritisch", "Neutral", ""]
+          },
           "fuehrung": {
             "type": "string"
           },
@@ -96,6 +99,9 @@
             },
             "uniqueItems": true,
             "minItems": 2
+          },
+          "bewertung": {
+            "enum": ["Positiv", "Kritisch", "Neutral", ""]
           },
           "phase": {
             "enum": [

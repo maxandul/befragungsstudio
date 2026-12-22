@@ -1,6 +1,6 @@
 """Format-5 HR overlays. Immutable graph, separate visibility and protection."""
 import json
-from freetext_bottom_up import Graph, check, MAX_ELEMENTS, MAX_WORDS, BLOCKED
+from freetext_bottom_up import Graph, check, MAX_ELEMENTS, MAX_WORDS, BLOCKED, digest
 
 
 class Review:
@@ -10,6 +10,19 @@ class Review:
         self.edits={(r['object_type'],r['object_id']):dict(r) for r in c.execute(
             'SELECT * FROM ft_bu_edits WHERE version=?',(version,))}
         self.scope_to_unit={v:k for k,v in snapshot['scopes'].items()}
+
+        self.ratings={sid:(key,value) for sid,key,value in c.execute(
+            'SELECT object_id,body_hash,rating FROM ft_bu_ratings WHERE version=?',(version,))}
+
+    def rating(self,sid):
+        body=self.body(sid)
+        if sid in self.ratings:
+            key,value=self.ratings[sid]
+            return value if key==digest(body) else ''
+        if body!=self.graph.texts[sid]:
+            return ''
+        row=self.graph.statements.get(sid) or self.graph.syntheses[sid]
+        return row.get('bewertung','')
 
     def edit(self,kind,key):
         return self.edits.get((kind,key),{})

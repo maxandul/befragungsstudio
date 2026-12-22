@@ -140,3 +140,11 @@ dialog:has(#participation-heading){width:min(780px,calc(100vw - 32px));max-width
 @media(max-width:480px){.readingGuide dl>div{grid-template-columns:1fr;gap:2px}}
 
 .entry .kind.summaryChip{background:#dceefa;color:#004976;padding:3px 10px;border-radius:16px;font-size:13px;font-weight:bold}
+
+.kind.ratingChip{padding:3px 10px;border-radius:16px;font-weight:bold}
+.kind+.ratingChip{margin-left:7px}
+.ratingChip.positive{background:#e2f4e8;color:#14643e}
+.ratingChip.critical{background:#fce8e6;color:#9b332f}
+.ratingChip.neutral{background:#ebeff2;color:#465563}
+@media(min-width:781px){#directory .fields:has(label:nth-child(4)){grid-template-columns:1fr 1.25fr .8fr .75fr}}
+@media(min-width:781px) and (max-width:960px){#directory .fields:has(label:nth-child(4)){grid-template-columns:1fr 1fr}}

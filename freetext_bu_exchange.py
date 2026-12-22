@@ -110,6 +110,14 @@ def import_version(c, job, bundle, payload):
             c.execute('''INSERT INTO ft_bu_edits(version,object_type,object_id,body,hidden,protected,reviewed)
                          SELECT ?,object_type,object_id,body,hidden,protected,reviewed FROM ft_bu_edits
                          WHERE version=? AND object_type IN ('statement','source')''',(vid,previous['id']))
+            # Carry supplementary labels only for unchanged items. A changed
+            # editorial body also invalidates them when the review is read.
+            ratings=c.execute('SELECT object_id,body_hash,rating FROM ft_bu_ratings WHERE version=?',
+                              (previous['id'],)).fetchall()
+            c.executemany('INSERT INTO ft_bu_ratings(version,object_id,body_hash,rating) VALUES(?,?,?,?)',
+                          [(vid,sid,key,value) for sid,key,value in ratings
+                           if sid in data['aussagen'] or (sid in data['synthesen'] and
+                              data['synthesen'][sid]==old['synthesen'].get(sid))])
             # Retain a synthesis correction only if the exact graph node and
             # (for report visibility) the exact case usage survive unchanged.
             for edit in c.execute("SELECT * FROM ft_bu_edits WHERE version=? AND object_type='synthesis'",(previous['id'],)).fetchall():

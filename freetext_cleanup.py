@@ -9,7 +9,7 @@ from freetext_bottom_up import check, digest
 
 LEGACY = {'wave': ('wave_text_jobs', 'Früherer Wellenauftrag'),
           'single': ('text_jobs', 'Früherer Einzelauftrag')}
-DEPENDENTS = ('ft_active', 'ft_bu_edits', 'ft_changes', 'ft_reviews', 'ft_summaries',
+DEPENDENTS = ('ft_active', 'ft_bu_ratings', 'ft_bu_edits', 'ft_changes', 'ft_reviews', 'ft_summaries',
               'ft_topics', 'ft_sources', 'ft_statements')
 
 

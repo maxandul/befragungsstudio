@@ -232,6 +232,7 @@
       "A01": {
         "quelle": "R01",
         "text": "Zwischen Beratungsgesprächen fehlt mir Zeit, die Dossiers nachzuführen.",
+        "bewertung": "Kritisch",
         "art": "Rückmeldung",
         "fuehrung": "",
         "pruefung": "",
@@ -240,6 +241,7 @@
       "A02": {
         "quelle": "R02",
         "text": "Ich kann die Gespräche zwischen den Terminen kaum dokumentieren. Oft hole ich das erst am nächsten Tag nach.",
+        "bewertung": "Kritisch",
         "art": "Rückmeldung",
         "fuehrung": "",
         "pruefung": "",
@@ -248,6 +250,7 @@
       "A03": {
         "quelle": "R03",
         "text": "Für die Dokumentation bleibt zwischen den Beratungsterminen zu wenig Zeit.",
+        "bewertung": "Kritisch",
         "art": "Rückmeldung",
         "fuehrung": "",
         "pruefung": "",
@@ -256,6 +259,7 @@
       "A04": {
         "quelle": "R04",
         "text": "Ich schaffe die Gesprächsnotizen zwischen zwei Beratungen kaum.",
+        "bewertung": "Kritisch",
         "art": "Rückmeldung",
         "fuehrung": "",
         "pruefung": "",
@@ -264,6 +268,7 @@
       "A05": {
         "quelle": "R05",
         "text": "Zwischen den Beratungen ist die Zeit für die Dokumentation zu knapp.",
+        "bewertung": "Kritisch",
         "art": "Rückmeldung",
         "fuehrung": "",
         "pruefung": "",
@@ -272,6 +277,7 @@
       "A06": {
         "quelle": "R06",
         "text": "Ich kann die Dossiers zwischen den Gesprächen kaum nachführen.",
+        "bewertung": "Kritisch",
         "art": "Rückmeldung",
         "fuehrung": "",
         "pruefung": "",
@@ -280,6 +286,7 @@
       "A07": {
         "quelle": "R07",
         "text": "Bei schwierigen Dossiers hilft mir mein Team.",
+        "bewertung": "Positiv",
         "art": "Rückmeldung",
         "fuehrung": "",
         "pruefung": "",
@@ -288,6 +295,7 @@
       "A08": {
         "quelle": "R08",
         "text": "Bei schwierigen Fällen unterstützen mich meine Kolleginnen und Kollegen.",
+        "bewertung": "Positiv",
         "art": "Rückmeldung",
         "fuehrung": "",
         "pruefung": "",
@@ -296,6 +304,7 @@
       "A09": {
         "quelle": "R09",
         "text": "Mein Team hilft mir auch bei komplizierten Fällen.",
+        "bewertung": "Positiv",
         "art": "Rückmeldung",
         "fuehrung": "",
         "pruefung": "",
@@ -304,6 +313,7 @@
       "A10": {
         "quelle": "R10",
         "text": "Bei schwierigen Fällen bekomme ich Hilfe im Team.",
+        "bewertung": "Positiv",
         "art": "Rückmeldung",
         "fuehrung": "",
         "pruefung": "",
@@ -312,6 +322,7 @@
       "A11": {
         "quelle": "R11",
         "text": "Bei komplexen Dossiers kann ich mich auf die Hilfe im Team verlassen.",
+        "bewertung": "Positiv",
         "art": "Rückmeldung",
         "fuehrung": "",
         "pruefung": "",
@@ -320,6 +331,7 @@
       "A12": {
         "quelle": "R12",
         "text": "Zwischen den Beratungsgesprächen reicht die Zeit für die Dokumentation kaum.",
+        "bewertung": "Kritisch",
         "art": "Rückmeldung",
         "fuehrung": "",
         "pruefung": "",
@@ -328,6 +340,7 @@
       "A13": {
         "quelle": "R13",
         "text": "Zwischen den Beratungen fehlt mir Zeit für die Gesprächsnotizen.",
+        "bewertung": "Kritisch",
         "art": "Rückmeldung",
         "fuehrung": "",
         "pruefung": "",
@@ -336,6 +349,7 @@
       "A14": {
         "quelle": "R14",
         "text": "Ich kann die Dossiers zwischen zwei Beratungen kaum nachführen.",
+        "bewertung": "Kritisch",
         "art": "Rückmeldung",
         "fuehrung": "",
         "pruefung": "",
@@ -344,6 +358,7 @@
       "A15": {
         "quelle": "R15",
         "text": "Zwischen zwei Beratungsterminen bleibt zu wenig Zeit für die Dokumentation.",
+        "bewertung": "Kritisch",
         "art": "Rückmeldung",
         "fuehrung": "",
         "pruefung": "",
@@ -352,6 +367,7 @@
       "A16": {
         "quelle": "R16",
         "text": "Ich bekomme bei Fragen Hilfe im Team.",
+        "bewertung": "Positiv",
         "art": "Rückmeldung",
         "fuehrung": "",
         "pruefung": "",
@@ -360,6 +376,7 @@
       "A17": {
         "quelle": "R17",
         "text": "Wenn ich nicht weiterkomme, hilft mir jemand im Team.",
+        "bewertung": "Positiv",
         "art": "Rückmeldung",
         "fuehrung": "",
         "pruefung": "",
@@ -368,6 +385,7 @@
       "A18": {
         "quelle": "R18",
         "text": "Mein Team hilft mir bei Problemen.",
+        "bewertung": "Positiv",
         "art": "Rückmeldung",
         "fuehrung": "",
         "pruefung": "",
@@ -376,6 +394,7 @@
       "A19": {
         "quelle": "R19",
         "text": "Bei Fragen kann ich auf die Unterstützung im Team zählen.",
+        "bewertung": "Positiv",
         "art": "Rückmeldung",
         "fuehrung": "",
         "pruefung": "",
@@ -384,6 +403,7 @@
       "A20": {
         "quelle": "R20",
         "text": "Bei Schwierigkeiten hilft mir mein Team.",
+        "bewertung": "Positiv",
         "art": "Rückmeldung",
         "fuehrung": "",
         "pruefung": "",
@@ -392,7 +412,7 @@
     },
     "ausgelassen": {},
     "sensible_quellen": {},
-    "codierung_hash": "508d2d2e2d9a9001d694250c7a15879176f8526986b9b4d42bc3427249a4a91d",
+    "codierung_hash": "772e4841512af909d73d203cfc19b692ee4d75c7b53c39e185f24ca041b31b02",
     "synthesen": {
       "S1": {
         "fall": "Bereich/Q",
@@ -405,6 +425,7 @@
           "A06"
         ],
         "text": "Zwischen Beratungsgesprächen fehlt Zeit für die Dokumentation. Manche Dossiers bleiben bis zum nächsten Tag liegen.",
+        "bewertung": "Kritisch",
         "phase": "initial",
         "vorgaenger": []
       },
@@ -418,6 +439,7 @@
           "A11"
         ],
         "text": "Bei schwierigen Fällen bekommen Mitarbeitende Hilfe im Team.",
+        "bewertung": "Positiv",
         "phase": "initial",
         "vorgaenger": []
       },
@@ -431,6 +453,7 @@
           "A15"
         ],
         "text": "Zwischen Beratungsgesprächen bleibt zu wenig Zeit für die Dokumentation.",
+        "bewertung": "Kritisch",
         "phase": "initial",
         "vorgaenger": []
       },
@@ -445,6 +468,7 @@
           "A20"
         ],
         "text": "Bei Schwierigkeiten hilft das Team.",
+        "bewertung": "Positiv",
         "phase": "initial",
         "vorgaenger": []
       }
