@@ -133,7 +133,7 @@ def create_app(instance=None):
         if 'missing_override' not in [r[1] for r in c.execute('PRAGMA table_info(questions)')]:
             c.execute('ALTER TABLE questions ADD COLUMN missing_override INTEGER NOT NULL DEFAULT 0')
             c.execute('UPDATE questions SET missing_override=1 WHERE missing != ?', (DEFAULT_MISSING,))
-        for column,definition in [('sort_order','INTEGER NOT NULL DEFAULT 0'),('text_parent',"TEXT NOT NULL DEFAULT ''")]:
+        for column,definition in [('same_wording','INTEGER NOT NULL DEFAULT 0'),('sort_order','INTEGER NOT NULL DEFAULT 0'),('text_parent',"TEXT NOT NULL DEFAULT ''")]:
             if column not in [r[1] for r in c.execute('PRAGMA table_info(questions)')]:
                 c.execute(f'ALTER TABLE questions ADD COLUMN {column} {definition}')
         from report_themes import apply_afa_report_defaults
@@ -373,7 +373,10 @@ def create_app(instance=None):
                     text_parent=f.get(f'text_parent_{i}',groups[key][0]['text_parent']) if typ=='text' else ''
                     if text_parent and (text_parent not in groups or groups[text_parent][0]['type']=='text'):
                         raise ValueError('Die zugehörige Frage muss eine vorhandene quantitative Frage sein.')
-                    pending.append(dict(canonical=key,label=label,type=typ,theme=value('theme').strip(),
+                    same_wording = (typ == 'scale' and len(groups[key]) > 1 and
+                                    (value('same_wording') == 'on' if value('wording_control')
+                                     else all(q['same_wording'] for q in groups[key])))
+                    pending.append(dict(same_wording=int(same_wording),canonical=key,label=label,type=typ,theme=value('theme').strip(),
                         minimum=lo,maximum=hi,top_from=top,missing=value('missing').strip(),
                         missing_override=int(value('missing_override')=='on'),options=value('options'),
                         include=int(value('include')=='on'),sort_order=order,text_parent=text_parent))
@@ -401,6 +404,8 @@ def create_app(instance=None):
                         if q['canonical'] in all_keys and q['type']=='scale' and (q['minimum'],q['maximum'],q['top_from'])!=(chosen['minimum'],chosen['maximum'],chosen['top_from']):
                             raise ValueError('Skala und Zustimmungsgrenze müssen für verknüpfte Fragen übereinstimmen.')
                     # Zielfrage bestimmt Berichtsname und Berechnung; Rohantworten bleiben erhalten.
+                    # A new combination needs an explicit decision about all its sources.
+                    chosen['same_wording'] = int(chosen['type']=='scale' and f.get('link_same_wording')=='on')
                     pending=[{**chosen,'old_key':q['canonical']} if q['canonical'] in all_keys else {**q,'old_key':q['canonical']} for q in pending]
                 else:
                     pending=[{**q,'old_key':q['canonical']} for q in pending]
@@ -427,10 +432,12 @@ def create_app(instance=None):
                             c.execute('DELETE FROM question_exclusions WHERE project=? AND source=? AND wave=?',(pid,source,wave))
                 for q in pending:
                     c.execute("""UPDATE questions SET canonical=?,label=?,type=?,theme=?,minimum=?,maximum=?,
-                      top_from=?,missing=?,options=?,include=?,missing_override=?,sort_order=?,text_parent=? WHERE project=? AND canonical=?""",
+                      top_from=?,missing=?,options=?,include=?,missing_override=?,sort_order=?,text_parent=?,same_wording=? WHERE project=? AND canonical=?""",
                       (q['canonical'],q['label'],q['type'],q['theme'],q['minimum'],q['maximum'],q['top_from'],
-                       q['missing'],q['options'],q['include'],q['missing_override'],q['sort_order'],q['text_parent'],pid,q['old_key']))
+                       q['missing'],q['options'],q['include'],q['missing_override'],q['sort_order'],q['text_parent'],q['same_wording'],pid,q['old_key']))
                 if split_source:
+                    c.execute('''UPDATE questions SET same_wording=0 WHERE project=? AND canonical=(
+                        SELECT canonical FROM questions WHERE project=? AND source=?)''',(pid,pid,split_source))
                     c.execute('UPDATE questions SET canonical=? WHERE project=? AND source=?',
                               ('separate_'+secrets.token_hex(8),pid,split_source))
                 c.execute('INSERT INTO question_settings VALUES(?,?) ON CONFLICT(project) DO UPDATE SET missing=excluded.missing',
@@ -982,11 +989,13 @@ def create_app(instance=None):
                 return report(pid,prepare_report_selection(pid,c),c)
         ctx=report_data(pid,selection=selection,connection=connection)
         cards=[]
+        identical={r[0] for r in connection.execute('''SELECT canonical FROM questions
+            WHERE project=? GROUP BY canonical HAVING COUNT(*)>1 AND MIN(same_wording)=1''',(pid,))}
         for canonical,rows in ctx['grouped'].items():
             children=[dict(unit=child['unit'],group_kind=child.get('group_kind','oe'),**quantitative_row(next(r for r in cr if r['canonical']==canonical and r['wave']==ctx['reference_wave'])))
                       for child,cr in ctx['child_results'] if any(r['canonical']==canonical and r['wave']==ctx['reference_wave'] and r['n']>=ctx['minimum'] for r in cr)]
             comparisons=[dict(kind=comp['kind'],label=comp['label'],rows=[quantitative_row(r) for r in comp['rows'] if r['canonical']==canonical]) for comp in ctx['comparisons']]
-            cards.append(dict(canonical=canonical,label=rows[-1]['label'],wording=rows[-1]['wording'],theme=rows[-1]['theme'] or 'Weitere Fragen',rows=[quantitative_row(r) for r in rows],children=children,comparisons=comparisons))
+            cards.append(dict(canonical=canonical,same_wording=canonical in identical,label=rows[-1]['label'],wording=rows[-1]['wording'],theme=rows[-1]['theme'] or 'Weitere Fragen',rows=[quantitative_row(r) for r in rows],children=children,comparisons=comparisons))
         from freetext_output import ReportRead, for_report
         wave=ctx['reference_wave']
         scope_id=freetext_unit(ctx['node'],ctx['dimension'],ctx['unit'],wave,

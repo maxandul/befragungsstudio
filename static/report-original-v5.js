@@ -10,7 +10,7 @@ function model(p){
   const compatible=r=>!ref||r.type!=='scale'||['minimum','maximum','top_from'].every(k=>r[k]===ref[k]);
   const history=waves.map(w=>{const r=c.rows.find(r=>r.wave===w);return r&&compatible(r)?{...r,counts:r.counts||{}}:missing(w)});
   const o=[...c.children,...c.comparisons.flatMap(x=>x.rows.filter(r=>r.wave===date).map(r=>({...r,unit:x.label,reference:x.kind})))].filter(r=>r.type==='scale'&&r.top2!=null&&compatible(r));
-  return {h:history,o};
+  return {h:history,o,sameWording:c.same_wording};
  });
  const sections=(p.freitext?.faelle||[]).map(c=>({
   kind:c.typ==='Frage'?'Frage':'Eigenständiges Thema',title:c.titel,nav:c.bezeichnung||c.titel,question:c.skalenfrage||'',people:c.personen,total:c.anzahl,
@@ -339,6 +339,11 @@ function interval(r){
  const c=r.top2_ci95;return c&&c.length===2&&c.every(Number.isFinite)&&c[0]<=r.top2&&c[1]>=r.top2?c:null
 }
 const ciCaption=r=>'95%-Konfidenzintervall '+interval(r).map(x=>f(x)).join('–')+' %';
+function wordingChanged(i,a,b){
+ if(C.data[i].sameWording)return false;
+ const clean=text=>(text||'').replace(/[\u200b\ufeff]/g,'').replace(/\s+/g,' ').trim();
+ return clean(a.wording)!==clean(b.wording)
+}
 function line(i,mini=false,onSlide=false){
  const full=C.data[i].h,axisRows=mini?axis().slice(-MINI_LIMIT):chartRows(i,onSlide);
  const data=mini?axisRows.map(a=>full.find(r=>r.wave===a.wave)):axisRows;
@@ -352,7 +357,7 @@ function line(i,mini=false,onSlide=false){
  if(!mini)for(let v of [0,50,100])a+=`<path d="M42 ${Y(v)}H551" stroke="#d6e3ed"/><text x="36" y="${Y(v)+5}" font-size="13" text-anchor="end" fill="#526d81">${v}%</text>`;
  data.forEach((r,j)=>{
   let prev=data[j-1];if(!r||!prev||!Number.isFinite(r.top2)||!Number.isFinite(prev.top2))return;
-  a+=`<line x1="${X(j-1)}" y1="${Y(prev.top2)}" x2="${X(j)}" y2="${Y(r.top2)}" stroke="#006eac" stroke-width="${mini?2:3}" ${prev.wording!==r.wording?'stroke-dasharray="5 4"':''}/>`
+  a+=`<line x1="${X(j-1)}" y1="${Y(prev.top2)}" x2="${X(j)}" y2="${Y(r.top2)}" stroke="#006eac" stroke-width="${mini?2:3}" ${wordingChanged(i,prev,r)?'stroke-dasharray="5 4"':''}/>`
  });
  const multi=needsMonths(valid);
  data.forEach((r,j)=>{
@@ -375,7 +380,7 @@ function note(i,onSlide=false){
  const rs=chartRows(i,onSlide),distinct=new Map(),bits=[];
  if(viewPrefs(i,onSlide).ci&&rs.some(interval))bits.push('<span class="ciLegend">Vertikale Linien zeigen die 95%-Konfidenzintervalle.</span>');
  if(viewPrefs(i,onSlide).ci&&rs.some(complete))bits.push(censusNote);
- for(const r of rs)if(r.top2!=null&&r.wording!==last(i).wording){if(!distinct.has(r.wording))distinct.set(r.wording,[]);distinct.get(r.wording).push(h(r.wave))}
+ for(const r of rs)if(r.top2!=null&&wordingChanged(i,r,last(i))){if(!distinct.has(r.wording))distinct.set(r.wording,[]);distinct.get(r.wording).push(h(r.wave))}
  for(const [v,waves] of distinct)bits.push(waves.join(', ')+' · Abweichender Wortlaut «'+h(v)+'»');
  return bits.map(x=>'<p class="hint">'+x+'</p>').join('')
 }

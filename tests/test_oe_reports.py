@@ -58,6 +58,33 @@ class OrganisationReportTests(unittest.TestCase):
         payload=json.loads(re.search(rb'<script id="chart-data" type="application/json">(.*?)</script>',r.data,re.S)[1])
         return r,payload
 
+    def test_identical_wording_is_optional_and_resets_on_split(self):
+        with self.db() as c:
+            c.execute("""INSERT INTO questions(project,source,canonical,label,type,theme,missing)
+                         VALUES(1,'old','old','Früher','scale','Thema','')""")
+            c.execute("""UPDATE answers SET source='old',raw=json_set(raw,'$.Question','Früher')
+                         WHERE source='q' AND wave='2024'""")
+        def save(keys, **options):
+            form=dict(csrf=self.csrf,group_key=keys,**options)
+            for i,key in enumerate(keys):
+                for field,value in dict(type='text' if key=='txt' else 'scale',label=key,
+                                        minimum='1',maximum='5',top_from='4',include='on').items():
+                    form[f'{field}_{i}']=value
+            r=self.client.post('/p/1/questions',data=form,headers={'Accept':'application/json'})
+            self.assertEqual(r.status_code,200,r.data[:200])
+        save(['q','old','txt'],action='link',selected_group='old',link_target='q',link_same_wording='on')
+        card=self.payload()[1]['cards'][0]
+        self.assertTrue(card['same_wording'])
+        self.assertEqual(card['rows'][0]['wording'],'Früher')
+        self.assertIn('Wortlaut als identisch behandeln',self.client.get('/p/1/questions').text)
+        save(['q','txt'],wording_control_0='1')
+        self.assertFalse(self.payload()[1]['cards'][0]['same_wording'])
+        save(['q','txt'],wording_control_0='1',same_wording_0='on')
+        self.assertTrue(self.payload()[1]['cards'][0]['same_wording'])
+        save(['q','txt'],split_source='old')
+        with self.db() as c:
+            self.assertEqual(c.execute('SELECT sum(same_wording) FROM questions').fetchone()[0],0)
+
     def test_report_payload_contains_no_scale_frequencies_or_raw_text_fields(self):
         _,payload=self.payload('oe='+self.node('Bereich','A')['id'])
         card=payload['cards'][0]
