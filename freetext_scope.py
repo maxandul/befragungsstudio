@@ -50,7 +50,16 @@ def build(sources, wave, entries=(), invitations=None, issues=None):
         item['parent'] = questions[item['key'][2]].get('text_parent', '')
         item['allowed'] = {}
 
+    # Include empty response slots. A question asked only of a subset (e.g.
+    # managers) must not reveal a small eligible group via its origin label.
+    audience = defaultdict(set)
+    for row in rows:
+        q = questions[row['source']]
+        if q['type']=='text' and q['include'] and (row['source'],wave) not in sources[5]:
+            audience[q['canonical']].add((wave,row['feedback']))
+    restricted = {q:people for q,people in audience.items() if len(people)<len(origins)}
     unit_ids = {u["id"] for u in units}
+    report_paths = {tuple(u['path']) for u in units if not u['virtual']}
     reports = {}
     for unit in units:
         path = tuple(unit['path'])
@@ -59,6 +68,7 @@ def build(sources, wave, entries=(), invitations=None, issues=None):
         scope = unit['id']
         reports[scope] = dict(label=unit['label'], participants=len(members),
                               office=office, virtual=unit['virtual'], path=path)
+        recipients = defaultdict(set)
         for person in members:
             cohort = partition.membership.get(person)
             if cohort is None:
@@ -68,20 +78,26 @@ def build(sources, wave, entries=(), invitations=None, issues=None):
             if anchor[:len(path)] != path or (unit['virtual'] and
                                                (kind != 'ordinary' or anchor != path)):
                 continue
-            if kind == 'adhoc':
+            # A pooled cohort stays indivisible. Only name a child when the
+            # entire cohort is already eligible for that child's report.
+            child = anchor[:len(path)+1]
+            if len(anchor)>len(path) and child in report_paths:
+                origin = child[-1][1]
+            elif kind == 'adhoc' or len(anchor)>len(path):
                 origin = 'ad hoc'
-            elif len(anchor) > len(path):
-                origin = anchor[len(path)][1]
             elif kind == 'leadership':
                 origin = 'Führungsteam'
             elif not unit['virtual'] and scope + '-direct' in unit_ids:
                 origin = DIRECT_LABEL
             else:
                 origin = ''
-            # Participation already gates both the report unit and the privacy cohort.
-            # A single valid comment is sufficient even for a sparse question.
-            for item in by_person[person]:
-                item['allowed'][scope] = origin
+            recipients[child,origin].add(person)
+
+        for (_,origin), people in recipients.items():
+            masked = {q for q,eligible in restricted.items() if len(people & eligible)<MINIMUM}
+            for person in people:
+                for item in by_person[person]:
+                    item['allowed'][scope] = 'ad hoc' if item['canonical'] in masked else origin
 
     # Build independent jobs even when one project contains several offices.
     offices = {}

@@ -121,7 +121,10 @@ class Graph:
         self.manifest, self.data = manifest, data
         strict = 'bewertung' in manifest
         fields(manifest, 'version auftrag fingerprint basis fragen quellen baum' +
-               (' bewertung' if strict else ''), 'Auftrag')
+               (' bewertung' if strict else '') +
+               (' min_personen' if 'min_personen' in manifest else ''), 'Auftrag')
+        check('min_personen' not in manifest or manifest['min_personen']==2,
+              'Unbekannte Mindestzahl für Zusammenfassungen.')
         check(not strict or manifest['bewertung'] == 2, 'Bewertungsschema unbekannt.')
         check(manifest['version'] == VERSION and manifest['fingerprint'] ==
               digest({k:v for k,v in manifest.items() if k != 'fingerprint'}), 'Auftragsfingerabdruck ungültig.')
@@ -218,6 +221,11 @@ class Graph:
                     origin = self.nodes[origin]['parent']
                 check(origin == ancestor, sid + ': fremde Synthese')
             leaves.update(subset)
+        # Older frozen jobs remain verifiable under their original rules.
+        if 'min_personen' in self.manifest:
+            people = {self.sources[self.statements[k]['quelle']]['person'] for k in leaves}
+            check(len(people)>=self.manifest['min_personen'],
+                  sid + ': Eine Zusammenfassung braucht mindestens zwei unterschiedliche Personen.')
         check(leaves <= self.cases[case], sid + ': unzulässige oder gesperrte Belege')
         check(len(row['text'].split()) < sum(len(self.texts[k].split()) for k in row['kinder']),
               sid + ': keine tatsächliche Textverkürzung')

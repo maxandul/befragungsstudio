@@ -106,14 +106,15 @@ function readingGuide(){
  const texts=[];
  if(S.ratings&&hasRatings())texts.push(row('Bewertung','«Differenziert» verbindet positive und kritische Aspekte. «Neutral» steht für sachliche oder nicht eindeutig wertende Aussagen. «Kritisch» sagt nichts über die Schwere aus.'));
  const anyEntry=test=>C.sections.some(s=>s.rows.some(test)||s.thoughts.some(test));
- if(C.bottom&&C.sections.some(s=>s.thoughts.some(t=>t.people!=null)))texts.push(row('Personenzahl','Die Zahl gilt für die ganze Zusammenfassung. Addiere die Zahlen nicht, da eine Person in mehreren Zusammenfassungen vorkommen kann.'));
+ if(anyEntry(r=>r.origin))texts.push(row('Herkunft','Die Herkunft zeigt, aus welchen direkt unterstellten Einheiten oder Gruppen die Rückmeldungen stammen. Auf einer höheren Ebene kann die gemeinsame übergeordnete Einheit erscheinen.'));
+ if(C.bottom&&C.sections.some(s=>s.thoughts.length))texts.push(row('Anzahl Personen','Wir zählen jede Person pro Zusammenfassung einmal. Bei anonymisierter Herkunft oder ausgeblendeten Belegen zeigen wir keine Zahl. Eine Person kann zu mehreren Zusammenfassungen beitragen.'));
  if(C.bottom&&C.sections.some(s=>{
   const {direct,assigned}=statementGroups(s);
   return s.rows.some((_,i)=>!direct.has(i)&&!assigned.has(i))
  }))texts.push(row('Auswahl','Der Filter «Nur im Verzeichnis» zeigt Aussagen, die weder in einer Zusammenfassung im Überblick noch einzeln in der Vertiefung stehen.'));
- if(anyEntry(r=>r.target))texts.push(row('Angesprochen','Diese Führungsebene ist in der Rückmeldung gemeint.'+(anyEntry(r=>r.origin)?' Die Herkunft zeigt, aus welcher Einheit die Rückmeldung kommt.':'')));
+ if(anyEntry(r=>r.target))texts.push(row('Angesprochen','Diese Führungsebene ist in der Rückmeldung gemeint.'));
  if(anyEntry(r=>r.origin.split(', ').includes(anonymousOrigin)))texts.push(row(anonymousOrigin,paragraphs(
-  'Bei Organisationseinheiten mit weniger als fünf Teilnehmenden anonymisieren wir die Herkunft der Textantworten. Auf einer höheren Ebene können wir diese Antworten gemeinsam zeigen, wenn die Einheiten mit anonymisierter Herkunft zusammen mindestens fünf Teilnehmende erreichen.',
+  'Bei weniger als fünf Teilnehmenden anonymisieren wir die Herkunft. Bei Fragen an bestimmte Gruppen zählen dafür nur die Personen, die die Frage erhalten haben. Auf einer höheren Ebene können wir diese Antworten gemeinsam zeigen, wenn die Einheiten mit anonymisierter Herkunft zusammen mindestens fünf Teilnehmende erreichen.',
   '<strong>Beispiel</strong><br>In drei Teams nehmen 6, 4 und 3 Personen teil. Team 1 erscheint separat. Die Textantworten aus Team 2 und 3 können im Abteilungsbericht gemeinsam unter «'+anonymousOrigin+'» erscheinen (4 + 3 = 7).'
  )));
  return '<div class="readingGuide">'+group('Wer zählt mit?',participationNotes)+group('Zahlen und Vergleiche',numbers)+group('Textantworten',texts)+'</div>'

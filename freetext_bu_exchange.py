@@ -26,7 +26,7 @@ def prepare(bundle):
         local[ref] = dict(key=row['key'],parent=row['parent'],text=redact(row['text']),
                           wording=redact(row['wording']),origins=row['allowed'])
     rules.check(local,'Keine zulässigen Antworten für diesen Auftrag.')
-    manifest = dict(version=rules.VERSION,auftrag=token(),fragen={},bewertung=2,
+    manifest = dict(version=rules.VERSION,auftrag=token(),fragen={},bewertung=2,min_personen=2,
                     quellen=sources,baum={nodes[k]:dict(v,parent=nodes[v['parent']] if v['parent'] else '')
                                          for k,v in bundle['tree'].items()})
     return dict(manifest=manifest,sources=local,questions=questions,scopes=scopes,

@@ -92,6 +92,10 @@ in der gegebenen Reihenfolge in initial[Fall] übernehmen. Auf Höhe 0/1 sind
 immer alle zulässigen Einzelaussagen enthalten, unabhängig vom Umfang.
 
 Andernfalls sinnvoll verwandte Gedanken zu separaten Absätzen zusammenfassen.
+Jeder Absatz muss Beiträge von mindestens zwei unterschiedlichen Personen enthalten.
+Prüfe die Personen-IDs der ursprünglichen Quellen, auch beim Schlussabgleich.
+Mehrere Gedanken derselben Person genügen nicht. Lass sie als Einzelaussagen stehen
+und beachte die bisherigen Grenzen und Auswahlregeln.
 Jeder neue Absatz unter synthesen mit neuer ID, fall, text, kinder (mindestens
 zwei unmittelbare Kandidaten), bewertung (siehe oben), phase: "initial", vorgaenger: []. Es muss echte Textverkürzung geben. Keine künstlichen
 Sammelabsätze oder Themenlabels. Beginne mit dem gemeinsamen Gedanken.

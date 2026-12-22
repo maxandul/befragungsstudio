@@ -120,6 +120,20 @@ class AnalysisTests(unittest.TestCase):
         self.assertIn(area,rows['A-T-1-','c'])
         self.assertEqual(rows['B-T-0-','a'][units['Office / B']],'ad hoc')
 
+    def test_pool_moves_as_one_group_and_restricted_audience_counts_empty_slots(self):
+        def origins():
+            group=self.bundle()
+            units={key:u['label'] for key,u in group['reports'].items()}
+            return [{units[k]:o for k,o in row['allowed'].items()} for row in group['sources']
+                    if row['canonical']=='b' and row['key'][1].startswith('B-')]
+        all_rows=origins()
+        self.assertEqual(len(all_rows),5)
+        self.assertTrue(all(row['Office / B']=='ad hoc' and row['Office']=='B' for row in all_rows))
+        self.db.execute("UPDATE answers SET answer='' WHERE source='b' AND feedback LIKE 'B-%' AND feedback!='B-T-0-'")
+        self.assertEqual(origins()[0]['Office'],'B')
+        self.db.execute("DELETE FROM answers WHERE source='b' AND feedback='B-S-0-'")
+        self.assertEqual(origins()[0]['Office'],'ad hoc')
+
     def test_one_text_is_enough_for_five_participants_including_direct_groups(self):
         from freetext_bu_exchange import prepare as prepare_v5
         self.add_invitations()
@@ -127,6 +141,7 @@ class AnalysisTests(unittest.TestCase):
                            AND feedback NOT IN ('A-T-1-', 'A--0-', 'B-T-0-')""")
         group = self.bundle()
         snapshot = prepare_v5(group)
+        self.assertEqual(snapshot['manifest']['min_personen'], 2)
         scopes = snapshot['scopes']
         units = {u['label']: scopes[k] for k, u in group['reports'].items()}
         origins = {row['key'][1]: snapshot['manifest']['quellen'][ref]['berichte']

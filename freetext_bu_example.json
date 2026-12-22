@@ -223,12 +223,13 @@
         }
       }
     },
-    "fingerprint": "fc0098545ed88d6fce72e262e2e425e44eacf7a407d002ae15e3acf7c4cd0080"
+    "min_personen": 2,
+    "fingerprint": "ce19453e31124b68d6523b2a42a661516afefe5fa11dc1504d3355f9857f7da7"
   },
   "analyse": {
     "version": 5,
     "auftrag": "synthetisch",
-    "fingerprint": "fc0098545ed88d6fce72e262e2e425e44eacf7a407d002ae15e3acf7c4cd0080",
+    "fingerprint": "ce19453e31124b68d6523b2a42a661516afefe5fa11dc1504d3355f9857f7da7",
     "aussagen": {
       "A01": {
         "quelle": "R01",

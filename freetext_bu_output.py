@@ -1,7 +1,6 @@
 """Recipient-safe format-5 projection. Called only by freetext_output."""
 from collections import defaultdict
 import json
-from core import MINIMUM
 from freetext_bu_review import load
 from freetext_bottom_up import VERSION
 
@@ -93,7 +92,7 @@ def project(review,unit,scale_cards=None):
                     for ref in graph.refs[sid]:
                         source=graph.sources[ref]
                         groups[source['berichte'][scope]].add(source['person'])
-                    if groups and all(len(people)>=MINIMUM for people in groups.values()):
+                    if groups and 'ad hoc' not in groups:
                         thought['personen']=len(set().union(*groups.values()))
                     # Every contributing statement already discloses this report-level
                     # origin. Never infer origins for hidden or unlabelled statements.

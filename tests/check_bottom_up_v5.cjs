@@ -43,6 +43,7 @@ assert(run("S.page==='directory'"));
 run("go('detail')");
 run('drawer(1)');
 const guide=node('#drawer').innerHTML;
+assert(guide.includes('<dt>Herkunft</dt>')&&guide.includes('<dt>Anzahl Personen</dt>'));
 assert(!guide.includes('Synthese')&&!guide.includes('[anonymisierte OE]')&&!guide.includes('95%-Intervall'));
 assert(!guide.includes('Auswahl')&&!guide.includes('Angesprochen'));
 run("C.sections[0].rows[1].origin=originLabel('ad hoc');drawer(1)");

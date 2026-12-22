@@ -37,6 +37,24 @@ def finish(m,d):
 
 
 class BottomUpTests(unittest.TestCase):
+    def test_new_jobs_require_distinct_people_even_with_different_source_ids(self):
+        m,d=fixture(n=2)
+        m['quellen']['r1']['person']='p0'
+        d['synthesen']['Z']=dict(fall='office/q',phase='initial',vorgaenger=[],
+                                 text='Kurz.',kinder=['s0','s1'])
+        def refresh():
+            m['fingerprint']=digest({k:v for k,v in m.items() if k!='fingerprint'})
+            d['fingerprint']=m['fingerprint']
+        refresh()
+        Graph(m,d)  # Existing frozen job.
+        m['min_personen']=2
+        refresh()
+        with self.assertRaisesRegex(ValueError,'zwei unterschiedliche Personen'):
+            Graph(m,d)
+        m['quellen']['r1']['person']='p1'
+        refresh()
+        self.assertEqual(Graph(m,d).persons('Z'),{'p0','p1'})
+
     def test_summary_origin_uses_only_visible_sources_and_counts_distinct_people(self):
         from types import SimpleNamespace
         from freetext_bu_output import project
@@ -60,6 +78,8 @@ class BottomUpTests(unittest.TestCase):
         self.assertNotIn('herkunft',summary())
         self.assertNotIn('personen',summary())
         visible.add('s0')
+        graph.sources['r0']['berichte']['office']='Andere OE'
+        self.assertEqual(summary()['personen'],6)
         graph.sources['r0']['berichte']['office']='Bereich'
         graph.sources['r0']['person']=graph.sources['r1']['person']
         self.assertEqual(summary()['personen'],5)
