@@ -33,7 +33,13 @@
             ]
           },
           "bewertung": {
-            "enum": ["Positiv", "Kritisch", "Neutral", ""]
+            "enum": [
+              "Positiv",
+              "Kritisch",
+              "Neutral",
+              "Differenziert",
+              ""
+            ]
           },
           "fuehrung": {
             "type": "string"
@@ -56,9 +62,36 @@
           "art",
           "fuehrung",
           "pruefung",
-          "grund"
+          "grund",
+          "bewertung"
         ],
-        "additionalProperties": false
+        "additionalProperties": false,
+        "if": {
+          "properties": {
+            "art": {
+              "const": "Rückmeldung"
+            }
+          }
+        },
+        "then": {
+          "properties": {
+            "bewertung": {
+              "enum": [
+                "Positiv",
+                "Kritisch",
+                "Neutral",
+                "Differenziert"
+              ]
+            }
+          }
+        },
+        "else": {
+          "properties": {
+            "bewertung": {
+              "const": ""
+            }
+          }
+        }
       }
     },
     "ausgelassen": {
@@ -101,7 +134,24 @@
             "minItems": 2
           },
           "bewertung": {
-            "enum": ["Positiv", "Kritisch", "Neutral", ""]
+            "enum": [
+              "Positiv",
+              "Kritisch",
+              "Neutral",
+              "Differenziert",
+              "Wunsch",
+              "Vorschlag",
+              "Wunsch + Vorschlag",
+              "Positiv + Wunsch",
+              "Positiv + Vorschlag",
+              "Positiv + Wunsch + Vorschlag",
+              "Kritisch + Wunsch",
+              "Kritisch + Vorschlag",
+              "Kritisch + Wunsch + Vorschlag",
+              "Differenziert + Wunsch",
+              "Differenziert + Vorschlag",
+              "Differenziert + Wunsch + Vorschlag"
+            ]
           },
           "phase": {
             "enum": [
@@ -122,7 +172,8 @@
           "text",
           "kinder",
           "phase",
-          "vorgaenger"
+          "vorgaenger",
+          "bewertung"
         ],
         "additionalProperties": false
       }

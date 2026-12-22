@@ -15,7 +15,11 @@ VERSION = 5
 MAX_ELEMENTS = 10
 MAX_WORDS = 250
 KINDS = ('Rückmeldung', 'Wunsch', 'Vorschlag')
-RATINGS = ('Positiv', 'Kritisch', 'Neutral', '')
+RATINGS = ('Positiv', 'Kritisch', 'Neutral', 'Differenziert')
+REQUESTS = ('Wunsch', 'Vorschlag', 'Wunsch + Vorschlag')
+SUMMARY_RATINGS = RATINGS + REQUESTS + tuple(
+    tone + ' + ' + intent for tone in RATINGS if tone != 'Neutral' for intent in REQUESTS
+)
 BLOCKED = ('erforderlich', 'sensibel')
 
 
@@ -50,13 +54,15 @@ def fields(value, names, where):
           f'{where}: erwartet {names}.')
 
 
-def rated_fields(row, names, sid):
+def rated_fields(row, names, sid, strict):
     # Results and frozen codings from older format-5 jobs lack this attribute.
     fields(row, names + (' bewertung' if isinstance(row, dict) and 'bewertung' in row else ''), sid)
     value = row.get('bewertung', '')
-    check(value in RATINGS, sid + ': unbekannte Bewertung.')
-    check(not value or row.get('art', 'Rückmeldung') == 'Rückmeldung',
-          sid + ': Wünsche und Vorschläge erhalten keine Bewertung.')
+    if 'art' in row and row['art'] != 'Rückmeldung':
+        check(value == '', sid + ': Wünsche und Vorschläge erhalten keine zusätzliche Bewertung.')
+        return
+    choices = RATINGS if 'art' in row else SUMMARY_RATINGS
+    check(value in choices or (not strict and value == ''), sid + ': fehlende oder ungültige Bewertung.')
 
 
 def keyed(value, where):
@@ -113,7 +119,10 @@ class Graph:
     """Internal-only derived leaf sets, question binding and person weights."""
     def __init__(self, manifest, data, *, complete=True):
         self.manifest, self.data = manifest, data
-        fields(manifest, 'version auftrag fingerprint basis fragen quellen baum', 'Auftrag')
+        strict = 'bewertung' in manifest
+        fields(manifest, 'version auftrag fingerprint basis fragen quellen baum' +
+               (' bewertung' if strict else ''), 'Auftrag')
+        check(not strict or manifest['bewertung'] == 2, 'Bewertungsschema unbekannt.')
         check(manifest['version'] == VERSION and manifest['fingerprint'] ==
               digest({k:v for k,v in manifest.items() if k != 'fingerprint'}), 'Auftragsfingerabdruck ungültig.')
         fields(data, 'version auftrag fingerprint aussagen ausgelassen sensible_quellen codierung_hash synthesen initial final abgleich muster qualitaet', 'Analyse')
@@ -155,7 +164,7 @@ class Graph:
         self.questions_by_id = {}
         self.refs = {}
         for sid, row in self.statements.items():
-            rated_fields(row, 'quelle text art fuehrung pruefung grund', sid)
+            rated_fields(row, 'quelle text art fuehrung pruefung grund', sid, strict)
             ref = row['quelle']
             check(ref in self.sources and ref not in data['ausgelassen'], sid + ': unzulässige Quelle')
             for k in ('text', 'fuehrung', 'grund'):
@@ -189,7 +198,7 @@ class Graph:
         check(sid in self.syntheses and sid not in self._visiting, sid + ': unbekannter Verweis oder Zyklus')
         self._visiting.add(sid)
         row = self.syntheses[sid]
-        rated_fields(row, 'fall text kinder phase vorgaenger', sid)
+        rated_fields(row, 'fall text kinder phase vorgaenger', sid, 'bewertung' in self.manifest)
         check(row['phase'] in ('initial','abgleich'), sid + ': ungültige Synthesephase')
         ids(row['vorgaenger'], sid)
         check(row['phase']=='abgleich' or not row['vorgaenger'], sid + ': initialer Absatz hat keinen Vorgänger')

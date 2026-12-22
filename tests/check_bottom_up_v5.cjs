@@ -3,7 +3,7 @@ const src=fs.readFileSync('static/report-original-v5.js','utf8');
 const data={unit:'Amt',project:'Test',filename:'2026_11_Puls_Amt.html',cards:[],selected:['W'],reference_wave:'W',groups:[],participation:{current:[],history:[],children:[]},
 freitext:{format:5,faelle:[{id:'F1',typ:'Frage',titel:'Frage A',bezeichnung:'Kurzname',skalenfrage:'SKALENWORTLAUT',skalenkarte:'q1',ansicht:'Bottom-up',
 aussagen:[{id:'A1',text:'DETAILMARKER_ALPHA',art:'Rückmeldung',bewertung:'Kritisch',herkunft:['Nord']},{id:'A2',text:'DETAILMARKER_BETA',art:'Wunsch',herkunft:['Süd']},{id:'A3',text:'WEITEREMARKER',art:'Vorschlag',herkunft:['Nord']}],
-gedanken:[{id:'S1',text:'SYNTHMARKER',bewertung:'Positiv',aussagen:['A1','A2']}],
+gedanken:[{id:'S1',text:'SYNTHMARKER',bewertung:'Positiv + Wunsch',aussagen:['A1','A2']}],
 hauptansicht:[{art:'Synthese',id:'S1'},{art:'Aussage',id:'A3'}],weitere:['A3']}] }};
 const nodes=new Map();function node(s){if(!nodes.has(s))nodes.set(s,{innerHTML:'',textContent:'',outerHTML:'<style></style>',showModal(){},close(){},scrollIntoView(){},focus(){}});return nodes.get(s)}
 node('chart-data').textContent=JSON.stringify(data);node('logic').textContent=src;
@@ -64,9 +64,17 @@ assert(!node('#hits').innerHTML.includes('SYNTHMARKER'));
 run("setDir('rating','Positiv')");
 assert(node('#hits').innerHTML.includes('SYNTHMARKER'));
 assert(!node('#hits').innerHTML.includes('DETAILMARKER_ALPHA'));
-run("setDir('rating','none')");
+assert.equal(run("bottomStatement(C.sections[0],0,0)").match(/class="kind /g).length,1);
+assert(!run("bottomStatement(C.sections[0],0,0)").includes('Rückmeldung'));
+assert(run("slide(draft('0-t0'),0)").includes('ratingChip wish'));
+run("setDir('rating','Wunsch')");
 assert(node('#hits').innerHTML.includes('DETAILMARKER_BETA'));
-assert(!node('#hits').innerHTML.includes('ratingChip'));
+assert(node('#hits').innerHTML.includes('SYNTHMARKER'));
+assert(!node('#hits').innerHTML.includes('DETAILMARKER_ALPHA'));
+run("C.sections[0].thoughts[0].rating='Differenziert + Vorschlag';setDir('rating','Differenziert')");
+assert(node('#hits').innerHTML.includes('ratingChip balanced'));
+assert(node('#hits').innerHTML.includes('ratingChip suggest'));
+run("C.sections[0].thoughts[0].rating='Positiv + Wunsch'");
 run("config('ratings',false)");
 assert.equal(run('S.filter.rating'),'');
 assert(!run("slide(draft('0-t0'),0)").includes('ratingChip'));

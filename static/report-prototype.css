@@ -141,7 +141,11 @@ dialog:has(#participation-heading){width:min(780px,calc(100vw - 32px));max-width
 
 .entry .kind.summaryChip{background:#dceefa;color:#004976;padding:3px 10px;border-radius:16px;font-size:13px;font-weight:bold}
 
-.kind.ratingChip{padding:3px 10px;border-radius:16px;font-weight:bold}
+.kind.ratingChip,.kind.fallbackChip{padding:3px 10px;border-radius:16px;font-weight:bold}
+.kind.fallbackChip{background:#ebeff2;color:#465563}
+.ratingChip.balanced{background:#fff1cd;color:#754900}
+.ratingChip.suggest{background:#e5f6f2;color:#00665d}
+.ratingChip.wish{background:#f1eafa;color:#633796}
 .kind+.ratingChip{margin-left:7px}
 .ratingChip.positive{background:#e2f4e8;color:#14643e}
 .ratingChip.critical{background:#fce8e6;color:#9b332f}

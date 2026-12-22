@@ -44,11 +44,28 @@ class BottomUpTests(unittest.TestCase):
             row['bewertung']=value
             d['codierung_hash']=coding_hash(d)
             Graph(m,d)
-        for kind,value in [('Wunsch','Kritisch'),('Vorschlag','Positiv'),('Rückmeldung','Gemischt')]:
+        m['bewertung']=2
+        m['fingerprint']=digest({k:v for k,v in m.items() if k!='fingerprint'})
+        d['fingerprint']=m['fingerprint']
+        with self.assertRaisesRegex(ValueError,'Bewertung'):
+            Graph(m,d)
+        for r in d['aussagen'].values():
+            r['bewertung']='Differenziert'
+        d['codierung_hash']=coding_hash(d)
+        Graph(m,d)
+        for kind,value in [('Rückmeldung','Kritisch + Wunsch'),('Wunsch','Kritisch'),('Vorschlag','Positiv'),('Rückmeldung','Gemischt')]:
             row.update(art=kind,bewertung=value)
             d['codierung_hash']=coding_hash(d)
             with self.assertRaisesRegex(ValueError,'Bewertung'):
                 Graph(m,d)
+
+    def test_summary_categories(self):
+        from freetext_bottom_up import rated_fields
+        for value in ['Wunsch','Vorschlag','Kritisch + Wunsch','Differenziert + Wunsch + Vorschlag']:
+            rated_fields(dict(text='Absatz',bewertung=value),'text','S1',True)
+        for value in ['', 'Offen', 'Positiv + Kritisch', 'Neutral + Wunsch', 'Wunsch + Wunsch']:
+            with self.assertRaisesRegex(ValueError,'Bewertung'):
+                rated_fields(dict(text='Absatz',bewertung=value),'text','S1',True)
 
     def test_lower_levels_complete_and_both_limits(self):
         m,d=fixture(24,14)
@@ -156,7 +173,7 @@ class ExchangeTests(unittest.TestCase):
             keys = [k for f in sorted((root/'pakete').glob('*.json'))
                     for k in json.loads(f.read_bytes())['antworten']]
             for i, ref in enumerate(keys[:-1]):
-                data['aussagen']['A'+str(i)] = dict(quelle=ref, text='Gut.', art='Rückmeldung',
+                data['aussagen']['A'+str(i)] = dict(quelle=ref, text='Gut.', art='Rückmeldung', bewertung='Positiv',
                                                        fuehrung='', pruefung='', grund='')
             (root/'analyse.json').write_bytes(encode(data))
             expected = status()
@@ -233,7 +250,7 @@ class ExchangeTests(unittest.TestCase):
             scope, = manifest['baum']
             q, = manifest['fragen']
             data=read_json((root/'analyse.json').read_bytes())
-            data['aussagen']['A']=dict(quelle=ref,text='Gut.',art='Rückmeldung',fuehrung='',pruefung='',grund='')
+            data['aussagen']['A']=dict(quelle=ref,text='Gut.',art='Rückmeldung',bewertung='Positiv',fuehrung='',pruefung='',grund='')
             (root/'analyse.json').write_bytes(encode(data))
             def cli(*args):
                 subprocess.run([sys.executable,str(root/'pruefen.py'),*args],check=True,capture_output=True)
@@ -368,11 +385,13 @@ class ReviewRouteTests(unittest.TestCase):
         self.assertEqual(download.status_code,200)
         with ZipFile(BytesIO(download.data)) as archive:
             task=read_json(archive.read('auftrag.json'))
-            values={}
+            values=dict(task['uebernehmen'])
+            self.assertTrue(values and set(values.values())=={'Positiv'})
             for name in task['pakete']:
                 for key,row in read_json(archive.read('pakete/'+name)).items():
                     self.assertEqual(set(row),{'art','text'})
-                    values[key]='Neutral'
+                    self.assertEqual(row['art'],'Zusammenfassung')
+                    values[key]='Differenziert + Wunsch'
         def send(token,items):
             payload=BytesIO(encode(dict(kennung=token,bewertungen=items)))
             return self.client.post(job,data=dict(fields,action='ratings_import',file=(payload,'result.json')))
@@ -380,8 +399,8 @@ class ReviewRouteTests(unittest.TestCase):
             self.assertEqual(send(token,items).status_code,400)
         self.assertEqual(send(task['kennung'],values).status_code,303)
         rated=report_payload(self.client.get('/p/1/report?wave=W').text)['freitext']
-        self.assertTrue(all(x['bewertung']=='Neutral' for f in rated['faelle']
-                            for x in f['aussagen']+f['gedanken']))
+        self.assertTrue(all(x['bewertung']=='Positiv' for f in rated['faelle'] for x in f['aussagen']))
+        self.assertTrue(all(x['bewertung']=='Differenziert + Wunsch' for f in rated['faelle'] for x in f['gedanken']))
         self.assertEqual(send(task['kennung'],values).status_code,400)
         with self.db as c:
             snap=json.loads(c.execute('SELECT snapshot FROM ft_jobs WHERE id=?',(m['auftrag'],)).fetchone()[0])

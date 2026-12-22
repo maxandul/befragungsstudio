@@ -36,14 +36,24 @@ Ein Zwischenbericht im Chat ist kein Grund, die Arbeit zu unterbrechen.
 
 ## Bewertung von Rückmeldungen und Zusammenfassungen
 
-Setze das Feld `bewertung` bei jeder neuen Einzelaussage und jeder neuen Synthese, auch beim Abgleich. Bewerte nur den vorliegenden Wortlaut. Die Bewertung beeinflusst weder Auswahl noch Bündelung, Reihenfolge oder Formulierung.
+Setze `bewertung` für jede neue Einzelaussage und jede Synthese, auch beim Abgleich. Verwende nur den jeweiligen Wortlaut. Die Bewertung verändert weder Text noch Aussageart, Auswahl, Reihenfolge oder Bündelung. Keine Mehrheitsentscheidung, keine Ableitung aus einem Skalenwert oder aus dem Ton der Frage.
 
-- `"Positiv"` für eine klar positive Erfahrung oder Einschätzung. Beispiel „Im Team kann ich mich auf die anderen verlassen.“
-- `"Kritisch"` für einen klaren Mangel oder eine negative Erfahrung. Beispiel „Von Änderungen erfahre ich oft zu spät.“
-- `"Neutral"` für eine rein sachliche Feststellung ohne Wertung. Beispiel „Das Team trifft sich jeden Montag.“
-- `""` bei gemischten, mehrdeutigen oder unklaren Aussagen. Beispiel „Das Team hilft mir, aber die Absprachen dauern zu lange.“ Auch bei Wünschen und Vorschlägen immer `""`. Ein Wunsch ist keine implizite Kritik.
+**Einzelaussagen** erhalten genau einen Chip. Bei der Art „Wunsch“ oder „Vorschlag“ liefert die Art selbst diesen Chip. Setze dann `bewertung` auf `""`. Jede Rückmeldung erhält genau einen der folgenden Werte.
 
-Eine Zusammenfassung erhält nur dann eine Bewertung, wenn der gesamte Absatz eindeutig ist. Keine Mehrheitsentscheidung, keine Ableitung aus Skalenwerten oder aus dem Ton der Frage. Reine Wünsche und Vorschläge bleiben auch als Zusammenfassung ohne Bewertung. Keine Aufteilung, um eindeutige Bewertungen zu erzeugen.
+- `"Positiv"` für eine positive Erfahrung oder Einschätzung. „Im Team kann ich mich auf die anderen verlassen.“
+- `"Kritisch"` für einen Mangel oder eine negative Erfahrung. „Von Änderungen erfahre ich oft zu spät.“ Der Chip sagt nichts über die Schwere aus.
+- `"Differenziert"` wenn positive und kritische Aspekte ausdrücklich vorkommen. „Das Team hilft mir, aber die Absprachen dauern zu lange.“
+- `"Neutral"` für sachliche Feststellungen oder wenn keine eindeutige Wertung erkennbar ist. „Das Team trifft sich jeden Montag.“
+
+**Zusammenfassungen** erhalten zusätzlich zum automatischen Chip „Zusammenfassung“ mindestens einen inhaltlichen Chip. Prüfe den gesamten Absatz. Verwende bei einer Einschätzung einen der vier Werte oben. Ergänze ausdrücklich genannte Wünsche und konkrete Vorschläge. Ein Wunsch allein ist keine Kritik. Leite aus einer Kritik keinen Wunsch ab. Bewerte nicht anhand einzelner untergeordneter Aussagen, die im Absatz fehlen.
+
+Schreibe die Chips als eine Zeichenfolge mit ` + ` in der Reihenfolge Einschätzung, Wunsch, Vorschlag. Höchstens eine Einschätzung. Bei reinem Wunsch oder Vorschlag entfällt die Einschätzung. „Neutral“ steht immer allein. Keine leeren Werte bei Zusammenfassungen.
+
+- „Mehr Austausch wird gewünscht.“ → `"Wunsch"`
+- „Monatliche Treffen werden vorgeschlagen.“ → `"Vorschlag"`
+- „Informationen kommen zu spät. Gewünscht sind frühere Hinweise.“ → `"Kritisch + Wunsch"`
+- „Die Beratung hilft, die Wartezeiten sind aber lang. Vorgeschlagen wird ein Rückrufdienst.“ → `"Differenziert + Vorschlag"`
+- „Gewünscht wird mehr Austausch. Dafür werden monatliche Treffen vorgeschlagen.“ → `"Wunsch + Vorschlag"`
 
 ## A – Codierung
 Lies die Pakete nacheinander. Eine Quelle ist durch ihre ID, Fragekontext und Text

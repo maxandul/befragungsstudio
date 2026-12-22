@@ -2,6 +2,7 @@
   "auftrag": {
     "version": 5,
     "auftrag": "synthetisch",
+    "bewertung": 2,
     "basis": "Beispiel",
     "fragen": {
       "Q": "Wie erleben Sie Ihren Arbeitsalltag in der Beratung?"
@@ -222,12 +223,12 @@
         }
       }
     },
-    "fingerprint": "164bbb1d1ea91412998440d28b166bd152357c0e70321baa40a021c725e26cf9"
+    "fingerprint": "fc0098545ed88d6fce72e262e2e425e44eacf7a407d002ae15e3acf7c4cd0080"
   },
   "analyse": {
     "version": 5,
     "auftrag": "synthetisch",
-    "fingerprint": "164bbb1d1ea91412998440d28b166bd152357c0e70321baa40a021c725e26cf9",
+    "fingerprint": "fc0098545ed88d6fce72e262e2e425e44eacf7a407d002ae15e3acf7c4cd0080",
     "aussagen": {
       "A01": {
         "quelle": "R01",

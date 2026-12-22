@@ -8,8 +8,8 @@
 <p><a class="button secondary" href="{{url_for('bu_review',pid=p.id,jid=job.id,vid=v.id)}}">Prüfübersicht öffnen</a> · {{v.created}} · {{v.state}}</p>
 {% if not stale %}<form method="post"><input type="hidden" name="csrf" value="{{session.csrf}}"><input type="hidden" name="revision" value="{{revision}}"><input type="hidden" name="version" value="{{v.id}}"><button name="action" value="repeat" class="secondary">Nur Synthese wiederholen (ZIP)</button></form>{% endif %}
 {% if not stale and v.state=='approved' %}
-<details class="panel"><summary>Bewertungen ergänzen · Positiv, Kritisch, Neutral</summary>
-<p>Der KI-Auftrag enthält die sichtbaren Rückmeldungen und Zusammenfassungen. Bestehende Texte, Schutzentscheide und Freigaben bleiben erhalten.</p>
+<details class="panel"><summary>Bewertungen ergänzen · Rückmeldungen und Zusammenfassungen</summary>
+<p>Die KI prüft die Zusammenfassungen auch auf Wünsche und Vorschläge. Vorhandene Bewertungen einzelner Rückmeldungen werden übernommen, fehlende ergänzt. Bestehende Texte, Schutzentscheide und Freigaben bleiben erhalten.</p>
 <form method="post" enctype="multipart/form-data">
 <input type="hidden" name="csrf" value="{{session.csrf}}"><input type="hidden" name="revision" value="{{revision}}">
 <input type="hidden" name="version" value="{{v.id}}"><input type="hidden" name="version_revision" value="{{v.revision}}">

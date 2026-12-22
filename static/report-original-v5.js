@@ -30,13 +30,18 @@ const states=all.map(blank);if(source.saved)states[0]=source.saved;
 let current=0,S=states[0],C=all[0],pos=0,timer;
 const isExample=(s,r)=>s.mode==='sample'||s.mode==='all'&&!!r.example;
 const label=s=>s.mode==='bottom'?(s.thoughts.length?'Ausgewählte Aussagen und Zusammenfassungen':'Aussagen') :s.mode==='list'?'Alle Aussagen':s.mode==='sample'?'Zusammenfassung und '+s.rows.length+' Beispiele':'Zusammenfassung, Beispiele und alle Aussagen';
-const ratingNames=['Positiv','Kritisch','Neutral'];
+const chipClasses={Positiv:'positive',Kritisch:'critical',Neutral:'neutral',Differenziert:'balanced',Wunsch:'wish',Vorschlag:'suggest'};
+const ratingNames=Object.keys(chipClasses);
 const hasRatings=()=>C.bottom&&C.sections.some(s=>s.rows.some(r=>r.rating)||s.thoughts.some(t=>t.rating));
-function ratingChip(r){
- const index=ratingNames.indexOf(r.rating);
- return S.ratings&&index>=0?'<span class="kind ratingChip '+['positive','critical','neutral'][index]+'">'+ratingNames[index]+'</span>':''
+function categories(r){
+ if(r.kind==='Wunsch'||r.kind==='Vorschlag')return [r.kind];
+ return (r.rating||'').split(' + ').filter(v=>ratingNames.includes(v))
 }
-const type=r=>`<span class="kind ${r.kind==='Vorschlag'?'suggest':r.kind==='Wunsch'?'wish':''}">${h(['Wunsch','Vorschlag'].includes(r.kind)?r.kind+' aus der Befragung':r.kind)}</span>${ratingChip(r)}`;
+function ratingChip(r){
+ if(!S.ratings&&r.kind!=='Wunsch'&&r.kind!=='Vorschlag')return '';
+ return categories(r).map(v=>'<span class="kind ratingChip '+chipClasses[v]+'">'+v+'</span>').join('')
+}
+const type=r=>ratingChip(r)||'<span class="kind fallbackChip">'+h(r.kind)+'</span>';
 function notify(m){let a=$('#msg');if(!a)return;clearTimeout(timer);a.textContent=m;timer=setTimeout(()=>a.textContent='',3200)}
 function header(){
  $('nav').innerHTML=`<strong class="brand">Puls ${h(C.unit)}</strong>${B('Überblick',"go('home')",'nav '+(S.page==='home'?'on':''))}${B('Vertiefung',"go('detail')",'nav '+(S.page==='detail'?'on':''))}<div class="grow"></div>${B('Ansicht','drawer(0)','link')}${B('Lesehilfe','drawer(1)','link')}${B('Speichern'+(S.dirty?' *':''),'drawer(2)')}${B('Folien · '+S.deck.length,"go('deck')",'primary')}`
@@ -82,6 +87,7 @@ function readingGuide(){
   'Haben alle eingeladenen Personen die Frage beantwortet, entfällt die Schätzung.'
  )));
  const texts=[];
+ if(S.ratings&&hasRatings())texts.push(row('Bewertung','«Differenziert» verbindet positive und kritische Aspekte. «Neutral» steht für sachliche oder nicht eindeutig wertende Aussagen. «Kritisch» sagt nichts über die Schwere aus.'));
  const anyEntry=test=>C.sections.some(s=>s.rows.some(test)||s.thoughts.some(test));
  if(C.bottom&&C.sections.some(s=>s.thoughts.some(t=>t.people!=null)))texts.push(row('Personenzahl','Die Zahl gilt für die ganze Zusammenfassung. Addiere die Zahlen nicht, da eine Person in mehreren Zusammenfassungen vorkommen kann.'));
  if(C.bottom&&C.sections.some(s=>{
@@ -102,7 +108,7 @@ function drawer(k){
  k===1?readingGuide():'',
  `<h3>Weiterarbeiten</h3><p>Die Arbeitskopie enthält die Daten für ${h(C.unit)}, die Ansicht und alle bearbeiteten Folien. Öffne die neu gespeicherte Datei zum Fortsetzen. Änderungen werden nicht automatisch gespeichert.</p><div class="spaced">${B('Arbeitskopie speichern','work()','primary')}</div><h3>Präsentieren</h3><p>Die HTML-Präsentation enthält nur deine Folien samt eigenen Ergänzungen. Prüfe die Auswahl vor einer Weitergabe.</p><div class="spaced">${S.deck.length?B('Präsentation exportieren','publish()'):'Noch keine Folien ausgewählt.'}</div>`][k];a.showModal();if(k===1)a.scrollTop=0
 }
-function config(k,v){S[k]=v;if(k==='ratings'&&!v)S.filter.rating='';if(k==='meta'&&!v){S.filter.min=0;S.filter.origin='';S.filter.sort='group'}S.dirty=true;render();drawer(0)}
+function config(k,v){S[k]=v;if(k==='ratings'){S.filter.rating='';S.filter.kinds=[]}if(k==='meta'&&!v){S.filter.min=0;S.filter.origin='';S.filter.sort='group'}S.dirty=true;render();drawer(0)}
 const f=(x,p=1)=>Number.isFinite(x)?x.toFixed(p).replace('.',','):'–',pct=x=>Number.isFinite(x)?f(x)+' %':'–',last=i=>C.data[i].h.slice(-1)[0],hasHistory=()=>C.data.some(x=>x.h.length>1);
 
 function fresh(){return {q:'',question:'',synthesis:'',rating:'',topic:'',kinds:[],origin:'',target:'',min:0,selected:false,sort:'group',page:0,bundle:false,per:20}}
@@ -135,7 +141,7 @@ function refreshDir(){$('#directory').innerHTML=directory();results()}
 function bottomDirectory(){
  const m=S.filter,origins=[...new Set(indexOfRows().flatMap(({r})=>r.origin? r.origin.split(', '):[]))].sort((a,b)=>a.localeCompare(b,'de-CH'));
  const field=(name,key,values,first)=>`<label>${name}<select onchange="setDir('${key}',this.value)">${options([['',first],...values],m[key])}</select></label>`;
- const ratings=S.ratings&&hasRatings()?field('Bewertung','rating',[...ratingNames.map(v=>[v,v]),['none','Ohne Bewertung']],'Alle Bewertungen'):'';
+ const ratings=S.ratings&&hasRatings()?field('Bewertung','rating',ratingNames.map(v=>[v,v]),'Alle Bewertungen'):'';
  const choices=[['with','Mit Zusammenfassung'],['none','Ohne Zusammenfassung'],['direct','Einzeln unter Textantworten'],['only','Nur im Verzeichnis']];
  const grouped=C.sections.map((s,i)=>(m.question===''||+m.question===i)&&s.thoughts.length?`<optgroup label="${h(s.title)}">${options(s.thoughts.map((t,j)=>[i+'-t'+j,t.text]),m.synthesis)}</optgroup>`:'').join('');
  return `<div class="cap">${h(C.unit)} · ${h(C.date)}</div><h1>Aussagenverzeichnis</h1><p class="note">Jede Einzelaussage stammt aus einer Antwort. Eine Person kann mehrere Einzelaussagen beitragen.</p>
@@ -144,21 +150,22 @@ function bottomDirectory(){
  <label>Zusammenfassung<select id="synthesis" onchange="setDir('synthesis',this.value)">${options([['','Alle Aussagen'],...choices],m.synthesis)}${grouped}</select></label>
  ${field('Herkunft','origin',origins,'Alle Herkünfte')}${ratings}</div>
  <div class="findrow"><label>Wortsuche<input type="search" id="dirSearch" value="${h(m.q)}" oninput="setDir('q',this.value)" placeholder="Aussagen durchsuchen"></label>
- <div class="row kinds">${chips(m.kinds,'toggleKind')}</div>${B('Filter zurücksetzen','resetDir()','link reset')}</div></section><div id="hits"></div>`;
+ ${ratings?'':'<div class="row kinds">'+chips(m.kinds,'toggleKind')+'</div>'}${B('Filter zurücksetzen','resetDir()','link reset')}</div></section><div id="hits"></div>`;
 }
 function bottomResults(){
  const m=S.filter,terms=simple(m.q).split(' ').filter(Boolean);
  let html='';
  C.sections.forEach((s,i)=>{
   if(m.question!==''&&+m.question!==i)return;
-  const rated=r=>!m.rating||(m.rating==='none'?!r.rating:r.rating===m.rating);
+  const rated=r=>!m.rating||categories(r).includes(m.rating);
   const matches=j=>{let r=s.rows[j];return rated(r)&&(!m.kinds.length||m.kinds.includes(stripKind(r.kind)))&&(!m.origin||r.origin.split(', ').includes(m.origin))&&terms.every(t=>simple(r.text).includes(t))};
   const f=m.synthesis,{direct,assigned}=statementGroups(s);
   let content=s.thoughts.map((t,j)=>{
    const key=i+'-t'+j;
    if(f&&f!=='with'&&f!==key)return '';
    const ids=t.refs.filter(matches);
-   const showSummary=rated(t)&&(ids.length||(m.rating&&!m.kinds.length&&!m.origin&&terms.every(term=>simple(t.text).includes(term))));
+   const showSummary=rated(t)&&(ids.length||(m.rating&&!m.kinds.length&&
+    (!m.origin||t.origin.split(', ').includes(m.origin))&&terms.every(term=>simple(t.text).includes(term))));
    const entries=ids.map(k=>bottomStatement(s,i,k)).join('');
    if(!showSummary)return entries;
    return `<div class="sGroup"><div class="entry syn"><div>${summaryChip}${ratingChip(t)}<p>${h(t.text)}</p>${detailsMeta(t,S.meta)}</div>${plus(key)}</div>${entries?'<div class="members">'+entries+'</div>':''}</div>`
