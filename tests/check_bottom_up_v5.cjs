@@ -10,7 +10,13 @@ node('chart-data').textContent=JSON.stringify(data);node('logic').textContent=sr
 const ctx=vm.createContext({console,document:{getElementById:node,querySelector:node,querySelectorAll:()=>[],body:{className:'',classList:{contains:()=>false}},addEventListener(){}},window:{addEventListener(){}},scrollY:0,scrollTo(){},setTimeout(){},clearTimeout(){}});
 vm.runInContext(src,ctx);const run=code=>vm.runInContext(code,ctx);
 assert(node('main').innerHTML.includes('1 Synthese, 3 Einzelaussagen'));
-assert(node('main').innerHTML.includes('Zu den Textantworten ›'));
+assert(node('main').innerHTML.includes('onclick="openItem(S.section)"'));
+for(const title of ['01 Führung','01. Führung','01 – Führung','01_Führung','Führung']){
+ ctx.testTitle=title;
+ assert.equal(run('chapterHeading(testTitle,0)'),'<span class="chapter">01</span>Führung');
+}
+assert(run("chapterHeading('20 Jahre Erfahrung',1)").endsWith('20 Jahre Erfahrung'));
+assert(run("chapterHeading('2026 im Blick',1)").endsWith('2026 im Blick'));
 assert(!node('main').innerHTML.includes('scrollIntoView'));
 run("C.data.push({o:[],h:[{wave:'W',type:'scale',top2:75}]});openItem(0)");
 assert(node('main').innerHTML.includes('>Kurzname</button>'));

@@ -148,7 +148,7 @@ function bottomDetail(){
  const context=wording?`<div class="bridge"><div><small>Zugehörige Skalenfrage</small><p>${h(wording)}</p></div>
   ${Number.isFinite(scale?.top2)?`<strong>${pct(scale.top2)} Zustimmung</strong>`:''}
   ${scale?B('Zur Skalenfrage ›','number('+index+')','link'):''}</div>`:'';
- return `<div class="layout"><aside class="rail"><div class="cap">Fragen</div>${rail}</aside><div><select class="menu" aria-label="Frage" onchange="openItem(+this.value)">${menu}</select><div class="cap">Frage · ${h(C.unit)}</div><h1>${h(s.title)}</h1>${context}
+ return `<div class="layout textLayout"><aside class="rail"><div class="cap">Fragen</div>${rail}</aside><div><select class="menu" aria-label="Frage" onchange="openItem(+this.value)">${menu}</select><div class="cap">Frage · ${h(C.unit)}</div><h1>${h(s.title)}</h1>${context}
  ${B('Alle Aussagen im Verzeichnis ›','browse('+i+')','link')}<section>${main||'<p>Keine ausgewählten Aussagen.</p>'}</section></div></div>`;
 }
 function directory(){
@@ -323,11 +323,18 @@ function mc(i){
 function participation(){return `<div class="stats">${C.participation.current.map((v,i)=>`<div><b>${h(v)}</b><small>${['Teilnehmende','Eingeladene','Rücklauf'][i]}</small></div>`).join('')}</div>`}
 function participationTable(){return table(['Einheit','Teilnehmende','Eingeladene','Rücklauf'],C.participation.children.map(r=>r.map(h)))}
 function showParticipation(){let a=$('#drawer');a.innerHTML=`<div class="row split"><h2 id="participation-heading">Rücklauf nach Einheit</h2>${B('Schliessen',"$('#drawer').close()",'link')}</div>${participationTable()}<div class="spaced">${plus('p1')}</div>`;a.showModal()}
+// Strip an existing chapter prefix only where the overview supplies a number.
+function chapterHeading(name,i){
+ const number=String(i+1).padStart(2,'0');
+ const title=name.trim().replace(/^(\d{2})(?:\s*[.:)·|_–—-]\s*|\s+)(?=[^\d\s])/,
+  (prefix,digits)=>digits===number||digits.startsWith('0')?'':prefix);
+ return '<span class="chapter">'+number+'</span>'+h(title||name)
+}
 function home(){
  return `<div class="hero"><div><div class="cap">${h(C.title)} · ${h(C.date)}</div><h1>Ergebnisse im Überblick</h1></div>${participation()}</div>
- <div class="row split intro"><div class="row">${C.data.length?B('Zu den Einzelfragen ›','number(S.q)','link'):''}${C.sections.length?B('Zu den Textantworten ›','allTexts()','link'):''}</div><div class="row">${C.participation.children.length?B('Rücklauf nach Einheit','showParticipation()','link'):''}<small>Teilnahme</small>${plus('p')}</div></div>
+ <div class="row split intro"><div class="row">${C.data.length?B('Zu den Einzelfragen ›','number(S.q)','link'):''}${C.sections.length?B('Zu den Textantworten ›','openItem(S.section)','link'):''}</div><div class="row">${C.participation.children.length?B('Rücklauf nach Einheit','showParticipation()','link'):''}<small>Teilnahme</small>${plus('p')}</div></div>
  <p class="note">Zustimmung umfasst die Skalenwerte 4 und 5. n steht für die gültigen Antworten.${hasHistory()&&S.hist?' Die Linien zeigen die letzten '+Math.min(MINI_LIMIT,axis().length)+' Wellen auf einer Skala von 0 bis 100 %. Gestrichelte Abschnitte markieren einen geänderten Wortlaut.':''}</p>
- ${C.groups.map((g,i)=>(g.scale.length?block('<span class="chapter">'+String(i+1).padStart(2,'0')+'</span>'+h(g.name),'g'+i,overview(i)):'<h2>'+h(g.name)+'</h2>')+g.mc.map(mc).join('')).join('')}
+ ${C.groups.map((g,i)=>(g.scale.length?block(chapterHeading(g.name,i),'g'+i,overview(i)):'<h2>'+h(g.name)+'</h2>')+g.mc.map(mc).join('')).join('')}
  ${C.sections.length?`<div class="row split" id="texts"><h2>Textantworten im Überblick</h2>${B('Nach oben ↑','scrollTo(0,0)','link')}</div>
  ${textHome()}
  ${S.brief?C.sections.map((s,i)=>s.thoughts.length?block(B(h(s.title)+' ›','openItem('+i+')','question'),null,thoughts(s,i,false)):'').join(''):''}`:''}`
