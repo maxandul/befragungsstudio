@@ -1,5 +1,6 @@
 'use strict';
 const source=JSON.parse(document.getElementById('chart-data').textContent),all=[model(source)],root=document.getElementById('app'),$=s=>document.querySelector(s);
+function originLabel(name){return name==='ad hoc'?'Kleine Gruppen':name}
 function model(p){
  const date=p.reference_wave, waves=p.selected, groups=p.groups;
  const data=p.cards.map(c=>{
@@ -14,8 +15,8 @@ function model(p){
   kind:c.typ==='Frage'?'Frage':'Eigenständiges Thema',title:c.titel,nav:c.bezeichnung||c.titel,question:c.skalenfrage||'',people:c.personen,total:c.anzahl,
   mode:c.ansicht==='Bottom-up'?'bottom':c.ansicht==='Zusammenfassung'?'all':'list',
   main:(c.hauptansicht||[]).map(e=>({kind:e.art,index:e.art==='Synthese'?(c.gedanken||[]).findIndex(t=>t.id===e.id):c.aussagen.findIndex(r=>r.id===e.id)})),
-  rows:c.aussagen.map(r=>({text:r.text,kind:r.art,group:r.unterthema||'',target:r.fuehrung||'',origin:(r.herkunft||[]).join(', '),people:r.personen,example:(c.beispiele||[]).includes(r.id)})),
-  thoughts:(c.gedanken||[]).map(t=>({text:t.text,people:t.personen,origin:(t.herkunft||[]).join(', '),refs:t.aussagen.map(id=>c.aussagen.findIndex(r=>r.id===id)).filter(i=>i>=0)})), card:c.skalenkarte
+  rows:c.aussagen.map(r=>({text:r.text,kind:r.art,group:r.unterthema||'',target:r.fuehrung||'',origin:(r.herkunft||[]).map(originLabel).join(', '),people:r.personen,example:(c.beispiele||[]).includes(r.id)})),
+  thoughts:(c.gedanken||[]).map(t=>({text:t.text,people:t.personen,origin:(t.herkunft||[]).map(originLabel).join(', '),refs:t.aussagen.map(id=>c.aussagen.findIndex(r=>r.id===id)).filter(i=>i>=0)})), card:c.skalenkarte
  }));
  const jump={};sections.forEach((c,i)=>{if(/^q[0-9]+$/.test(c.card||'')){let j=Number(c.card.slice(1))-1;(jump[j]??=[]).push(i)}});
  return {bottom:p.freitext?.format===5,unit:p.unit,title:p.project,date,groups,data,sections,jump,start:groups.flatMap(g=>g.scale.concat(g.mc))[0]??0,participation:p.participation};
@@ -23,7 +24,7 @@ function model(p){
 const h=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;');
 const B=(txt,code,c='',attr='')=>`<button type="button" class="${c}" onclick="${code}" ${attr}>${txt}</button>`;
 if(!String.prototype.replaceAll)String.prototype.replaceAll=function(a,b){return this.split(a).join(b)}
-const blank=c=>({page:'home',deck:[],filter:fresh(),localKinds:[],section:0,full:false,meta:true,group:true,dirty:false,back:'home',query:'',part:'',q:c.start,mode:'num',avg:true,n:true,hist:true,delta:true,oe:true,ci:false,windows:{},chartSlides:{},brief:false,scroll:0,editing:0});
+const blank=c=>({page:'home',deck:[],filter:fresh(),localKinds:[],section:0,full:false,meta:true,group:true,dirty:false,back:'home',query:'',part:'',q:c.start,mode:'num',avg:true,n:true,hist:true,delta:true,oe:true,ci:false,windows:{},chartSlides:{},brief:true,scroll:0,editing:0});
 const states=all.map(blank);if(source.saved)states[0]=source.saved;
 let current=0,S=states[0],C=all[0],pos=0,timer;
 const isExample=(s,r)=>s.mode==='sample'||s.mode==='all'&&!!r.example;
@@ -57,7 +58,9 @@ function readingGuide(){
  const row=(term,text)=>'<div><dt>'+term+'</dt><dd>'+text+'</dd></div>';
  const group=(title,items)=>items.length?'<h3>'+title+'</h3><dl>'+items.join('')+'</dl>':'';
  const scales=C.data.filter(c=>c.h.some(r=>r.type==='scale'));
- const participationNotes=[row('Leitung','Die Antworten der Leitung dieser Einheit zählen nicht mit.')];
+ const participationNotes=[row('Leitung','Die Antworten von Leitungspersonen zählen nicht zum Ergebnis der Einheit, die sie leiten. Das gilt auch für die unterstellten Einheiten.')];
+ if(C.participation.children.some(r=>r[0]==='Führungsteam')||C.data.some(c=>c.o.some(r=>r.unit==='Führungsteam'))||C.sections.some(s=>s.rows.some(r=>r.origin.includes('Führungsteam'))))
+  participationNotes.push(row('Führungsteam','Die Leitungen der direkt unterstellten Einheiten bilden zusammen das Führungsteam.'));
  if(C.data.length)participationNotes.push(row('Antwortzahl','Wer eine Frage überspringt oder sich enthält, zählt bei dieser Frage nicht mit.'));
  const numbers=[];
  if(scales.length)numbers.push(row('Ø','Durchschnitt aller gültigen Antworten auf der Skala von 1 bis 5.'));
@@ -67,16 +70,13 @@ function readingGuide(){
  if(scales.some(c=>c.h.some(interval)||c.o.some(interval)))numbers.push(row('95%-Intervall','Je breiter das Intervall, desto unsicherer ist die geschätzte Zustimmung. Es zeigt nicht, wie sich fehlende Antworten auswirken.'));
  const texts=[];
  const anyEntry=test=>C.sections.some(s=>s.rows.some(test)||s.thoughts.some(test));
- if(C.bottom&&C.sections.some(s=>s.thoughts.length)){
-  texts.push(row('Synthese','Eine Synthese fasst mehrere Einzelaussagen zusammen. Du erkennst sie an der blauen Linie.'));
-  if(C.sections.some(s=>s.thoughts.some(t=>t.people!=null)))texts.push(row('Personenzahl','Die Zahl gilt für die ganze Synthese, nicht für jeden Punkt. Addiere die Zahlen nicht. Eine Person kann in mehreren Synthesen vorkommen.'));
- }
+ if(C.bottom&&C.sections.some(s=>s.thoughts.some(t=>t.people!=null)))texts.push(row('Personenzahl','Die Zahl gilt für die ganze Zusammenfassung. Addiere die Zahlen nicht, da eine Person in mehreren Zusammenfassungen vorkommen kann.'));
  if(C.bottom&&C.sections.some(s=>{
   const {direct,assigned}=statementGroups(s);
   return s.rows.some((_,i)=>!direct.has(i)&&!assigned.has(i))
- }))texts.push(row('Auswahl','Der Filter «Nur im Verzeichnis» zeigt Aussagen, die weder einzeln noch in einer Synthese in der Hauptansicht stehen.'));
+ }))texts.push(row('Auswahl','Der Filter «Nur im Verzeichnis» zeigt Aussagen, die weder in einer Zusammenfassung im Überblick noch einzeln unter «Textantworten» stehen.'));
  if(anyEntry(r=>r.target))texts.push(row('Angesprochen','Diese Führungsebene ist in der Rückmeldung gemeint.'+(anyEntry(r=>r.origin)?' Die Herkunft zeigt, aus welcher Einheit die Rückmeldung kommt.':'')));
- if(anyEntry(r=>/\bad hoc\b/i.test(r.origin)))texts.push(row('ad hoc','Zum Schutz der Anonymität fassen wir kleine Gruppen zusammen. Dafür braucht es insgesamt mindestens fünf Teilnehmende, aber keine fünf Kommentare.'));
+ if(anyEntry(r=>r.origin.split(', ').includes('Kleine Gruppen')))texts.push(row('Kleine Gruppen','Bei weniger als fünf Teilnehmenden zeigen wir die Textantworten einer Gruppe nicht separat. Auf einer höheren Ebene können wir sie mit anderen kleinen Gruppen bündeln. Dafür braucht es zusammen mindestens fünf Teilnehmende.<br><strong>Beispiel</strong><br>In drei Teams nehmen 6, 4 und 3 Personen teil. Team 1 erscheint separat. Die Antworten aus Team 2 und 3 können im Abteilungsbericht gemeinsam unter «Kleine Gruppen» erscheinen (4 + 3 = 7).'));
  return '<div class="readingGuide">'+group('Wer zählt mit?',participationNotes)+group('Zahlen und Vergleiche',numbers)+group('Textantworten',texts)+'</div>'
 }
 function drawer(k){
@@ -119,12 +119,12 @@ function refreshDir(){$('#directory').innerHTML=directory();results()}
 function bottomDirectory(){
  const m=S.filter,origins=[...new Set(indexOfRows().flatMap(({r})=>r.origin? r.origin.split(', '):[]))].sort((a,b)=>a.localeCompare(b,'de-CH'));
  const field=(name,key,values,first)=>`<label>${name}<select onchange="setDir('${key}',this.value)">${options([['',first],...values],m[key])}</select></label>`;
- const choices=[['with','Mit Synthese'],['none','Ohne Synthese'],['direct','Direkt in der Hauptansicht'],['only','Nur im Verzeichnis']];
+ const choices=[['with','Mit Zusammenfassung'],['none','Ohne Zusammenfassung'],['direct','Einzeln unter Textantworten'],['only','Nur im Verzeichnis']];
  const grouped=C.sections.map((s,i)=>(m.question===''||+m.question===i)&&s.thoughts.length?`<optgroup label="${h(s.title)}">${options(s.thoughts.map((t,j)=>[i+'-t'+j,t.text]),m.synthesis)}</optgroup>`:'').join('');
  return `<div class="cap">${h(C.unit)} · ${h(C.date)}</div><h1>Aussagenverzeichnis</h1><p class="note">Jede Einzelaussage stammt aus einer Antwort. Eine Person kann mehrere Einzelaussagen beitragen.</p>
  <section class="filters5">
  <div class="fields">${field('Frage','question',C.sections.map((s,i)=>[i,s.title]),'Alle Fragen')}
- <label>Synthese<select id="synthesis" onchange="setDir('synthesis',this.value)">${options([['','Alle Aussagen'],...choices],m.synthesis)}${grouped}</select></label>
+ <label>Zusammenfassung<select id="synthesis" onchange="setDir('synthesis',this.value)">${options([['','Alle Aussagen'],...choices],m.synthesis)}${grouped}</select></label>
  ${field('Herkunft','origin',origins,'Alle Herkünfte')}</div>
  <div class="findrow"><label>Wortsuche<input type="search" id="dirSearch" value="${h(m.q)}" oninput="setDir('q',this.value)" placeholder="Aussagen durchsuchen"></label>
  <div class="row kinds">${chips(m.kinds,'toggleKind')}</div>${B('Filter zurücksetzen','resetDir()','link reset')}</div></section><div id="hits"></div>`;
@@ -140,11 +140,11 @@ function bottomResults(){
    const key=i+'-t'+j;
    if(f&&f!=='with'&&f!==key)return '';
    const ids=t.refs.filter(matches);if(!ids.length)return '';
-   return `<div class="sGroup"><div class="entry syn"><div><p>${h(t.text)}</p>${detailsMeta(t,S.meta)}</div>${plus(key)}</div><div class="members">${ids.map(k=>bottomStatement(s,i,k)).join('')}</div></div>`
+   return `<div class="sGroup"><div class="entry syn"><div>${summaryChip}<p>${h(t.text)}</p>${detailsMeta(t,S.meta)}</div>${plus(key)}</div><div class="members">${ids.map(k=>bottomStatement(s,i,k)).join('')}</div></div>`
   }).join('');
   if(!f||['direct','none','only'].includes(f)){
    const ids=s.rows.map((_,j)=>j).filter(j=>!assigned.has(j)&&matches(j)&&(f==='direct'?direct.has(j):f==='only'?!direct.has(j):true));
-   if(ids.length)content+=(s.thoughts.length||f?`<div class="cap rest">${f==='only'?'Nur im Verzeichnis':f==='direct'?'Direkt in der Hauptansicht':'Ohne Synthese'}</div>`:'')+ids.map(j=>bottomStatement(s,i,j)).join('');
+   if(ids.length)content+=(s.thoughts.length||f?`<div class="cap rest">${f==='only'?'Nur im Verzeichnis':f==='direct'?'Einzeln unter Textantworten':'Ohne Zusammenfassung'}</div>`:'')+ids.map(j=>bottomStatement(s,i,j)).join('');
   }
   if(content)html+=`<section><h2>${h(s.title)}</h2>${content}</section>`;
  });
@@ -154,12 +154,13 @@ function bottomStatement(s,i,j){
  const r=s.rows[j];if(!r)return '';
  return `<div class="entry"><div>${type(r)}<p>${h(r.text)}</p>${detailsMeta(r,S.meta)}</div>${plus(i+'-'+j)}</div>`;
 }
+const summaryChip='<span class="kind summaryChip">Zusammenfassung</span>';
 function freitextRows(i){
  const s=C.sections[i];
  return s.main.map(e=>{
   if(e.kind!=='Synthese')return bottomStatement(s,i,e.index);
   const t=s.thoughts[e.index];if(!t)return '';
-  return `<div class="entry syn"><div><p>${h(t.text)}</p>${detailsMeta(t,S.meta)}
+  return `<div class="entry syn"><div>${summaryChip}<p>${h(t.text)}</p>${detailsMeta(t,S.meta)}
   ${t.refs.length?`<details><summary>Zugehörige Aussagen</summary>${t.refs.map(j=>bottomStatement(s,i,j)).join('')}</details>`:''}</div>${plus(i+'-t'+e.index)}</div>`;
  }).join('');
 }
@@ -232,7 +233,7 @@ function detail(){
  let text=S.mode==='text';
  return `<div class="row split tools"><div class="switch">${B('Zahlen','number(S.q)',S.mode==='num'?'on':'')}${C.sections.length?B('Textantworten','openItem(S.section)',text?'on':'')+B('Alle Aussagen','browse()',S.mode==='dir'?'on':''):''}</div>${B('‹ Zurück zum Überblick',"go('home')",'link')}</div>`+(S.mode==='dir'?'<div id="directory">'+directory()+'</div>':text?textDetail():numbers())
 }
-const meter=(v,mc=false)=>!Number.isFinite(v)?'<span>–</span>':`<div class="meter"><div class="track ${mc?'mc':''}"><i style="width:${v}%"></i></div><b>${pct(v)}</b></div>`;
+const meter=(v,mc=false,star=false)=>!Number.isFinite(v)?'<span>–</span>':`<div class="meter"><div class="track ${mc?'mc':''}"><i style="width:${v}%"></i></div><b>${pct(v)}${star?'*':''}</b></div>`;
 const MINI_LIMIT=5, TREND_LIMIT=6;
 const yr=r=>r.wave.match(/\d{4}/)?.[0]||'';
 const months='Januar Februar März April Mai Juni Juli August September Oktober November Dezember'.split(' ');
@@ -268,7 +269,7 @@ function chartChange(i,slide,key,value){
 }
 function slideHTML(){return slide(S.deck[S.editing],S.editing)}
 function chartControls(i,onSlide=false){
- let p=viewPrefs(i,onSlide),a=C.data[i].h,n=a.length,lastStart=windowStart(i),available=a.some(r=>r.top2_ci95);
+ let p=viewPrefs(i,onSlide),a=C.data[i].h,n=a.length,lastStart=windowStart(i),available=a.some(r=>interval(r)||complete(r));
  const change=`chartChange(${i},${onSlide},`;
  let pick=available?`<label class="ciToggle"><input type="checkbox" ${p.ci?'checked':''} onchange="${change}'ci',this.checked)">95%-Intervalle${onSlide?' auf der Folie':''}</label>`:'';
  if(lastStart){
@@ -277,7 +278,10 @@ function chartControls(i,onSlide=false){
  }
  return pick
 }
+const complete=r=>r.complete_population===true&&Number.isFinite(r.top2);
+const censusNote='* Alle Eingeladenen haben diese Frage beantwortet. Deshalb entfällt das 95%-Intervall.';
 function interval(r){
+ if(complete(r))return null;
  const c=r.top2_ci95;return c&&c.length===2&&c.every(Number.isFinite)&&c[0]<=r.top2&&c[1]>=r.top2?c:null
 }
 const ciCaption=r=>'95%-Konfidenzintervall '+interval(r).map(x=>f(x)).join('–')+' %';
@@ -288,7 +292,7 @@ function line(i,mini=false,onSlide=false){
  const depth=ci&&!onSlide?36:0;
  const w=mini?88:560,H=mini?30:244+depth,left=mini?6:82,right=mini?82:516;
  const X=j=>n>1?left+j*(right-left)/(n-1):(left+right)/2,Y=v=>mini?26-v*.22:185+depth-(1.45+depth/100)*v;
- const title=r=>h(r.wave)+' · '+pct(r.top2)+(ci&&interval(r)?' · '+ciCaption(r):'');
+ const title=r=>h(r.wave)+' · '+pct(r.top2)+(ci&&complete(r)?' · Vollerhebung':ci&&interval(r)?' · '+ciCaption(r):'');
  const label=valid.map(title).join(' / ')||'Keine Daten in diesem Zeitraum';
  let a=`<svg class="${mini?'spark':n>4?'trend dense':'trend'}" viewBox="0 0 ${w} ${H}" ${mini?'width="88" height="30"':''} role="img" aria-label="${label}"><title>${label}</title>`;
  if(!mini)for(let v of [0,50,100])a+=`<path d="M42 ${Y(v)}H551" stroke="#d6e3ed"/><text x="36" y="${Y(v)+5}" font-size="13" text-anchor="end" fill="#526d81">${v}%</text>`;
@@ -304,7 +308,7 @@ function line(i,mini=false,onSlide=false){
   a+=`<g><title>${title(r)}</title>`;
   if(limits)a+=`<path class="ciBar" d="M${x} ${upper}V${lower}M${x-6} ${upper}h12M${x-6} ${lower}h12" fill="none" stroke="#385c71" stroke-width="2.2"/>`;
   a+=`<circle cx="${x}" cy="${y}" r="${mini?2.8:limits?3.8:5.5}" fill="#00669f"/>`;
-  if(!mini)a+=`<text class="value" x="${x}" y="${Math.min(upper-11,y-15)}" text-anchor="middle" font-size="${n>5?17:19}" font-weight="bold" fill="#003e6b" stroke="white" stroke-width="4" paint-order="stroke">${pct(r.top2)}</text><text x="${x}" y="${210+depth}" text-anchor="middle" font-size="16" fill="#254458">${h(dateLabel(r,multi))}</text><text x="${x}" y="${230+depth}" text-anchor="middle" font-size="14" fill="#526d81">n = ${r.n??'–'}</text>`;
+  if(!mini)a+=`<text class="value" x="${x}" y="${Math.min(upper-11,y-15)}" text-anchor="middle" font-size="${n>5?17:19}" font-weight="bold" fill="#003e6b" stroke="white" stroke-width="4" paint-order="stroke">${pct(r.top2)}${ci&&complete(r)?'*':''}</text><text x="${x}" y="${210+depth}" text-anchor="middle" font-size="16" fill="#254458">${h(dateLabel(r,multi))}</text><text x="${x}" y="${230+depth}" text-anchor="middle" font-size="14" fill="#526d81">n = ${r.n??'–'}</text>`;
   a+='</g>'
  });
  return a+'</svg>'
@@ -316,18 +320,22 @@ function historyPanel(i){
 function note(i,onSlide=false){
  const rs=chartRows(i,onSlide),distinct=new Map(),bits=[];
  if(viewPrefs(i,onSlide).ci&&rs.some(interval))bits.push('<span class="ciLegend">Vertikale Linien zeigen die 95%-Konfidenzintervalle.</span>');
+ if(viewPrefs(i,onSlide).ci&&rs.some(complete))bits.push(censusNote);
  for(const r of rs)if(r.top2!=null&&r.wording!==last(i).wording){if(!distinct.has(r.wording))distinct.set(r.wording,[]);distinct.get(r.wording).push(h(r.wave))}
  for(const [v,waves] of distinct)bits.push(waves.join(', ')+' · Abweichender Wortlaut «'+h(v)+'»');
  return bits.map(x=>'<p class="hint">'+x+'</p>').join('')
 }
 function compareMeter(r,show){
- const limits=show&&interval(r);if(!limits)return meter(r.top2);
+ const limits=show&&interval(r);if(!limits)return meter(r.top2,false,show&&complete(r));
  const info=ciCaption(r);
  return `<div class="meter withCI" title="${info}"><div class="track"><i style="width:${r.top2}%"></i><span class="range" style="left:${limits[0]}%;width:${limits[1]-limits[0]}%"></span></div><b>${pct(r.top2)}</b><small class="ciExact">${info.replace('95%-Konfidenzintervall ','')}</small></div>`
 }
 function comparison(i,history,slide=false){
- const data=history?chartRows(i):[last(i),...C.data[i].o],ci=!history&&S.ci&&!slide&&data.some(interval);
- return table([history?'Welle':'Einheit','Zustimmung','Ø','n'],data.map((r,j)=>[h(history?r.wave:j===0?C.unit:r.unit),compareMeter(r,ci),f(r.mean,2),r.n??'–']))+(ci?'<p class="hint oeCI">Die Querlinien in den Balken zeigen die 95%-Konfidenzintervalle.</p>':'')
+ const data=history?chartRows(i):[last(i),...C.data[i].o],ci=!slide&&(history?viewPrefs(i,false).ci:S.ci);
+ const hints=[];
+ if(!history&&ci&&data.some(interval))hints.push('Die Querlinien in den Balken zeigen die 95%-Konfidenzintervalle.');
+ if(!history&&ci&&data.some(complete))hints.push(censusNote);
+ return table([history?'Welle':'Einheit','Zustimmung','Ø','n'],data.map((r,j)=>[h(history?r.wave:j===0?C.unit:r.unit),history?meter(r.top2,false,ci&&complete(r)):compareMeter(r,ci),f(r.mean,2),r.n??'–']))+hints.map(t=>'<p class="hint oeCI">'+t+'</p>').join('')
 }
 
 const block=(title,id,body)=>`<section><div class="row split"><h2>${title}</h2>${id?plus(id):''}</div>${body}</section>`;
@@ -369,13 +377,13 @@ function home(){
  ${textHome()}
  ${S.brief?C.sections.map((s,i)=>s.thoughts.length?block(B(h(s.title)+' ›','openItem('+i+')','question'),null,thoughts(s,i,false)):'').join(''):''}`:''}`
 }
-function thoughts(s,i,refs=true){return s.thoughts.map((t,j)=>`<div class="entry${C.bottom?' syn':''}"><div><p>${h(t.text)}</p>${refs?`<details><summary>Zugehörige Aussagen</summary>${t.refs.map(k=>`<div class="entry"><div>${type(s.rows[k])}<p>${h(s.rows[k].text)}</p>${detailsMeta(s.rows[k],S.meta)}</div>${plus(i+'-'+k)}</div>`).join('')}</details>`:''}</div>${plus(i+'-t'+j)}</div>`).join('')}
+function thoughts(s,i,refs=true){return s.thoughts.map((t,j)=>`<div class="entry${C.bottom?' syn':''}"><div>${C.bottom?summaryChip:''}<p>${h(t.text)}</p>${refs?`<details><summary>Zugehörige Aussagen</summary>${t.refs.map(k=>`<div class="entry"><div>${type(s.rows[k])}<p>${h(s.rows[k].text)}</p>${detailsMeta(s.rows[k],S.meta)}</div>${plus(i+'-'+k)}</div>`).join('')}</details>`:''}</div>${plus(i+'-t'+j)}</div>`).join('')}
 
 function numbers(){
  if(!C.data.length)return '<p>Keine ausweisbaren quantitativen Ergebnisse.</p>';let i=S.q,r=last(i),c=C.data[i],j=C.jump[i],mcq=r.type!=='scale';
  const select=C.groups.map(g=>`<optgroup label="${h(g.name)}">${[...g.scale,...g.mc].map(x=>`<option value="${x}" ${i===x?'selected':''}>${h(last(x).label)}</option>`).join('')}</optgroup>`).join('');
  return `<select aria-label="Frage" class="chooser" onchange="number(+this.value)">${select}</select><div class="cap">${h(r.theme)} · ${h(r.wave)}</div><h1>${h(r.label)}</h1><p class="lead">${h(r.wording)}</p>
- ${!mcq?`<div class="cnt spaced"><span><b>${pct(r.top2)}</b> Zustimmung</span><span>Ø ${f(r.mean,2)}</span><span>n = ${r.n??'–'}</span>${S.ci&&c.h.length===1&&r.top2_ci95?'<span>95%-Intervall '+r.top2_ci95.map(x=>f(x)).join('–')+' %</span>':''}${plus('k'+i)}</div>`:''}
+ ${!mcq?`<div class="cnt spaced"><span><b>${pct(r.top2)}${S.ci&&c.h.length===1&&complete(r)?'*':''}</b> Zustimmung</span><span>Ø ${f(r.mean,2)}</span><span>n = ${r.n??'–'}</span>${S.ci&&c.h.length===1&&interval(r)?'<span>95%-Intervall '+r.top2_ci95.map(x=>f(x)).join('–')+' %</span>':''}${plus('k'+i)}</div>${S.ci&&c.h.length===1&&complete(r)?'<p class="hint">'+censusNote+'</p>':''}`:''}
  ${j?.length?`<div class="bridge"><small>Zu den Textantworten</small>${j.map(k=>C.bottom
   ?B(h(C.sections[k].title)+' ↓',"document.getElementById('text"+k+"').scrollIntoView()",'link')
   :B(h(C.sections[k].title)+' ›','openItem('+k+')','link')).join('')}</div>`:''}
@@ -386,12 +394,12 @@ function numbers(){
 }
 function textHome(){
  if(C.bottom)return `<section class="textIndex">
-  <div class="indexHead"><span>Frage</span><span>Synthesen</span><span>Einzelaussagen im Verzeichnis</span></div>
+  <div class="indexHead"><span>Frage</span><span>Zusammenfassungen</span><span>Einzelaussagen im Verzeichnis</span></div>
   ${C.sections.map((s,i)=>{
    const n=s.thoughts.length,m=s.rows.length;
-   const counts=n+(n===1?' Synthese':' Synthesen')+', '+m+(m===1?' Einzelaussage':' Einzelaussagen');
+   const counts=n+(n===1?' Zusammenfassung':' Zusammenfassungen')+', '+m+(m===1?' Einzelaussage':' Einzelaussagen');
    return `<button class="indexRow" onclick="openItem(${i})" aria-label="${h(s.title)} · ${counts}">
-    <span>${h(s.title)}</span><span class="total">${n}<span class="mobileN"> ${n===1?'Synthese':'Synthesen'}</span></span>
+    <span>${h(s.title)}</span><span class="total">${n}<span class="mobileN"> ${n===1?'Zusammenfassung':'Zusammenfassungen'}</span></span>
     <span class="total">${m}<span class="mobileN"> ${m===1?'Einzelaussage':'Einzelaussagen'}</span></span><span aria-hidden="true">›</span>
    </button>`
   }).join('')}
@@ -401,9 +409,9 @@ function textHome(){
  return contents?`<section><h2>${kind==='Frage'?'Nach Frage':'Eigenständige Themen'}</h2><div class="table"><div class="tr th"><span>${kind}</span><span class="n">Personen</span><span class="n">Aussagen</span><span>Im Bericht</span><span></span></div>${contents}</div></section>`:''}).join('');
  return groups
 }
-function counts(s){return `<div class="cnt spaced">${s.people!=null?'<span><b>'+s.people+'</b> Personen</span>':''}${s.total!=null?'<span><b>'+s.total+'</b> Aussagen <em>insgesamt</em></span>':''}${s.target?'<small>Angesprochen · '+h(s.target)+'</small>':''}</div>`}
+function counts(s){return `<div class="cnt spaced">${s.people!=null?'<span><b>'+s.people+'</b> Personen</span>':''}${s.total!=null?'<span><b>'+s.total+'</b> Aussagen <em>insgesamt</em></span>':''}${s.target?'<small>Angesprochen: '+h(s.target)+'</small>':''}</div>`}
 function detailsMeta(r,show=true){
- let what=[r.target?'Angesprochen · '+h(r.target):'',show&&r.people!=null?'<b>'+r.people+(r.people===1?' Person':' Personen')+'</b> zu dieser Aussage':'',show&&r.origin?'Herkunft · '+h(r.origin):''].filter(Boolean);
+ let what=[r.target?'Angesprochen: '+h(r.target):'',show&&r.people!=null?'<b>'+r.people+(r.people===1?' Person':' Personen')+'</b>':'',show&&r.origin?'Herkunft: '+h(r.origin):''].filter(Boolean);
  return what.length?'<div class="meta">'+what.map(x=>'<span>'+x+'</span>').join('')+'</div>':''
 }
 function textDetail(){

@@ -295,7 +295,7 @@ class OrganisationReportTests(unittest.TestCase):
         self.assertNotIn('← Zur App'.encode(),download.data)
         self.assertNotIn('BEFRAGUNGSSTUDIO · AUSWERTUNG'.encode(),download.data)
         self.assertNotIn(b'G\xc3\xbcltige Antworten:',download.data)
-        self.assertIn('Die Zustimmung umfasst die Werte 4 und 5'.encode(),download.data)
+        self.assertIn('Zustimmung umfasst die Skalenwerte 4 und 5'.encode(),download.data)
 
     def test_ground_count_can_be_corrected_and_deleted_without_touching_answers(self):
         identity=dict(original_wave='2026',original_dimension='',original_unit='',original_total='5')
@@ -500,9 +500,9 @@ class OrganisationReportTests(unittest.TestCase):
         response,payload=self.payload('min_n=1')
         row=payload['cards'][0]['rows'][-1]
         self.assertEqual((row['n'],row['abstentions'],row['missing']),(1,1,2))
-        self.assertIn('Enthaltungen zählen nicht dazu.',response.text)
+        self.assertIn('Wer eine Frage überspringt oder sich enthält, zählt bei dieser Frage nicht mit.',response.text)
         self.assertNotIn('Ohne auswertbare Antwort:',response.text)
-        self.assertIn('Die Leitung der ausgewerteten Einheit bleibt ausgeschlossen.',response.text)
+        self.assertIn('Die Antworten von Leitungspersonen zählen nicht zum Ergebnis der Einheit, die sie leiten. Das gilt auch für die unterstellten Einheiten.',response.text)
 
     @unittest.skipUnless(shutil.which('node'),'Optionaler Entwicklungstest benötigt Node.js')
     def test_print_chart_snapshots_and_restore(self):
@@ -541,7 +541,7 @@ class OrganisationReportTests(unittest.TestCase):
         response,payload=self.payload()
         row=payload['cards'][0]['rows'][-1]
         self.assertEqual((row['n'],row['unanswered'],row['missing'],row['invalid']),(2,2,1,1))
-        self.assertIn('Enthaltungen zählen nicht dazu.'.encode(),response.data)
+        self.assertIn('Wer eine Frage überspringt oder sich enthält, zählt bei dieser Frage nicht mit.'.encode(),response.data)
         self.assertEqual(row['abstentions'],0)
         self.assertEqual(row['invalid'],1)
 

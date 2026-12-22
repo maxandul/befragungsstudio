@@ -80,8 +80,8 @@ dialog:has(#participation-heading){width:min(780px,calc(100vw - 32px));max-width
 
 /* Freitext · Format 5 */
 .syn>div{min-width:0}
-.syn>div>p{position:relative}
-.syn>div>p:before{content:"";position:absolute;top:2px;bottom:2px;left:-13px;width:3px;background:var(--b)}
+
+
 .syn summary{cursor:pointer;color:var(--b);font-size:14px;font-weight:600;margin-top:8px}
 .syn details[open] summary{margin-bottom:10px}
 .syn details[open]{border-left:1px solid var(--l);padding-left:14px}
@@ -99,7 +99,7 @@ dialog:has(#participation-heading){width:min(780px,calc(100vw - 32px));max-width
 .findrow .reset{padding:10px 0;margin-left:auto}
 #hits .sGroup{margin:20px 0 26px}
 #hits .syn{background:#f1f7fb;padding:16px 15px 16px 21px;border:0;border-radius:4px}
-#hits .syn>div>p:before{left:-12px}
+
 #hits .members>.entry:first-child{border:0}
 #hits .rest{margin:26px 0 10px}
 .add.chosen[aria-pressed]:hover{background:#ffeae7;color:#8c3021;border-color:#d8aaa4}
@@ -107,7 +107,7 @@ dialog:has(#participation-heading){width:min(780px,calc(100vw - 32px));max-width
 
 #hits .members{margin-left:21px;padding-left:28px;border-left:1px solid var(--l)}
 #texts,.nestedText{scroll-margin-top:125px}
-.textIndex .indexHead,.textIndex .indexRow{display:grid;width:100%;grid-template-columns:minmax(0,1fr) 95px 208px 20px;align-items:center;gap:20px;text-align:left;padding:15px 0;border:0;border-bottom:1px solid var(--l);border-radius:0}
+.textIndex .indexHead,.textIndex .indexRow{display:grid;width:100%;grid-template-columns:minmax(0,1fr) 160px 208px 20px;align-items:center;gap:20px;text-align:left;padding:15px 0;border:0;border-bottom:1px solid var(--l);border-radius:0}
 .textIndex .indexHead{font-size:14px;font-weight:bold;color:var(--m);padding-top:0;padding-bottom:9px}
 .textIndex .indexRow{font-size:16px}
 .indexHead span:not(:first-child),.indexRow .total{text-align:right}
@@ -136,3 +136,5 @@ dialog:has(#participation-heading){width:min(780px,calc(100vw - 32px));max-width
 .readingGuide dt{font-weight:bold;color:var(--b)}
 .readingGuide dd{margin:0}
 @media(max-width:480px){.readingGuide dl>div{grid-template-columns:1fr;gap:2px}}
+
+.entry .kind.summaryChip{background:#dceefa;color:#004976;padding:3px 10px;border-radius:16px;font-size:13px;font-weight:bold}

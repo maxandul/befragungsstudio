@@ -76,6 +76,7 @@ def run(directory, headed=False, executable=None):
         expect(page.get_by_role('heading',name='Ergebnisse im Überblick')).to_be_visible()
         data = json.loads(page.locator('#chart-data').text_content())['freitext']
         index,case = next((i,f) for i,f in enumerate(data['faelle']) if f.get('gedanken'))
+        expect(page.locator('.summaryChip').first).to_have_text('Zusammenfassung')
         row = page.locator('.indexRow').nth(index)
         expect(row.locator('.total').first).to_have_text(str(len(case['gedanken'])), use_inner_text=True)
         expect(row.locator('.total').last).to_have_text(str(len(case['aussagen'])), use_inner_text=True)
@@ -84,6 +85,7 @@ def run(directory, headed=False, executable=None):
         expect(page.locator('.textLayout')).to_be_visible()
         page.get_by_role('button',name='Alle Aussagen',exact=True).click()
         expect(page.locator('#synthesis')).to_be_visible()
+        expect(page.locator('#hits .summaryChip').first).to_be_visible()
         page.locator('#dirSearch').fill('Das ist sehr gut.')
         expect(page.locator('#hits .entry').first).to_be_visible()
         page.get_by_role('button',name='Textantworten',exact=True).click()
