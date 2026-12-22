@@ -4,35 +4,386 @@
     "auftrag": "synthetisch",
     "basis": "Beispiel",
     "fragen": {
-      "Q": "Was funktioniert gut?"
+      "Q": "Wie erleben Sie Ihren Arbeitsalltag in der Beratung?"
     },
     "baum": {
-      "OE": {
+      "Amt": {
         "parent": "",
-        "label": "Beispiel",
-        "virtual": false,
-        "reportable": true
+        "label": "Amt",
+        "reportable": true,
+        "virtual": false
+      },
+      "Bereich": {
+        "parent": "Amt",
+        "label": "Bereich",
+        "reportable": true,
+        "virtual": false
+      },
+      "Abteilung": {
+        "parent": "Bereich",
+        "label": "Abteilung",
+        "reportable": true,
+        "virtual": false
+      },
+      "TeamA": {
+        "parent": "Abteilung",
+        "label": "TeamA",
+        "reportable": true,
+        "virtual": false
+      },
+      "TeamB": {
+        "parent": "Amt",
+        "label": "TeamB",
+        "reportable": true,
+        "virtual": false
       }
     },
     "quellen": {
-      "R": {
-        "person": "P",
+      "R01": {
+        "person": "P01",
         "frage": "Q",
         "berichte": {
-          "OE": ""
+          "Amt": "Bereich",
+          "Bereich": "Abteilung",
+          "Abteilung": "Team A",
+          "TeamA": ""
+        }
+      },
+      "R02": {
+        "person": "P02",
+        "frage": "Q",
+        "berichte": {
+          "Amt": "Bereich",
+          "Bereich": "Abteilung",
+          "Abteilung": "Team A",
+          "TeamA": ""
+        }
+      },
+      "R03": {
+        "person": "P03",
+        "frage": "Q",
+        "berichte": {
+          "Amt": "Bereich",
+          "Bereich": "Abteilung",
+          "Abteilung": "Team A",
+          "TeamA": ""
+        }
+      },
+      "R04": {
+        "person": "P04",
+        "frage": "Q",
+        "berichte": {
+          "Amt": "Bereich",
+          "Bereich": "Abteilung",
+          "Abteilung": "Team A",
+          "TeamA": ""
+        }
+      },
+      "R05": {
+        "person": "P05",
+        "frage": "Q",
+        "berichte": {
+          "Amt": "Bereich",
+          "Bereich": "Abteilung",
+          "Abteilung": "Team A",
+          "TeamA": ""
+        }
+      },
+      "R06": {
+        "person": "P06",
+        "frage": "Q",
+        "berichte": {
+          "Amt": "Bereich",
+          "Bereich": "Abteilung",
+          "Abteilung": "Team A",
+          "TeamA": ""
+        }
+      },
+      "R07": {
+        "person": "P07",
+        "frage": "Q",
+        "berichte": {
+          "Amt": "Bereich",
+          "Bereich": "Abteilung",
+          "Abteilung": "Team A",
+          "TeamA": ""
+        }
+      },
+      "R08": {
+        "person": "P08",
+        "frage": "Q",
+        "berichte": {
+          "Amt": "Bereich",
+          "Bereich": "Abteilung",
+          "Abteilung": "Team A",
+          "TeamA": ""
+        }
+      },
+      "R09": {
+        "person": "P09",
+        "frage": "Q",
+        "berichte": {
+          "Amt": "Bereich",
+          "Bereich": "Abteilung",
+          "Abteilung": "Team A",
+          "TeamA": ""
+        }
+      },
+      "R10": {
+        "person": "P10",
+        "frage": "Q",
+        "berichte": {
+          "Amt": "Bereich",
+          "Bereich": "Abteilung",
+          "Abteilung": "Team A",
+          "TeamA": ""
+        }
+      },
+      "R11": {
+        "person": "P11",
+        "frage": "Q",
+        "berichte": {
+          "Amt": "Bereich",
+          "Bereich": "Abteilung",
+          "Abteilung": "Team A",
+          "TeamA": ""
+        }
+      },
+      "R12": {
+        "person": "P12",
+        "frage": "Q",
+        "berichte": {
+          "Amt": "Team B",
+          "TeamB": ""
+        }
+      },
+      "R13": {
+        "person": "P13",
+        "frage": "Q",
+        "berichte": {
+          "Amt": "Team B",
+          "TeamB": ""
+        }
+      },
+      "R14": {
+        "person": "P14",
+        "frage": "Q",
+        "berichte": {
+          "Amt": "Team B",
+          "TeamB": ""
+        }
+      },
+      "R15": {
+        "person": "P15",
+        "frage": "Q",
+        "berichte": {
+          "Amt": "Team B",
+          "TeamB": ""
+        }
+      },
+      "R16": {
+        "person": "P16",
+        "frage": "Q",
+        "berichte": {
+          "Amt": "Team B",
+          "TeamB": ""
+        }
+      },
+      "R17": {
+        "person": "P17",
+        "frage": "Q",
+        "berichte": {
+          "Amt": "Team B",
+          "TeamB": ""
+        }
+      },
+      "R18": {
+        "person": "P18",
+        "frage": "Q",
+        "berichte": {
+          "Amt": "Team B",
+          "TeamB": ""
+        }
+      },
+      "R19": {
+        "person": "P19",
+        "frage": "Q",
+        "berichte": {
+          "Amt": "Team B",
+          "TeamB": ""
+        }
+      },
+      "R20": {
+        "person": "P20",
+        "frage": "Q",
+        "berichte": {
+          "Amt": "Team B",
+          "TeamB": ""
         }
       }
     },
-    "fingerprint": "3d25b9b2fe1e284f0c56007e0b6c1550a27cbd5739855c1e6f637eda23287859"
+    "fingerprint": "164bbb1d1ea91412998440d28b166bd152357c0e70321baa40a021c725e26cf9"
   },
   "analyse": {
     "version": 5,
     "auftrag": "synthetisch",
-    "fingerprint": "3d25b9b2fe1e284f0c56007e0b6c1550a27cbd5739855c1e6f637eda23287859",
+    "fingerprint": "164bbb1d1ea91412998440d28b166bd152357c0e70321baa40a021c725e26cf9",
     "aussagen": {
-      "A": {
-        "quelle": "R",
-        "text": "Im Team helfen wir uns gegenseitig.",
+      "A01": {
+        "quelle": "R01",
+        "text": "Zwischen Beratungsgesprächen fehlt mir Zeit, die Dossiers nachzuführen.",
+        "art": "Rückmeldung",
+        "fuehrung": "",
+        "pruefung": "",
+        "grund": ""
+      },
+      "A02": {
+        "quelle": "R02",
+        "text": "Ich kann die Gespräche zwischen den Terminen kaum dokumentieren. Oft hole ich das erst am nächsten Tag nach.",
+        "art": "Rückmeldung",
+        "fuehrung": "",
+        "pruefung": "",
+        "grund": ""
+      },
+      "A03": {
+        "quelle": "R03",
+        "text": "Für die Dokumentation bleibt zwischen den Beratungsterminen zu wenig Zeit.",
+        "art": "Rückmeldung",
+        "fuehrung": "",
+        "pruefung": "",
+        "grund": ""
+      },
+      "A04": {
+        "quelle": "R04",
+        "text": "Ich schaffe die Gesprächsnotizen zwischen zwei Beratungen kaum.",
+        "art": "Rückmeldung",
+        "fuehrung": "",
+        "pruefung": "",
+        "grund": ""
+      },
+      "A05": {
+        "quelle": "R05",
+        "text": "Zwischen den Beratungen ist die Zeit für die Dokumentation zu knapp.",
+        "art": "Rückmeldung",
+        "fuehrung": "",
+        "pruefung": "",
+        "grund": ""
+      },
+      "A06": {
+        "quelle": "R06",
+        "text": "Ich kann die Dossiers zwischen den Gesprächen kaum nachführen.",
+        "art": "Rückmeldung",
+        "fuehrung": "",
+        "pruefung": "",
+        "grund": ""
+      },
+      "A07": {
+        "quelle": "R07",
+        "text": "Bei schwierigen Dossiers hilft mir mein Team.",
+        "art": "Rückmeldung",
+        "fuehrung": "",
+        "pruefung": "",
+        "grund": ""
+      },
+      "A08": {
+        "quelle": "R08",
+        "text": "Bei schwierigen Fällen unterstützen mich meine Kolleginnen und Kollegen.",
+        "art": "Rückmeldung",
+        "fuehrung": "",
+        "pruefung": "",
+        "grund": ""
+      },
+      "A09": {
+        "quelle": "R09",
+        "text": "Mein Team hilft mir auch bei komplizierten Fällen.",
+        "art": "Rückmeldung",
+        "fuehrung": "",
+        "pruefung": "",
+        "grund": ""
+      },
+      "A10": {
+        "quelle": "R10",
+        "text": "Bei schwierigen Fällen bekomme ich Hilfe im Team.",
+        "art": "Rückmeldung",
+        "fuehrung": "",
+        "pruefung": "",
+        "grund": ""
+      },
+      "A11": {
+        "quelle": "R11",
+        "text": "Bei komplexen Dossiers kann ich mich auf die Hilfe im Team verlassen.",
+        "art": "Rückmeldung",
+        "fuehrung": "",
+        "pruefung": "",
+        "grund": ""
+      },
+      "A12": {
+        "quelle": "R12",
+        "text": "Zwischen den Beratungsgesprächen reicht die Zeit für die Dokumentation kaum.",
+        "art": "Rückmeldung",
+        "fuehrung": "",
+        "pruefung": "",
+        "grund": ""
+      },
+      "A13": {
+        "quelle": "R13",
+        "text": "Zwischen den Beratungen fehlt mir Zeit für die Gesprächsnotizen.",
+        "art": "Rückmeldung",
+        "fuehrung": "",
+        "pruefung": "",
+        "grund": ""
+      },
+      "A14": {
+        "quelle": "R14",
+        "text": "Ich kann die Dossiers zwischen zwei Beratungen kaum nachführen.",
+        "art": "Rückmeldung",
+        "fuehrung": "",
+        "pruefung": "",
+        "grund": ""
+      },
+      "A15": {
+        "quelle": "R15",
+        "text": "Zwischen zwei Beratungsterminen bleibt zu wenig Zeit für die Dokumentation.",
+        "art": "Rückmeldung",
+        "fuehrung": "",
+        "pruefung": "",
+        "grund": ""
+      },
+      "A16": {
+        "quelle": "R16",
+        "text": "Ich bekomme bei Fragen Hilfe im Team.",
+        "art": "Rückmeldung",
+        "fuehrung": "",
+        "pruefung": "",
+        "grund": ""
+      },
+      "A17": {
+        "quelle": "R17",
+        "text": "Wenn ich nicht weiterkomme, hilft mir jemand im Team.",
+        "art": "Rückmeldung",
+        "fuehrung": "",
+        "pruefung": "",
+        "grund": ""
+      },
+      "A18": {
+        "quelle": "R18",
+        "text": "Mein Team hilft mir bei Problemen.",
+        "art": "Rückmeldung",
+        "fuehrung": "",
+        "pruefung": "",
+        "grund": ""
+      },
+      "A19": {
+        "quelle": "R19",
+        "text": "Bei Fragen kann ich auf die Unterstützung im Team zählen.",
+        "art": "Rückmeldung",
+        "fuehrung": "",
+        "pruefung": "",
+        "grund": ""
+      },
+      "A20": {
+        "quelle": "R20",
+        "text": "Bei Schwierigkeiten hilft mir mein Team.",
         "art": "Rückmeldung",
         "fuehrung": "",
         "pruefung": "",
@@ -41,16 +392,155 @@
     },
     "ausgelassen": {},
     "sensible_quellen": {},
-    "codierung_hash": "78397607ca3bb9b114ea3a2e03400e1de50ec2136b53c32535f2100e7585eb28",
-    "synthesen": {},
+    "codierung_hash": "508d2d2e2d9a9001d694250c7a15879176f8526986b9b4d42bc3427249a4a91d",
+    "synthesen": {
+      "S1": {
+        "fall": "Bereich/Q",
+        "kinder": [
+          "A01",
+          "A02",
+          "A03",
+          "A04",
+          "A05",
+          "A06"
+        ],
+        "text": "Zwischen Beratungsgesprächen fehlt Zeit für die Dokumentation. Manche Dossiers bleiben bis zum nächsten Tag liegen.",
+        "phase": "initial",
+        "vorgaenger": []
+      },
+      "S2": {
+        "fall": "Bereich/Q",
+        "kinder": [
+          "A07",
+          "A08",
+          "A09",
+          "A10",
+          "A11"
+        ],
+        "text": "Bei schwierigen Fällen bekommen Mitarbeitende Hilfe im Team.",
+        "phase": "initial",
+        "vorgaenger": []
+      },
+      "S3": {
+        "fall": "Amt/Q",
+        "kinder": [
+          "S1",
+          "A12",
+          "A13",
+          "A14",
+          "A15"
+        ],
+        "text": "Zwischen Beratungsgesprächen bleibt zu wenig Zeit für die Dokumentation.",
+        "phase": "initial",
+        "vorgaenger": []
+      },
+      "S4": {
+        "fall": "Amt/Q",
+        "kinder": [
+          "S2",
+          "A16",
+          "A17",
+          "A18",
+          "A19",
+          "A20"
+        ],
+        "text": "Bei Schwierigkeiten hilft das Team.",
+        "phase": "initial",
+        "vorgaenger": []
+      }
+    },
     "initial": {
-      "OE/Q": [
-        "A"
+      "TeamA/Q": [
+        "A01",
+        "A02",
+        "A03",
+        "A04",
+        "A05",
+        "A06",
+        "A07",
+        "A08",
+        "A09",
+        "A10",
+        "A11"
+      ],
+      "TeamB/Q": [
+        "A12",
+        "A13",
+        "A14",
+        "A15",
+        "A16",
+        "A17",
+        "A18",
+        "A19",
+        "A20"
+      ],
+      "Abteilung/Q": [
+        "A01",
+        "A02",
+        "A03",
+        "A04",
+        "A05",
+        "A06",
+        "A07",
+        "A08",
+        "A09",
+        "A10",
+        "A11"
+      ],
+      "Bereich/Q": [
+        "S1",
+        "S2"
+      ],
+      "Amt/Q": [
+        "S3",
+        "S4"
       ]
     },
     "final": {
-      "OE/Q": [
-        "A"
+      "TeamA/Q": [
+        "A01",
+        "A02",
+        "A03",
+        "A04",
+        "A05",
+        "A06",
+        "A07",
+        "A08",
+        "A09",
+        "A10",
+        "A11"
+      ],
+      "TeamB/Q": [
+        "A12",
+        "A13",
+        "A14",
+        "A15",
+        "A16",
+        "A17",
+        "A18",
+        "A19",
+        "A20"
+      ],
+      "Abteilung/Q": [
+        "A01",
+        "A02",
+        "A03",
+        "A04",
+        "A05",
+        "A06",
+        "A07",
+        "A08",
+        "A09",
+        "A10",
+        "A11"
+      ],
+      "Bereich/Q": [
+        "S1",
+        "S2"
+      ],
+      "Amt/Q": [
+        "S3",
+        "S4"
       ]
     },
     "abgleich": {},

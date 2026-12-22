@@ -127,6 +127,16 @@ class ExchangeTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as root, ZipFile(BytesIO(payload)) as archive:
             root = Path(root)
             self.assertNotIn(b'PRIVATE_PERSON',archive.read('auftrag.json'))
+            for source, target in [('FREITEXT_BOTTOM_UP_AUFTRAG.md', 'ANLEITUNG.md'),
+                                   ('FREITEXT_BOTTOM_UP_SPRACHE.md', 'SPRACHREGELN.md'),
+                                   ('freetext_bu_example.json', 'beispiel.json')]:
+                self.assertEqual(archive.read(target), (Path(__file__).resolve().parents[1] / source).read_bytes())
+            example = read_json(archive.read('beispiel.json'))
+            analysis = example['analyse']
+            verify(analysis, example['auftrag'])
+            syntheses = analysis['synthesen']
+            self.assertTrue(any(child in syntheses for ids in analysis['final'].values()
+                                for sid in ids if sid in syntheses for child in syntheses[sid]['kinder']))
             archive.extractall(root)
             manifest = read_json((root/'auftrag.json').read_bytes())
             ref, = manifest['quellen']
