@@ -181,6 +181,21 @@ class OrganisationReportTests(unittest.TestCase):
                 c.execute('INSERT INTO participation_policies VALUES(?,?,?,?,?,?,?)',
                           (1,'2024','Bereich','A',mode,rate,note))
 
+    def test_oe_history_only_returns_publishable_points_and_current_groups(self):
+        def history():
+            return {row['unit']:row['history'] for row in self.payload()[1]['cards'][0]['children']}
+        points=history()
+        self.assertEqual(points['A'],[dict(wave='2024',top2=0,wording='Vollständiger Fragewortlaut')])
+        self.assertEqual(points['B'][0]['top2'],100)
+        with self.db() as c:
+            c.execute("UPDATE answers SET answer='' WHERE wave='2024' AND source='q' AND feedback='0'")
+        points=history()
+        self.assertEqual(points['A'],[])
+        self.assertEqual(len(points['B']),1)
+        with self.db() as c:
+            c.execute("UPDATE answers SET answer='' WHERE wave='2026' AND source='q' AND feedback IN ('2','3')")
+        self.assertNotIn('B',history())
+
     def test_historical_parent_does_not_hide_current_ground(self):
         # Bereich A belonged to another Amt in 2024. Both paths remain selectable.
         old=[{**e,'Amt':'Alt'} if e['Bereich']=='A' else e for e in self.entries]

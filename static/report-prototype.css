@@ -128,16 +128,16 @@ dialog:has(#participation-heading){width:min(780px,calc(100vw - 32px));max-width
  .mobileN{display:inline}
 }
 
-#drawer:has(.readingGuide){width:min(550px,100%)}
+#drawer:has(.readingGuide){width:min(740px,100%)}
 #drawer:has(.readingGuide)>.row:first-child{position:sticky;top:-24px;background:white;padding:12px 0;margin-top:-12px;border-bottom:1px solid var(--l)}
 .readingGuide dl{margin:0;font-size:15px;line-height:1.4}
 .readingGuide dl>div{display:grid;grid-template-columns:135px 1fr;gap:12px;padding:9px 0}
 .readingGuide dl>div+div{border-top:1px solid var(--l)}
 .readingGuide dt{font-weight:bold;color:var(--b)}
 .readingGuide dd,.readingGuide dd p{margin:0}
-.readingGuide dl>div:has(dd p){grid-template-columns:1fr;gap:5px}
+.readingGuide dd{min-width:0}
 .readingGuide dd p+p{margin-top:9px}
-@media(max-width:480px){.readingGuide dl>div{grid-template-columns:1fr;gap:2px}}
+@media(max-width:540px){.readingGuide dl>div{grid-template-columns:1fr;gap:2px}}
 
 .entry .kind.summaryChip{background:#dceefa;color:#004976;padding:3px 10px;border-radius:16px;font-size:13px;font-weight:bold}
 
@@ -168,3 +168,8 @@ dialog:has(#participation-heading){width:min(780px,calc(100vw - 32px));max-width
 .slide .inner .oeCI{display:block}
 #slideStatus{margin:12px 0;padding:10px 14px;background:#fff4d7;color:#674700;border-left:4px solid #d19913}
 #slideStatus[data-fit="overflow"]{background:#fce8e6;color:#892c28;border-color:#b44540}
+
+.oeTrends td:first-child{width:25%}
+.oeTrends td:nth-child(3){width:108px}
+.oeTrends td:nth-child(4){white-space:nowrap}
+@media(max-width:960px){.oeTrends :is(th,td):nth-child(3){display:none}}

@@ -866,9 +866,9 @@ def create_app(instance=None):
         child_buckets={(child['dimension'],child['unit']):[] for child in child_nodes}
         child_dimensions={dim for dim,_ in child_buckets}
         for r in (selected_records if child_buckets else ()):
-            if r['wave']!=reference_wave:
+            if not include_children and r['wave']!=reference_wave:
                 continue
-            dims=dimensions[(reference_wave,r['feedback'])]
+            dims=dimensions[(r['wave'],r['feedback'])]
             for dim in child_dimensions:
                 bucket=child_buckets.get((dim,dims.get(dim)))
                 if bucket is not None:
@@ -921,6 +921,16 @@ def create_app(instance=None):
                 mark_complete_population(team_rows,{reference_wave:team_n},
                                          [dict(wave=reference_wave,dimension='',unit='',total=team_total)])
                 leadership=True
+                # Rebuild membership from each wave's children, including former teams.
+                for wave in selected:
+                    if wave == reference_wave:
+                        continue
+                    historical = [n for n in selection.wave_nodes[wave] if n['parent']==child_parent]
+                    if historical:
+                        _, past, _, participants = leadership_team(
+                            sources, historical, wave, parent_path, dimensions)
+                        if participants >= minimum:
+                            team_rows.extend(past)
                 child_results.append((team,[r for r in team_rows if r['type']!='text']))
         if child_scope and not virtual:
             direct=selection.virtual_by_wave.get(reference_wave,{}).get(child_scope['id']+'-direct')
@@ -930,9 +940,12 @@ def create_app(instance=None):
                     total=direct['invited'] if not direct['inconsistent'] else None,
                     rate=direct['rate'],warning=direct['inconsistent'],rate_mode='',rate_note=''))
                 if direct['reportable'] and include_children:
-                    dr,dp=direct_results(direct,selected_records)
+                    groups_by_wave = {w:g for w in selected
+                                      if (g:=selection.virtual_by_wave[w].get(direct['id'])) and g['reportable']}
+                    members = set().union(*(g['members'] for g in groups_by_wave.values()))
+                    dr,dp=direct_results(dict(members=members,path=direct['path']),selected_records)
                     for row in dr:
-                        row['complete_population']=row['type']=='scale' and row['n']==direct['invited']
+                        row['complete_population']=row['type']=='scale' and row['n']==groups_by_wave[row['wave']]['invited']
                         if row['complete_population']:
                             row['mean_ci95']=row['top2_ci95']=None
                     child_results.append((dict(direct,group_kind='direct'),[r for r in dr if r['type']!='text']))
@@ -992,8 +1005,18 @@ def create_app(instance=None):
         identical={r[0] for r in connection.execute('''SELECT canonical FROM questions
             WHERE project=? GROUP BY canonical HAVING COUNT(*)>1 AND MIN(same_wording)=1''',(pid,))}
         for canonical,rows in ctx['grouped'].items():
-            children=[dict(unit=child['unit'],group_kind=child.get('group_kind','oe'),**quantitative_row(next(r for r in cr if r['canonical']==canonical and r['wave']==ctx['reference_wave'])))
-                      for child,cr in ctx['child_results'] if any(r['canonical']==canonical and r['wave']==ctx['reference_wave'] and r['n']>=ctx['minimum'] for r in cr)]
+            children=[]
+            for child,cr in ctx['child_results']:
+                eligible=[r for r in cr if r['canonical']==canonical and r['n']>=ctx['minimum']]
+                current=next((r for r in eligible if r['wave']==ctx['reference_wave']),None)
+                if current is None:
+                    continue
+                item=dict(unit=child['unit'],group_kind=child.get('group_kind','oe'),**quantitative_row(current))
+                if current['type']=='scale':
+                    item['history']=[dict(wave=r['wave'],top2=r['top2'],wording=r['wording'])
+                                     for r in eligible if r['wave']!=current['wave'] and
+                                     all(r[k]==current[k] for k in ('type','minimum','maximum','top_from'))]
+                children.append(item)
             comparisons=[dict(kind=comp['kind'],label=comp['label'],rows=[quantitative_row(r) for r in comp['rows'] if r['canonical']==canonical]) for comp in ctx['comparisons']]
             cards.append(dict(canonical=canonical,same_wording=canonical in identical,label=rows[-1]['label'],wording=rows[-1]['wording'],theme=rows[-1]['theme'] or 'Weitere Fragen',rows=[quantitative_row(r) for r in rows],children=children,comparisons=comparisons))
         from freetext_output import ReportRead, for_report
