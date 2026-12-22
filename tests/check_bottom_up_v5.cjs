@@ -1,7 +1,7 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
 const src=fs.readFileSync('static/report-original-v5.js','utf8');
 const data={unit:'Amt',project:'Test',filename:'2026_11_Puls_Amt.html',cards:[],selected:['W'],reference_wave:'W',groups:[],participation:{current:[],history:[],children:[]},
-freitext:{format:5,faelle:[{id:'F1',typ:'Frage',titel:'Frage A',ansicht:'Bottom-up',
+freitext:{format:5,faelle:[{id:'F1',typ:'Frage',titel:'Frage A',bezeichnung:'Kurzname',skalenfrage:'SKALENWORTLAUT',skalenkarte:'q1',ansicht:'Bottom-up',
 aussagen:[{id:'A1',text:'DETAILMARKER_ALPHA',art:'Rückmeldung',herkunft:['Nord']},{id:'A2',text:'DETAILMARKER_BETA',art:'Wunsch',herkunft:['Süd']},{id:'A3',text:'WEITEREMARKER',art:'Vorschlag',herkunft:['Nord']}],
 gedanken:[{id:'S1',text:'SYNTHMARKER',aussagen:['A1','A2']}],
 hauptansicht:[{art:'Synthese',id:'S1'},{art:'Aussage',id:'A3'}],weitere:['A3']}] }};
@@ -12,7 +12,17 @@ vm.runInContext(src,ctx);const run=code=>vm.runInContext(code,ctx);
 assert(node('main').innerHTML.includes('1 Synthese, 3 Einzelaussagen'));
 assert(node('main').innerHTML.includes('Zu den Textantworten ›'));
 assert(!node('main').innerHTML.includes('scrollIntoView'));
-run('openItem(0)');
+run("C.data.push({o:[],h:[{wave:'W',type:'scale',top2:75}]});openItem(0)");
+assert(node('main').innerHTML.includes('>Kurzname</button>'));
+assert(node('main').innerHTML.includes('Zugehörige Skalenfrage'));
+assert(node('main').innerHTML.includes('75,0 % Zustimmung'));
+assert(node('main').innerHTML.includes('SKALENWORTLAUT'));
+assert(!run("slide(draft('0-t0'),0)").includes('SKALENWORTLAUT'));
+assert(!run("slide(draft('0-0'),0)").includes('SKALENWORTLAUT'));
+run("C.data[0].h[0].top2=null;openItem(0)");
+assert(!node('main').innerHTML.includes('% Zustimmung'));
+run('drawer(1)');
+assert(node('#drawer').innerHTML.includes('ad hoc'));
 assert(node('main').innerHTML.includes('SYNTHMARKER'));
 assert(!node('main').innerHTML.includes('Beispiele'));
 assert(node('main').innerHTML.indexOf('SYNTHMARKER')<node('main').innerHTML.indexOf('WEITEREMARKER'));

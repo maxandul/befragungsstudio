@@ -21,10 +21,13 @@
 {% endif %}
 {% set active=namespace(found=false) %}
 {% for job in group.jobs %}
+<div class="panel">
 {% if job.content_hash==group.content_hash and job.scope_hash==group.scope_hash %}
 {% set active.found=true %}
 <p><a class="button" href="{{url_for('freitext_job',pid=p.id,jid=job.id)}}">Auftrag öffnen</a> · {{job.versions}} importierte Auswertungen</p>
 {% else %}<p><a href="{{url_for('freitext_job',pid=p.id,jid=job.id)}}">Früherer Auftrag vom {{job.created}}</a> · Datenstand veraltet{% if job.id in group.reusable %} · <a class="button secondary small" href="{{url_for('freitext_job',pid=p.id,jid=job.id)}}">Bestehende Auswertung erneut prüfen</a>{% endif %}</p>{% endif %}
+<a class="button secondary small" href="{{url_for('remove_text_job',pid=p.id,kind='ft',jid=job.id)}}">Auftrag {{job.id[:8]}} löschen …</a>
+</div>
 {% endfor %}
 {% if group.direct_groups or group.issues %}
 <details><summary>Direkt unterstellte Mitarbeitende · {{group.direct_groups|length}} Gruppen</summary>

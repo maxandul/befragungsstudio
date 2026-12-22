@@ -7,18 +7,35 @@ from freetext_bottom_up import VERSION, check, digest
 from freetext_bu_exchange import prepare,export,import_version
 from freetext_bu_review import load
 from freetext_output import bundles
+from freetext_cleanup import register_cleanup, available_waves, inventory
+from report_filenames import wave_period
+from freetext_bottom_up import archive_name
+
+
+def export_label(c,job,group):
+    date = c.execute("SELECT MIN(NULLIF(date,'')) FROM answers WHERE project=? AND wave=?",
+                     (job['project'], job['wave'])).fetchone()[0]
+    period = wave_period(job['wave'],date)
+    if period.endswith('_00') or period.startswith('0000'):
+        period = job['wave']
+    return period + '_Puls_' + group['label']
 
 
 def register(app,db,project,missing):
+    register_cleanup(app,db,project)
+
     @app.route('/p/<int:pid>/freitext-bottom-up',methods=['GET','POST'])
     def bu_home(pid):
         p=project(pid)
         with closing(db()) as c,c:
             c.execute('BEGIN IMMEDIATE' if request.method=='POST' else 'BEGIN')
-            waves=[r[0] for r in c.execute('SELECT wave FROM answers WHERE project=? GROUP BY wave ORDER BY MIN(date) DESC',(pid,))]
+            waves=available_waves(c,pid)
             wave=request.args.get('focus_wave') or (waves[0] if waves else '')
             if wave and wave not in waves: abort(404)
-            groups=bundles(c,pid,wave,missing) if wave else {}
+            jobs=inventory(c,pid,wave) if wave and request.method=='GET' else []
+            preparing=request.method=='POST' or not jobs or request.args.get('prepare')=='1'
+            groups=bundles(c,pid,wave,missing) if wave and preparing else {}
+            free_mb=c.execute('PRAGMA freelist_count').fetchone()[0]*c.execute('PRAGMA page_size').fetchone()[0]//1048576
             if request.method=='POST':
                 office=request.form.get('office')
                 check(office in groups,'Amt nicht verfügbar.')
@@ -29,10 +46,8 @@ def register(app,db,project,missing):
                              VALUES(?,?,?,?,?,?,?,?)''',
                           (jid,pid,wave,office,VERSION,group['content_hash'],group['bottom_up_scope_hash'],json.dumps(snapshot)))
                 return redirect(url_for('bu_job',pid=pid,jid=jid),code=303)
-            jobs=c.execute('''SELECT j.*, (SELECT count(*) FROM ft_versions WHERE job=j.id) AS versions
-                              FROM ft_jobs j WHERE project=? AND wave=? AND format=? ORDER BY rowid DESC''',
-                           (pid,wave,VERSION)).fetchall()
-        return render_template('bu_home.html',p=p,waves=waves,wave=wave,groups=groups,jobs=jobs,tab='texts')
+        return render_template('bu_home.html',p=p,waves=waves,wave=wave,groups=groups,jobs=jobs,
+                               free_mb=free_mb,preparing=preparing,tab='texts')
 
     def current(c,pid,jid):
         job=c.execute('SELECT * FROM ft_jobs WHERE project=? AND id=? AND format=?',(pid,jid,VERSION)).fetchone()
@@ -67,11 +82,12 @@ def register(app,db,project,missing):
                                 check(value,'Exporttext fehlt.')
                                 row[field]=redact(value)
                     if action=='download':
-                        payload=export(snapshot)
+                        label=export_label(c,job,group)
+                        payload=export(snapshot,label=label)
                     c.execute('UPDATE ft_jobs SET snapshot=? WHERE id=?',(json.dumps(snapshot),jid))
                     if action=='download':
                         return send_file(BytesIO(payload),mimetype='application/zip',as_attachment=True,
-                                         download_name=f'Bottom_up_{jid[:8]}.zip')
+                                         download_name=archive_name(label,'Gesamtauftrag',jid))
                 elif action=='import' and frozen:
                     upload=request.files.get('file')
                     check(upload is not None,'Ergebnis-ZIP fehlt.')
@@ -85,12 +101,13 @@ def register(app,db,project,missing):
                     # A different protection basis must never be silently exported.
                     check(not c.execute('SELECT 1 FROM ft_bu_edits WHERE version=? AND (protected<>0 OR reviewed<>0)',(vid,)).fetchone(),
                           'HR-Schutzstand wurde geändert. Neue geprüfte Basis erforderlich.')
-                    payload=export(snapshot,json.loads(row['original']))
+                    label=export_label(c,job,group)
+                    payload=export(snapshot,json.loads(row['original']),label=label)
                     return send_file(BytesIO(payload),mimetype='application/zip',as_attachment=True,
-                                     download_name=f'Bottom_up_Synthese_{jid[:8]}.zip')
+                                     download_name=archive_name(label,'Syntheseauftrag',jid))
                 else: raise ValueError('Aktion nicht verfügbar.')
                 return redirect(url_for('bu_job',pid=pid,jid=jid,page=page),code=303)
-            versions=c.execute('SELECT * FROM ft_versions WHERE job=? ORDER BY rowid DESC',(jid,)).fetchall()
+            versions=c.execute('SELECT id,state,created FROM ft_versions WHERE job=? ORDER BY rowid DESC',(jid,)).fetchall()
         return render_template('bu_job.html',p=p,job=job,stale=stale,revision=revision,rows=rows,
                                page=page,pages=pages,frozen=frozen,versions=versions,tab='texts')
 
@@ -100,7 +117,7 @@ def register(app,db,project,missing):
         with closing(db()) as c,c:
             c.execute('BEGIN IMMEDIATE' if request.method=='POST' else 'BEGIN')
             job,snapshot,group,stale=current(c,pid,jid)
-            version=c.execute('SELECT * FROM ft_versions WHERE id=? AND job=?',(vid,jid)).fetchone()
+            version=c.execute('SELECT id,revision,state,created FROM ft_versions WHERE id=? AND job=?',(vid,jid)).fetchone()
             if not version: abort(404)
             rev=load(c,vid,snapshot)
             active=c.execute('SELECT version FROM ft_active WHERE project=? AND wave=? AND office=?',

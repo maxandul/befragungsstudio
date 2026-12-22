@@ -399,6 +399,20 @@ def verify(data, manifest):
     return Graph(manifest,data).final()
 
 
+def archive_name(label, kind, job_id):
+    # Only a display label. It must never supply a directory or change the manifest.
+    safe = re.sub(r'[^\w-]+', '_', label).strip('_')[:48] or 'Puls'
+    suffix = re.sub(r'[^a-zA-Z0-9]', '', job_id)[:8]
+    return f'{safe}_Freitext_{kind}_{suffix}.zip'
+
+
+def output_name(folder, kind, graph):
+    path = folder/'bezeichnung.txt'
+    if not path.is_file() or path.is_symlink():
+        return kind + '.zip'
+    return archive_name(path.read_text(encoding='utf-8'), kind, graph.manifest['auftrag'])
+
+
 def start_text(mode):
     entry = {
         'neu': 'Neuer Gesamtauftrag. Beginne mit A und bearbeite den gesamten Auftrag.',
@@ -481,6 +495,7 @@ def checkpoint(folder, graph, args):
     note = '\n'.join(filter(None, (report['phase'], recommendation, report['grund'],
                                     'Nächster Schritt: ' + report['naechster_schritt'])))
     # Preserve the previous checkpoint if the new archive cannot be completed.
+    report['datei'] = output_name(folder, 'Zwischenstand', graph)
     with TemporaryDirectory(dir=folder) as tmp:
         temp = Path(tmp)/'Zwischenstand.zip'
         with ZipFile(temp,'w',ZIP_DEFLATED) as archive:
@@ -493,10 +508,13 @@ def checkpoint(folder, graph, args):
                 for path in sorted(folder.glob(pattern)):
                     if path.is_file() and not path.is_symlink() and not path.parent.is_symlink():
                         archive.write(path,path.relative_to(folder))
+            label = folder/'bezeichnung.txt'
+            if label.is_file() and not label.is_symlink():
+                archive.write(label,label.name)
             archive.writestr('START.md',start_text('weiter'))
             archive.writestr('fortschritt.json',encode(report))
             archive.writestr('WEITER.txt',note)
-        temp.replace(folder/'Zwischenstand.zip')
+        temp.replace(folder/report['datei'])
     print(encode(report).decode())
 
 
@@ -559,9 +577,11 @@ def main():
     else:
         totals = graph.final()
         if args.aktion == 'abschliessen':
-            with ZipFile(folder/'Ergebnis.zip','w',ZIP_DEFLATED) as archive:
+            name = output_name(folder, 'Ergebnis', graph)
+            with ZipFile(folder/name,'w',ZIP_DEFLATED) as archive:
                 archive.writestr('analyse.json',encode(data))
                 archive.writestr('zahlen.json',encode(totals))
+            print('Ergebnisdatei:',name)
         print('Technische Prüfung bestanden. Inhaltliche Prüfung separat erforderlich.')
 
 

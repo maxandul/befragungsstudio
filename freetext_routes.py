@@ -51,12 +51,17 @@ def register(app, db, project, missing):
                 group['ready'] = {active.local[k] for k in active.ready} if active else set()
                 group['held'] = {active.local[k] for k in active.held} if active else set()
                 group['usable'] = sum(bool(item['allowed']) for item in group['sources'])
-                group['jobs'] = c.execute('''SELECT j.id, j.created, j.format, j.content_hash, j.scope_hash, j.snapshot,
+                group['jobs'] = c.execute('''SELECT j.id, j.created, j.format, j.content_hash, j.scope_hash,
                         COUNT(v.id) AS versions FROM ft_jobs j LEFT JOIN ft_versions v ON v.job=j.id
                         WHERE j.project=? AND j.wave=? AND j.office=? AND j.format=4 GROUP BY j.id ORDER BY j.rowid DESC''',
                         (pid,wave,office)).fetchall()
-                group['reusable'] = {j['id'] for j in group['jobs'] if j['versions'] and
-                                     equivalent(j,group,json.loads(j['snapshot']))}
+                group['reusable'] = set()
+                for job in group['jobs']:
+                    if (job['versions'] and job['content_hash']==group['content_hash']
+                            and job['scope_hash']!=group['scope_hash']):
+                        snapshot = c.execute('SELECT snapshot FROM ft_jobs WHERE id=?',(job['id'],)).fetchone()[0]
+                        if equivalent(job,group,json.loads(snapshot)):
+                            group['reusable'].add(job['id'])
                 for scope, report in group['reports'].items():
                     report['usable'] = sum(scope in item['allowed'] for item in group['sources'])
         return render_template('freitext.html', p=p, waves=waves, wave=wave, groups=groups,

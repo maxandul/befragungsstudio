@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% block content %}
 <p><a href="{{url_for('bu_home',pid=p.id,focus_wave=job.wave)}}">← Zur Welle</a></p>
-<h2>Bottom-up · {{job.wave}} · {{job.created}}</h2>
+<h2>Freitextanalyse · {{job.wave}} · {{job.created}}</h2>
 {% if stale %}<p class="notice">Die Grundlage hat sich geändert. Nur historische Prüfung verfügbar.</p>{% endif %}
 <section class="panel"><h3>Auswertungen und HR-Prüfung</h3>
 {% for v in versions %}
@@ -12,7 +12,7 @@
 <form class="panel" method="post" action="?page={{page}}">
 <input type="hidden" name="csrf" value="{{session.csrf}}"><input type="hidden" name="revision" value="{{revision}}">
 <h3>Gesamtauftrag als ZIP</h3><p>Öffne das ZIP in einem KI-Chat mit Python und Dateiverarbeitung. Die Datei <strong>START.md</strong> erklärt den Einstieg.</p>
-<p>Bei einer Pause gibt die KI einen Zwischenstand und eine Empfehlung aus. Im selben Chat genügt «Weiter», solange die Dateien verfügbar sind. Lade für einen neuen Chat das letzte <strong>Zwischenstand.zip</strong> hoch. Importiere hier nur das geprüfte <strong>Ergebnis.zip</strong>.</p>
+<p>Bei einer Pause gibt die KI einen Zwischenstand und eine Empfehlung aus. Im selben Chat genügt «Weiter», solange die Dateien verfügbar sind. Lade für einen neuen Chat das letzte <strong>Zwischenstands-ZIP</strong> hoch. Importiere hier nur das geprüfte <strong>Ergebnis-ZIP</strong>.</p>
 {% if not frozen %}
 <p>Exporttexte vor Weitergabe auf direkte und indirekte Personenbezüge prüfen. Beim Download wird der Auftrag festgeschrieben.</p>
 <details><summary>Exporttexte prüfen · Seite {{page}} von {{pages}}</summary>

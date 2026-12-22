@@ -11,7 +11,7 @@ function model(p){
   return {h:history,o};
  });
  const sections=(p.freitext?.faelle||[]).map(c=>({
-  kind:c.typ==='Frage'?'Frage':'Eigenständiges Thema',title:c.titel,question:c.skalenfrage||'',people:c.personen,total:c.anzahl,
+  kind:c.typ==='Frage'?'Frage':'Eigenständiges Thema',title:c.titel,nav:c.bezeichnung||c.titel,question:c.skalenfrage||'',people:c.personen,total:c.anzahl,
   mode:c.ansicht==='Bottom-up'?'bottom':c.ansicht==='Zusammenfassung'?'all':'list',
   main:(c.hauptansicht||[]).map(e=>({kind:e.art,index:e.art==='Synthese'?(c.gedanken||[]).findIndex(t=>t.id===e.id):c.aussagen.findIndex(r=>r.id===e.id)})),
   rows:c.aussagen.map(r=>({text:r.text,kind:r.art,group:r.unterthema||'',target:r.fuehrung||'',origin:(r.herkunft||[]).join(', '),people:r.personen,example:(c.beispiele||[]).includes(r.id)})),
@@ -52,7 +52,7 @@ function drawer(k){
  const a=$('#drawer'),options={avg:'Mittelwert im Überblick',n:'Gültige Antworten im Überblick',...(hasHistory()?{hist:'Verlaufslinien im Überblick',delta:'Veränderung zur vorherigen Welle'}:{}),...(C.data.some(x=>x.o.length)?{oe:'OE-Vergleich in der Vertiefung'}:{}),ci:'95%-Intervall der Zustimmung in der Vertiefung',...(C.sections.length?{brief:'Vorhandene Zusammenfassungen im Überblick',meta:'Personenzahl und Herkunft bei Aussagen',group:'Vollständige Listen nach Unterthema gliedern'}:{})};
  a.innerHTML=`<div class="row split"><h2>${['Ansicht','Lesehilfe','Speichern'][k]}</h2>${B('Schliessen',"$('#drawer').close()",'link')}</div>`+[
  Object.entries(options).map(([id,n])=>`${id==='avg'?'<h3>Zahlen</h3>':id==='brief'?'<h3>Textantworten</h3>':''}<label><input type="checkbox" ${S[id]?'checked':''} onchange="config('${id}',this.checked)"> ${n}</label>`).join('')+'<p class="hint">Die Einstellungen gelten für diesen Bericht. Bei einem Zeitverlauf übernimmt die Folie den gewählten Ausschnitt und die Einstellung für die Intervalle. Beides kannst du auf der Folie separat anpassen.</p>',
- `<h3>Wer zählt mit?</h3><p>Die Leitung der ausgewerteten Einheit bleibt ausgeschlossen. n bezeichnet gültige Antworten je Frage. Enthaltungen zählen nicht dazu. Für ein Gruppenergebnis sind mindestens fünf gültige Antworten nötig.</p><h3>Wie lese ich die Zahlen?</h3><p>Die Zustimmung umfasst die Werte 4 und 5 der Skala von 1 bis 5. Ø ist der Mittelwert. Veränderungen in Prozentpunkten werden mit ungerundeten Werten berechnet.</p><p>Jeder Punkt der Verlaufslinie steht für eine Befragung. Ein gestricheltes Stück markiert einen geänderten Wortlaut. Im Überblick siehst du bis zu fünf Wellen. Die Vertiefung zeigt bis zu sechs auf einmal. Bei längeren Reihen kannst du zurückblättern. Die senkrechten Linien im Zeitverlauf und die Querlinien im OE-Vergleich zeigen auf Wunsch die 95%-Konfidenzintervalle. Das Intervall beschreibt die rechnerische Unsicherheit unter Stichprobenannahmen. Verzerrungen durch Nichtteilnahme sind darin nicht enthalten.</p><h3>Wie lese ich die Texte?</h3><p>Eine Einzelaussage stammt aus einer Antwort. Eine Person kann mehrere Einzelaussagen beitragen. Die blaue Linie kennzeichnet eine Synthese. Zähle die Personenzahlen nicht zusammen. Die Herkunft zeigt, woher eine Rückmeldung stammt. «Angesprochen» bezeichnet die Führungsebene, auf die sie sich bezieht.</p><p>Auf den beiden untersten Organisationsebenen stehen alle zulässigen Einzelaussagen. Auf höheren Ebenen werden bei Bedarf wiederkehrende Gedanken zusammengefasst und die Hauptansicht auf zehn Elemente und 250 Wörter begrenzt. Alle zulässigen Einzelaussagen findest du im Verzeichnis. Eine Personenzahl zu einer Zusammenfassung bezeichnet die Personen hinter dem gesamten Absatz, nicht hinter jedem Teilgedanken. Fehlende Angaben erlauben keinen Rückschluss auf die Beteiligung.</p>`,
+ `<h3>Wer zählt mit?</h3><p>Die Leitung der ausgewerteten Einheit bleibt ausgeschlossen. n bezeichnet gültige Antworten je Frage. Enthaltungen zählen nicht dazu. Für ein Gruppenergebnis sind mindestens fünf gültige Antworten nötig.</p><h3>Wie lese ich die Zahlen?</h3><p>Die Zustimmung umfasst die Werte 4 und 5 der Skala von 1 bis 5. Ø ist der Mittelwert. Veränderungen in Prozentpunkten werden mit ungerundeten Werten berechnet.</p><p>Jeder Punkt der Verlaufslinie steht für eine Befragung. Ein gestricheltes Stück markiert einen geänderten Wortlaut. Im Überblick siehst du bis zu fünf Wellen. Die Vertiefung zeigt bis zu sechs auf einmal. Bei längeren Reihen kannst du zurückblättern. Die senkrechten Linien im Zeitverlauf und die Querlinien im OE-Vergleich zeigen auf Wunsch die 95%-Konfidenzintervalle. Das Intervall beschreibt die rechnerische Unsicherheit unter Stichprobenannahmen. Verzerrungen durch Nichtteilnahme sind darin nicht enthalten.</p><h3>Wie lese ich die Texte?</h3><p>Eine Einzelaussage stammt aus einer Antwort. Eine Person kann mehrere Einzelaussagen beitragen. Die blaue Linie kennzeichnet eine Synthese. Zähle die Personenzahlen nicht zusammen. Die Herkunft zeigt, woher eine Rückmeldung stammt.</p><p><b>Was bedeutet «ad hoc»?</b> Bei den Textantworten fassen wir kleine Gruppen zusammen, die einzeln zu wenige Teilnehmende haben. Sobald sie gemeinsam mindestens fünf Teilnehmende erreichen, können ihre Aussagen unter «ad hoc» erscheinen. Die einzelnen Gruppen bleiben anonym. Die Grenze bezieht sich auf die Teilnahme an der Befragung, nicht auf die Zahl der Kommentare.</p><p>«Angesprochen» bezeichnet die Führungsebene, auf die sie sich bezieht.</p><p>Auf den beiden untersten Organisationsebenen stehen alle zulässigen Einzelaussagen. Auf höheren Ebenen werden bei Bedarf wiederkehrende Gedanken zusammengefasst und die Hauptansicht auf zehn Elemente und 250 Wörter begrenzt. Alle zulässigen Einzelaussagen findest du im Verzeichnis. Eine Personenzahl zu einer Zusammenfassung bezeichnet die Personen hinter dem gesamten Absatz, nicht hinter jedem Teilgedanken. Fehlende Angaben erlauben keinen Rückschluss auf die Beteiligung.</p>`,
  `<h3>Weiterarbeiten</h3><p>Die Arbeitskopie enthält die Daten für ${h(C.unit)}, die Ansicht und alle bearbeiteten Folien. Öffne die neu gespeicherte Datei zum Fortsetzen. Änderungen werden nicht automatisch gespeichert.</p><div class="spaced">${B('Arbeitskopie speichern','work()','primary')}</div><h3>Präsentieren</h3><p>Die HTML-Präsentation enthält nur deine Folien samt eigenen Ergänzungen. Prüfe die Auswahl vor einer Weitergabe.</p><div class="spaced">${S.deck.length?B('Präsentation exportieren','publish()'):'Noch keine Folien ausgewählt.'}</div>`][k];a.showModal()
 }
 function config(k,v){S[k]=v;if(k==='meta'&&!v){S.filter.min=0;S.filter.origin='';S.filter.sort='group'}S.dirty=true;render();drawer(0)}
@@ -139,11 +139,16 @@ function nestedText(k){
 }
 function bottomDetail(){
  const s=C.sections[S.section],i=S.section;
- const rail=C.sections.map((x,j)=>B(h(x.title),'openItem('+j+')',j===i?'on':'')).join('');
- const menu=C.sections.map((x,j)=>`<option value="${j}" ${j===i?'selected':''}>${h(x.title)}</option>`).join('');
+ const rail=C.sections.map((x,j)=>B(h(x.nav),'openItem('+j+')',j===i?'on':'')).join('');
+ const menu=C.sections.map((x,j)=>`<option value="${j}" ${j===i?'selected':''}>${h(x.nav)}</option>`).join('');
  const main=freitextRows(i);
- return `<div class="layout"><aside class="rail"><div class="cap">Fragen</div>${rail}</aside><div><select class="menu" aria-label="Frage" onchange="openItem(+this.value)">${menu}</select><div class="cap">Frage · ${h(C.unit)}</div><h1>${h(s.title)}</h1><p>${h(s.question)}</p>
- ${s.card?B('Zur Skalenfrage ›','number('+(Number(s.card.slice(1))-1)+')','link'):''}
+ const index=s.card?Number(s.card.slice(1))-1:-1;
+ const scale=C.data[index]?.h.find(r=>r.wave===C.date&&r.type==='scale');
+ const wording=s.question||scale?.wording;
+ const context=wording?`<div class="bridge"><div><small>Zugehörige Skalenfrage</small><p>${h(wording)}</p></div>
+  ${Number.isFinite(scale?.top2)?`<strong>${pct(scale.top2)} Zustimmung</strong>`:''}
+  ${scale?B('Zur Skalenfrage ›','number('+index+')','link'):''}</div>`:'';
+ return `<div class="layout"><aside class="rail"><div class="cap">Fragen</div>${rail}</aside><div><select class="menu" aria-label="Frage" onchange="openItem(+this.value)">${menu}</select><div class="cap">Frage · ${h(C.unit)}</div><h1>${h(s.title)}</h1>${context}
  ${B('Alle Aussagen im Verzeichnis ›','browse('+i+')','link')}<section>${main||'<p>Keine ausgewählten Aussagen.</p>'}</section></div></div>`;
 }
 function directory(){
@@ -393,7 +398,7 @@ function content(key){
  let i=Number(key.slice(1).split('_')[0]),t=key[0];
  if(key.includes('-')){
   let [idx,n]=key.split('-'),s=C.sections[idx],thought=n.startsWith('t'),a=thought?null:s.rows[n];
-  return {title:s.title,tag:thought?'Zusammenfassung':isExample(s,a)?'Ausgewähltes Beispiel':'Aussage',text:thought?s.thoughts[Number(n.slice(1))].text:a.text,txt:true,context:s.question||s.title,target:a?.target,kind:a?type(a):'',meta:a?detailsMeta(a,S.meta):thought?detailsMeta(s.thoughts[Number(n.slice(1))],S.meta):''}
+  return {title:s.title,tag:thought?'Zusammenfassung':isExample(s,a)?'Ausgewähltes Beispiel':'Aussage',text:thought?s.thoughts[Number(n.slice(1))].text:a.text,txt:true,context:s.title,target:a?.target,kind:a?type(a):'',meta:a?detailsMeta(a,S.meta):thought?detailsMeta(s.thoughts[Number(n.slice(1))],S.meta):''}
  }
  if(key==='p1')return {title:'Rücklauf nach Einheit',html:participationTable(),tag:'Teilnahme',large:true};
  if(t==='p')return {title:'Teilnahme und Rücklauf',html:participation(),tag:'Teilnahme'};

@@ -198,7 +198,9 @@ class ExchangeTests(unittest.TestCase):
                       sources=[dict(key=['W','PRIVATE_PERSON','raw_q'],canonical='raw_q',parent='',text='Gut.',
                                     wording='Wie geht es?',allowed={'local':''})])
         snapshot = exchange.prepare(bundle)
-        payload = exchange.export(snapshot)
+        payload = exchange.export(snapshot, label='2026_10_Puls_AFA')
+        prefix = '2026_10_Puls_AFA_Freitext_'
+        suffix = '_' + snapshot['manifest']['auftrag'][:8] + '.zip'
         with tempfile.TemporaryDirectory() as root, ZipFile(BytesIO(payload)) as archive:
             root = Path(root)
             self.assertNotIn(b'PRIVATE_PERSON',archive.read('auftrag.json'))
@@ -224,8 +226,11 @@ class ExchangeTests(unittest.TestCase):
                 subprocess.run([sys.executable,str(root/'pruefen.py'),*args],check=True,capture_output=True)
             cli('einfrieren'); cli('faelle')
             cli('zwischenstand','--weiter','Fall bearbeiten')
-            with ZipFile(root/'Zwischenstand.zip') as interim:
+            with ZipFile(root/(prefix+'Zwischenstand'+suffix)) as interim:
                 self.assertIn('WEITER.txt',interim.namelist())
+                self.assertEqual(interim.read('bezeichnung.txt'), b'2026_10_Puls_AFA')
+                self.assertEqual(json.loads(interim.read('fortschritt.json'))['datei'],
+                                 prefix+'Zwischenstand'+suffix)
                 self.assertEqual(interim.read('analyse.json'),(root/'analyse.json').read_bytes())
             data=read_json((root/'analyse.json').read_bytes())
             data['initial']={scope+'/'+q:['A']}
@@ -239,7 +244,7 @@ class ExchangeTests(unittest.TestCase):
             report = progress(root, Graph(manifest, data))
             self.assertEqual(report['technische_pruefung'], 'bestanden')
             self.assertEqual(report['schlussabgleich'], dict(gesamt=0, dokumentiert=0))
-            result=(root/'Ergebnis.zip').read_bytes()
+            result=(root/(prefix+'Ergebnis'+suffix)).read_bytes()
             cli('synthese-neu')
             reset=read_json((root/'analyse.json').read_bytes())
             self.assertEqual(reset['codierung_hash'],data['codierung_hash'])
@@ -285,6 +290,7 @@ class ReviewRouteTests(unittest.TestCase):
         form.update(action='download',revision=revision(page),csrf=self.csrf)
         res=self.client.post(job,data=form)
         self.assertEqual(res.status_code,200)
+        self.assertIn('2026_01_Puls_Office_Freitext_Gesamtauftrag_',res.headers['Content-Disposition'])
         with ZipFile(BytesIO(res.data)) as archive:
             m=read_json(archive.read('auftrag.json'))
             d=read_json(archive.read('analyse.json'))
@@ -321,6 +327,11 @@ class ReviewRouteTests(unittest.TestCase):
         self.public_html=report.data
         public=report_payload(report.text)['freitext']
         self.assertEqual(public['format'],5)
+        self.assertEqual({x['bezeichnung'] for x in public['faelle']}, {'a','b','c'})
+        with self.db as c:
+            c.execute("UPDATE questions SET label='Kurzname' WHERE source='a'")
+        changed=report_payload(self.client.get('/p/1/report?wave=W').text)['freitext']
+        self.assertIn('Kurzname', {x['bezeichnung'] for x in changed['faelle']})
         self.assertTrue(public['faelle'])
         self.assertTrue(any(f['gedanken'] for f in public['faelle']))
         raw=json.dumps(public,ensure_ascii=False)

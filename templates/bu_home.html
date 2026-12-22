@@ -1,15 +1,30 @@
 {% extends 'base.html' %}
 {% block content %}
-<h2>Freitextanalyse · Bottom-up</h2>
-<p><a href="{{url_for('freitext',pid=p.id,focus_wave=wave)}}">Frühere Freitextanalysen</a></p>
+<h2>Freitextanalyse</h2>
 <form class="panel" method="get"><label>Welle<select name="focus_wave">{% for w in waves %}<option {{'selected' if w==wave}}>{{w}}</option>{% endfor %}</select></label><button>Welle anzeigen</button></form>
+{% if jobs %}
+<section class="panel"><h3>Aufträge · {{wave}}</h3>
+<div class="table"><table><thead><tr><th>Amt und Auftrag</th><th>Erstellt</th><th>Auswertungen</th><th>Aktionen</th></tr></thead>
+<tbody>{% for job in jobs %}<tr>
+<td>{{job.label}}{% if job.kind=='ft' %} · Format {{job.format}}{% endif %} · {{job.id[:8]}}</td>
+<td>{{job.created}}</td><td>{{job.versions|default('Historisch')}}{% if job.active %} · aktiv{% endif %}</td>
+<td>{% if job.kind=='ft' %}<a class="button secondary" href="{{url_for('bu_job' if job.format==5 else 'freitext_job',pid=p.id,jid=job.id)}}">Auftrag öffnen</a>{% endif %}
+<a class="button secondary" href="{{url_for('remove_text_job',pid=p.id,kind=job.kind,jid=job.id)}}">Löschen …</a></td>
+</tr>{% endfor %}</tbody></table></div></section>
+{% if not preparing %}<p><a class="button" href="{{url_for('bu_home',pid=p.id,focus_wave=wave,prepare=1)}}">Neuen Gesamtauftrag vorbereiten · Amt wählen</a></p>{% endif %}
+{% endif %}
 {% for office,group in groups.items() %}
 <section class="panel"><h3>{{group.label}} · {{wave}}</h3>
-{% for job in jobs if job.office==office %}
-<p><a class="button secondary" href="{{url_for('bu_job',pid=p.id,jid=job.id)}}">Auftrag vom {{job.created}} öffnen</a> · {{job.versions}} Auswertungen</p>
-{% endfor %}
 {% if group.sources|selectattr('allowed')|list %}
 <form method="post"><input type="hidden" name="csrf" value="{{session.csrf}}"><input type="hidden" name="office" value="{{office}}"><button>Neuen Gesamtauftrag vorbereiten</button></form>
-{% endif %}</section>
-{% endfor %}
+{% else %}<p>Keine zulässigen Textantworten für diese Welle.</p>{% endif %}</section>
+{% else %}{% if preparing %}<p>Keine auswertbaren Einheiten für diese Welle.</p>{% endif %}{% endfor %}
+<p><a href="{{url_for('freitext',pid=p.id,focus_wave=wave)}}">Frühere Freitextanalysen</a></p>
+{% if free_mb >= 1 %}
+<details class="panel"><summary>Speicherplatz freigeben · ca. {{free_mb}} MB</summary>
+<p>Freie Seiten sind bereits wiederverwendbar. Die Komprimierung verkleinert die gemeinsame SQLite-Datei aller Projekte. Sie kann länger dauern und vorübergehend bis zum Doppelten der Dateigrösse an zusätzlichem Platz benötigen. Währenddessen keine weiteren Änderungen vornehmen.</p>
+<form method="post" action="{{url_for('compact_text_db',pid=p.id)}}"><input type="hidden" name="csrf" value="{{session.csrf}}">
+<label><input type="checkbox" required name="confirm" value="yes"> Gemeinsame Datenbank jetzt komprimieren</label>
+<button class="secondary">Speicherplatz freigeben</button></form></details>
+{% endif %}
 {% endblock %}

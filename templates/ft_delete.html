@@ -1,0 +1,17 @@
+{% extends 'base.html' %}
+{% block content %}
+<h2>Auftrag endgültig löschen?</h2>
+<form class="panel" method="post">
+<h3>{{job.label}} · {{job.wave}}</h3>
+<p>{{job.created}} · Auftrag {{job.id[:8]}} · {{job.summary}}</p>
+<p>Die App entfernt den Auftrag mit allen Versionen, Einzelaussagen, Zusammenfassungen, Prüfungen, Korrekturen und Freigaben. Die ursprünglichen Umfrageantworten, andere Aufträge und bereits heruntergeladene Dateien bleiben erhalten.</p>
+<input type="hidden" name="csrf" value="{{session.csrf}}">
+<input type="hidden" name="revision" value="{{job.revision}}">
+{% if job.active %}
+<p class="notice">Dieser Auftrag enthält eine aktive Auswertung. Nach dem Löschen wird keine frühere Version automatisch aktiviert.</p>
+<label><input type="checkbox" required name="active" value="yes"> Auch die aktive Freigabe entfernen</label>
+{% endif %}
+<label><input type="checkbox" required name="confirm" value="yes"> Diesen Auftrag samt Auswertungen unwiderruflich löschen</label>
+<p><a class="button secondary" href="{{url_for('bu_home',pid=p.id,focus_wave=job.wave)}}">Abbrechen</a> <button>Endgültig löschen</button></p>
+</form>
+{% endblock %}

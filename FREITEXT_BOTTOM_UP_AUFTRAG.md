@@ -120,7 +120,9 @@ Prüfe vollständig Belege, Sprache, Schutz und Synthese, einschliesslich Wortbu
 Überlappung, Herkunft und Personengewichte; erst dann alle vier Felder quellen,
 sprache, schutz, synthese in qualitaet auf true setzen.
 `python pruefen.py kontrollieren` und `python pruefen.py abschliessen`.
-Nur bei Erfolg Ergebnis.zip liefern, niemals einen Zwischenstand importieren.
+Nur bei Erfolg das vom Prüfprogramm erzeugte Ergebnis-ZIP unter dem ausgegebenen
+Dateinamen liefern. Behalte bei jeder Rückgabe die Bezeichnung mit Welle, Amt,
+Art und Auftragskennung bei. Niemals einen Zwischenstand importieren.
 
 ## Pause und Fortsetzung
 
@@ -136,12 +138,12 @@ Ersetze die Beispiele durch den tatsächlichen nächsten Schritt und ggf. Grund.
 Keine Empfehlung zum Wechsel allein wegen Laufzeit oder Paketanzahl. Erfinde
 keine technischen Grenzen. Nenne in der Antwort knapp Phase, erledigte und
 offene Arbeit anhand der Programmausgabe, die eindeutige Empfehlung, bei
-Wechsel den Grund und den nächsten Schritt. Verlinke Zwischenstand.zip.
+Wechsel den Grund und den nächsten Schritt. Verlinke das ZIP unter dem Namen aus dem Feld `datei`.
 Erkläre, ob «Weiter» im selben Chat genügt oder das ZIP im neuen Chat
 hochgeladen werden soll. Keine Antworttexte oder internen IDs im Chat.
 
 Bei «Weiter» nutze den aktuellen Arbeitsordner, sofern er noch verfügbar ist.
-Andernfalls verwende das letzte Zwischenstand.zip. Entpacke es in einen leeren
+Andernfalls verwende das letzte Zwischenstands-ZIP. Entpacke es in einen leeren
 Ordner. Lies START.md, WEITER.txt und die Notizen und prüfe mit status --kurz,
 dass der Stand passt. Eine frühere Empfehlung gilt nur für die letzte Pause.
 Verwende keine älteren Zwischenstände über einem neueren Stand. Setze ohne

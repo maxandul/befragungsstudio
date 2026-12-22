@@ -45,7 +45,7 @@ def freeze(snapshot):
     return manifest
 
 
-def export(snapshot, coding=None):
+def export(snapshot, coding=None, *, label=None):
     manifest = freeze(snapshot)
     data = rules.blank(manifest)
     if coding is not None:
@@ -62,6 +62,8 @@ def export(snapshot, coding=None):
                           ('freetext_bu_schema.json','schema.json'),
                           ('freetext_bu_example.json','beispiel.json')]:
             archive.write(folder/path,name)
+        if label:
+            archive.writestr('bezeichnung.txt',label)
         archive.writestr('START.md',rules.start_text('neu' if coding is None else 'synthese'))
         archive.writestr('auftrag.json',rules.encode(manifest))
         archive.writestr('analyse.json',rules.encode(data))

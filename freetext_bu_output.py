@@ -30,6 +30,13 @@ def active(c,pid,wave,office,group):
     try:
         rev=load(c,row['id'],snapshot)
         rev.validate_budgets()
+        # Labels are presentation settings and may be updated after approval.
+        labels = defaultdict(set)
+        for ref,entry in snapshot['sources'].items():
+            label = current[tuple(entry['key'])].get('label','').strip()
+            if label:
+                labels[manifest['quellen'][ref]['frage']].add(label)
+        rev.question_labels = {q:next(iter(values)) for q,values in labels.items() if len(values)==1}
         return rev
     except (ValueError,KeyError,TypeError):
         return None
@@ -88,6 +95,8 @@ def project(review,unit,scale_cards=None):
         item=dict(typ='Frage',titel=title,ansicht='Bottom-up',aussagen=statements,
                   gedanken=thoughts,hauptansicht=main_view,
                   weitere=[links[sid] for sid in ordered if links[sid] not in assigned])
+        if q in getattr(review, 'question_labels', {}):
+            item['bezeichnung'] = review.question_labels[q]
         if title.startswith('Zugehörige Skalenfrage:\n'):
             parent,sep,question=title.partition('\n\nFreitextfrage:\n')
             if sep:
