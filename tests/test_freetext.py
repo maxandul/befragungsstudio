@@ -116,9 +116,30 @@ class AnalysisTests(unittest.TestCase):
         self.assertNotIn(area,rows['A--0-1000','a'])
         self.assertNotIn(team,rows['A-T-0-100','a'])
         self.assertIn(team,rows['A-T-1-','a'])
-        self.assertNotIn(team,rows['A-T-1-','c'])
+        self.assertIn(team,rows['A-T-1-','c'])
         self.assertIn(area,rows['A-T-1-','c'])
         self.assertEqual(rows['B-T-0-','a'][units['Office / B']],'ad hoc')
+
+    def test_one_text_is_enough_for_five_participants_including_direct_groups(self):
+        from freetext_bu_exchange import prepare as prepare_v5
+        self.add_invitations()
+        self.db.execute("""UPDATE answers SET answer='' WHERE source='c'
+                           AND feedback NOT IN ('A-T-1-', 'A--0-', 'B-T-0-')""")
+        group = self.bundle()
+        snapshot = prepare_v5(group)
+        scopes = snapshot['scopes']
+        units = {u['label']: scopes[k] for k, u in group['reports'].items()}
+        origins = {row['key'][1]: snapshot['manifest']['quellen'][ref]['berichte']
+                   for ref, row in snapshot['sources'].items() if row['key'][2] == 'c'}
+        self.assertEqual(set(origins), {'A-T-1-', 'A--0-', 'B-T-0-'})
+        direct = units['Office / A / Direkt unterstellte Mitarbeitende']
+        team = units['Office / A / T']
+        self.assertIn(direct, origins['A--0-'])
+        self.assertNotIn(team, origins['A--0-'])
+        self.assertIn(team, origins['A-T-1-'])
+        self.assertNotIn(direct, origins['A-T-1-'])
+        self.assertNotIn('Office / B / T', units)
+        self.assertEqual(origins['B-T-0-'][units['Office / B']], 'ad hoc')
 
     def test_virtual_group_exists_before_any_response_and_is_never_an_export_scope_below_five(self):
         before = self.bundle()

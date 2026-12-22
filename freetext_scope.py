@@ -1,5 +1,5 @@
 """Resolve the local, private source matrix before handing work to the offline tool."""
-from collections import Counter, defaultdict
+from collections import defaultdict
 from core import heads_unit, MINIMUM, respondent_dimensions
 from organisation import DIRECT_LABEL, oe_path, organisation_entries, report_units, tree
 from report_text_privacy import TextPartition
@@ -56,9 +56,6 @@ def build(sources, wave, entries=(), invitations=None, issues=None):
         path = tuple(unit['path'])
         members = unit['members']
         office = tuple(path[:1])
-        # Like the quantitative report, count valid respondents to the ORIGINAL
-        # canonical question after excluding this unit's own leadership.
-        counts = Counter(item['canonical'] for p in members for item in by_person[p])
         scope = unit['id']
         reports[scope] = dict(label=unit['label'], participants=len(members),
                               office=office, virtual=unit['virtual'], path=path)
@@ -81,9 +78,10 @@ def build(sources, wave, entries=(), invitations=None, issues=None):
                 origin = DIRECT_LABEL
             else:
                 origin = ''
+            # Participation already gates both the report unit and the privacy cohort.
+            # A single valid comment is sufficient even for a sparse question.
             for item in by_person[person]:
-                if counts[item['canonical']] >= MINIMUM:
-                    item['allowed'][scope] = origin
+                item['allowed'][scope] = origin
 
     # Build independent jobs even when one project contains several offices.
     offices = {}

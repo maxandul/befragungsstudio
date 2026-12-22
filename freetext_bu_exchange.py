@@ -64,7 +64,12 @@ def export(snapshot, coding=None, *, label=None):
             archive.write(folder/path,name)
         if label:
             archive.writestr('bezeichnung.txt',label)
-        archive.writestr('START.md',rules.start_text('neu' if coding is None else 'synthese'))
+        start = rules.start_text('neu' if coding is None else 'synthese')
+        if snapshot.get('extension'):
+            start = ('Ergänzungsauftrag für bislang fehlende Fragen. Bearbeite nur die Quellen '
+                     'in diesem ZIP. Verwende für neue Aussagen und Zusammenfassungen eindeutige '
+                     'IDs mit dem Präfix NEU. Die App ergänzt die bisherige Analyse beim Import.\n\n' + start)
+        archive.writestr('START.md',start)
         archive.writestr('auftrag.json',rules.encode(manifest))
         archive.writestr('analyse.json',rules.encode(data))
         grouped = defaultdict(list)
@@ -89,11 +94,16 @@ def import_version(c, job, bundle, payload):
     snapshot = json.loads(job['snapshot'])
     manifest = snapshot['manifest']
     data, totals = unpack(payload)
+    supplement_base = None
     try:
+        if 'supplement' in snapshot and isinstance(data, dict) and data.get('fingerprint') != manifest['fingerprint']:
+            from freetext_bu_supplement import merge
+            data, supplement_base = merge(c, job, snapshot, data, totals)
         computed = rules.verify(data,manifest)
     except (KeyError,TypeError,RecursionError) as error:
         raise ValueError("Ungültige Struktur des Format-5-Ergebnisses.") from error
-    rules.check(rules.encode(computed) == rules.encode(totals),'Berechnete Fallzahlen stimmen nicht.')
+    if not supplement_base:
+        rules.check(rules.encode(computed) == rules.encode(totals),'Berechnete Fallzahlen stimmen nicht.')
     fingerprint = rules.digest(data)
     existing = c.execute('SELECT id FROM ft_versions WHERE job=? AND digest=?',(job['id'],fingerprint)).fetchone()
     if existing:
@@ -101,6 +111,15 @@ def import_version(c, job, bundle, payload):
     vid = token()
     c.execute("INSERT INTO ft_versions(id,job,digest,original,state) VALUES(?,?,?,?,'review')",
               (vid,job['id'],fingerprint,json.dumps(data,ensure_ascii=False)))
+    if supplement_base:
+        # The isolated extension cannot replace any existing item or view.
+        c.execute("""INSERT INTO ft_bu_edits(version,object_type,object_id,body,hidden,protected,reviewed)
+                     SELECT ?,object_type,object_id,body,hidden,protected,reviewed
+                     FROM ft_bu_edits WHERE version=?""", (vid, supplement_base))
+        c.execute("""INSERT INTO ft_bu_ratings(version,object_id,body_hash,rating)
+                     SELECT ?,object_id,body_hash,rating FROM ft_bu_ratings WHERE version=?""",
+                  (vid, supplement_base))
+        return vid, True
     # An explicitly repeated synthesis with the identical frozen coding must
     # not undo editorial changes or protection decisions on the source layer.
     prior=c.execute('SELECT id,original FROM ft_versions WHERE job=? AND id<>? ORDER BY rowid DESC',(job['id'],vid)).fetchall()

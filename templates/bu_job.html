@@ -3,6 +3,14 @@
 <p><a href="{{url_for('bu_home',pid=p.id,focus_wave=job.wave)}}">← Zur Welle</a></p>
 <h2>Freitextanalyse · {{job.wave}} · {{job.created}}</h2>
 {% if stale %}<p class="notice">Die Grundlage hat sich geändert. Nur historische Prüfung verfügbar.</p>{% endif %}
+{% if supplement_count and not stale %}
+<form class="panel" method="post">
+<input type="hidden" name="csrf" value="{{session.csrf}}"><input type="hidden" name="revision" value="{{revision}}">
+<h3>Ergänzung für {{supplement_count}} Textantworten</h3>
+<p>Die bisherigen Aussagen bleiben freigegeben. Lass die KI nur die neuen Antworten bearbeiten. Importiere das Ergebnis-ZIP unten und prüfe die ergänzte Auswertung vor der Freigabe.</p>
+<button name="action" value="supplement">Ergänzungsauftrag herunterladen</button>
+</form>
+{% endif %}
 <section class="panel"><h3>Auswertungen und HR-Prüfung</h3>
 {% for v in versions %}
 <p><a class="button secondary" href="{{url_for('bu_review',pid=p.id,jid=job.id,vid=v.id)}}">Prüfübersicht öffnen</a> · {{v.created}} · {{v.state}}</p>
@@ -32,6 +40,6 @@
 {% for ref,row in rows %}<fieldset><label>Frage<textarea name="wording{{ref}}" rows="2">{{row.wording}}</textarea></label><label>Text<textarea name="text{{ref}}" rows="3">{{row.text}}</textarea></label></fieldset>{% endfor %}
 <button name="action" value="save">Seite speichern</button></details>{% endif %}
 <button name="action" value="download">Gesamtauftrag herunterladen</button></form>
-{% if frozen %}<form class="panel" method="post" enctype="multipart/form-data"><input type="hidden" name="csrf" value="{{session.csrf}}"><input type="hidden" name="revision" value="{{revision}}"><label>Vollständiges Ergebnis-ZIP<input name="file" type="file" accept=".zip" required></label><button name="action" value="import">Prüfen und importieren</button></form>{% endif %}
+{% if frozen %}<form class="panel" method="post" enctype="multipart/form-data"><input type="hidden" name="csrf" value="{{session.csrf}}"><input type="hidden" name="revision" value="{{revision}}"><label>{% if supplement_count %}Ergebnis-ZIP der Ergänzung oder des Gesamtauftrags{% else %}Vollständiges Ergebnis-ZIP{% endif %}<input name="file" type="file" accept=".zip" required></label><button name="action" value="import">Prüfen und importieren</button></form>{% endif %}
 {% endif %}
 {% endblock %}

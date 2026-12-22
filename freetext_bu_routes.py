@@ -73,6 +73,14 @@ def register(app,db,project,missing):
                 check(not stale,'Grundlage verändert. Neuen Auftrag erstellen.')
                 action=request.form.get('action')
                 check(request.form.get('revision')==revision,'Auftrag wurde geändert. Neu laden.')
+                if action=='supplement' and frozen and 'supplement' in snapshot:
+                    from freetext_bu_supplement import subset
+                    check(c.execute('SELECT 1 FROM ft_active WHERE version=?',
+                                    (snapshot['supplement']['version'],)).fetchone(),
+                          'Die Freigabe hat sich geändert.')
+                    label=export_label(c,job,group)
+                    return send_file(BytesIO(export(subset(snapshot),label=label)),mimetype='application/zip',
+                                     as_attachment=True,download_name=archive_name(label,'Ergaenzung',jid))
                 if action in ('save','download'):
                     if not frozen:
                         from text_analysis import redact
@@ -123,7 +131,10 @@ def register(app,db,project,missing):
                 else: raise ValueError('Aktion nicht verfügbar.')
                 return redirect(url_for('bu_job',pid=pid,jid=jid,page=page),code=303)
             versions=c.execute('SELECT id,state,created,revision FROM ft_versions WHERE job=? ORDER BY rowid DESC',(jid,)).fetchall()
-        return render_template('bu_job.html',p=p,job=job,stale=stale,revision=revision,rows=rows,
+            pending=snapshot.get('supplement')
+            count=len(pending['refs']) if pending and any(
+                v['id']==pending['version'] and v['state']=='approved' for v in versions) else 0
+        return render_template('bu_job.html',supplement_count=count,p=p,job=job,stale=stale,revision=revision,rows=rows,
                                page=page,pages=pages,frozen=frozen,versions=versions,tab='texts')
 
     @app.route('/p/<int:pid>/freitext-bottom-up/<jid>/pruefung/<vid>',methods=['GET','POST'])
