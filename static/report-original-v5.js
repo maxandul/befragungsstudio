@@ -28,7 +28,7 @@ const states=all.map(blank);if(source.saved)states[0]=source.saved;
 let current=0,S=states[0],C=all[0],pos=0,timer;
 const isExample=(s,r)=>s.mode==='sample'||s.mode==='all'&&!!r.example;
 const label=s=>s.mode==='bottom'?(s.thoughts.length?'Ausgewählte Aussagen und Zusammenfassungen':'Aussagen') :s.mode==='list'?'Alle Aussagen':s.mode==='sample'?'Zusammenfassung und '+s.rows.length+' Beispiele':'Zusammenfassung, Beispiele und alle Aussagen';
-const type=r=>`<span class="kind ${/Vorschlag|Wunsch/.test(r.kind)?'suggest':''}">${h(['Wunsch','Vorschlag'].includes(r.kind)?r.kind+' aus der Befragung':r.kind)}</span>`;
+const type=r=>`<span class="kind ${r.kind==='Vorschlag'?'suggest':r.kind==='Wunsch'?'wish':''}">${h(['Wunsch','Vorschlag'].includes(r.kind)?r.kind+' aus der Befragung':r.kind)}</span>`;
 function notify(m){let a=$('#msg');if(!a)return;clearTimeout(timer);a.textContent=m;timer=setTimeout(()=>a.textContent='',3200)}
 function header(){
  $('nav').innerHTML=`<strong class="brand">Puls ${h(C.unit)}</strong>${B('Überblick',"go('home')",'nav '+(S.page==='home'?'on':''))}${B('Vertiefung',"go('detail')",'nav '+(S.page==='detail'?'on':''))}<div class="grow"></div>${B('Ansicht','drawer(0)','link')}${B('Lesehilfe','drawer(1)','link')}${B('Speichern'+(S.dirty?' *':''),'drawer(2)')}${B('Folien · '+S.deck.length,"go('deck')",'primary')}`
@@ -39,45 +39,46 @@ function go(page){
  S.page=page;render();scrollTo(0,page==='home'?S.scroll:0)
 }
 function openItem(i){S.localKinds=[];S.section=i;S.full=false;S.query=S.part='';S.mode='text';go('detail')}
-function number(i){S.q=i;S.mode='num';go('detail')}
+function number(i){S.q=i;if(C.jump[i]?.length)S.section=C.jump[i][0];S.mode='num';go('detail')}
 function switchCase(i){current=i;S=states[i];C=all[i];render();scrollTo(0,0)}
 function render(){
  document.body.className='';root.innerHTML='<header><nav class="wide row"></nav></header><main></main><dialog id="drawer"></dialog><div role="status" id="msg"></div>';
  header();$('main').innerHTML=S.page==='home'?home():S.page==='detail'?detail():deck();if(S.page==='detail'&&S.mode==='text')rows();if(S.page==='detail'&&S.mode==='dir')results();if(S.page==='deck')scaleFrames()
 }
 const inDeck=key=>S.deck.some(p=>p.keys.includes(key));
-function plus(key){let yes=inDeck(key);return B(yes?'✓ Ausgewählt':'+ Folie',"pick('"+key+"')",'add '+(yes?'chosen':''),'data-key="'+key+'"')}
+function plus(key){let yes=inDeck(key);return B(yes?'✓ Ausgewählt':'+ Folie',"pick('"+key+"')",'add '+(yes?'chosen':''),'data-key="'+key+'"'+(key.includes('-')?' aria-pressed="'+yes+'" title="'+(yes?'Von Folie entfernen':'Auf Folie übernehmen')+'"':''))}
 function mark(){S.dirty=true;header()}
 function drawer(k){
  const a=$('#drawer'),options={avg:'Mittelwert im Überblick',n:'Gültige Antworten im Überblick',...(hasHistory()?{hist:'Verlaufslinien im Überblick',delta:'Veränderung zur vorherigen Welle'}:{}),...(C.data.some(x=>x.o.length)?{oe:'OE-Vergleich in der Vertiefung'}:{}),ci:'95%-Intervall der Zustimmung in der Vertiefung',...(C.sections.length?{brief:'Vorhandene Zusammenfassungen im Überblick',meta:'Personenzahl und Herkunft bei Aussagen',group:'Vollständige Listen nach Unterthema gliedern'}:{})};
  a.innerHTML=`<div class="row split"><h2>${['Ansicht','Lesehilfe','Speichern'][k]}</h2>${B('Schliessen',"$('#drawer').close()",'link')}</div>`+[
  Object.entries(options).map(([id,n])=>`${id==='avg'?'<h3>Zahlen</h3>':id==='brief'?'<h3>Textantworten</h3>':''}<label><input type="checkbox" ${S[id]?'checked':''} onchange="config('${id}',this.checked)"> ${n}</label>`).join('')+'<p class="hint">Die Einstellungen gelten für diesen Bericht. Bei einem Zeitverlauf übernimmt die Folie den gewählten Ausschnitt und die Einstellung für die Intervalle. Beides kannst du auf der Folie separat anpassen.</p>',
- `<h3>Wer zählt mit?</h3><p>Die Leitung der ausgewerteten Einheit bleibt ausgeschlossen. n bezeichnet gültige Antworten je Frage. Enthaltungen zählen nicht dazu. Für ein Gruppenergebnis sind mindestens fünf gültige Antworten nötig.</p><h3>Wie lese ich die Zahlen?</h3><p>Die Zustimmung umfasst die Werte 4 und 5 der Skala von 1 bis 5. Ø ist der Mittelwert. Veränderungen in Prozentpunkten werden mit ungerundeten Werten berechnet.</p><p>Jeder Punkt der Verlaufslinie steht für eine Befragung. Ein gestricheltes Stück markiert einen geänderten Wortlaut. Im Überblick siehst du bis zu fünf Wellen. Die Vertiefung zeigt bis zu sechs auf einmal. Bei längeren Reihen kannst du zurückblättern. Die senkrechten Linien im Zeitverlauf und die Querlinien im OE-Vergleich zeigen auf Wunsch die 95%-Konfidenzintervalle. Das Intervall beschreibt die rechnerische Unsicherheit unter Stichprobenannahmen. Verzerrungen durch Nichtteilnahme sind darin nicht enthalten.</p><h3>Wie lese ich die Texte?</h3><p>Eine Einzelaussage stammt aus einer Antwort. Eine Person kann mehrere Gedanken beitragen. Zähle die Personenzahlen nicht zusammen. Die Herkunft zeigt, woher eine Rückmeldung stammt. «Angesprochen» bezeichnet die Führungsebene, auf die sie sich bezieht.</p><p>Auf den beiden untersten Organisationsebenen stehen alle zulässigen Einzelaussagen. Auf höheren Ebenen werden bei Bedarf wiederkehrende Gedanken zusammengefasst und die Hauptansicht auf zehn Elemente und 250 Wörter begrenzt. Alle zulässigen Einzelaussagen findest du im Verzeichnis. Eine Personenzahl zu einer Zusammenfassung bezeichnet die Personen hinter dem gesamten Absatz, nicht hinter jedem Teilgedanken. Fehlende Angaben erlauben keinen Rückschluss auf die Beteiligung.</p>`,
+ `<h3>Wer zählt mit?</h3><p>Die Leitung der ausgewerteten Einheit bleibt ausgeschlossen. n bezeichnet gültige Antworten je Frage. Enthaltungen zählen nicht dazu. Für ein Gruppenergebnis sind mindestens fünf gültige Antworten nötig.</p><h3>Wie lese ich die Zahlen?</h3><p>Die Zustimmung umfasst die Werte 4 und 5 der Skala von 1 bis 5. Ø ist der Mittelwert. Veränderungen in Prozentpunkten werden mit ungerundeten Werten berechnet.</p><p>Jeder Punkt der Verlaufslinie steht für eine Befragung. Ein gestricheltes Stück markiert einen geänderten Wortlaut. Im Überblick siehst du bis zu fünf Wellen. Die Vertiefung zeigt bis zu sechs auf einmal. Bei längeren Reihen kannst du zurückblättern. Die senkrechten Linien im Zeitverlauf und die Querlinien im OE-Vergleich zeigen auf Wunsch die 95%-Konfidenzintervalle. Das Intervall beschreibt die rechnerische Unsicherheit unter Stichprobenannahmen. Verzerrungen durch Nichtteilnahme sind darin nicht enthalten.</p><h3>Wie lese ich die Texte?</h3><p>Eine Einzelaussage stammt aus einer Antwort. Eine Person kann mehrere Einzelaussagen beitragen. Die blaue Linie kennzeichnet eine Synthese. Zähle die Personenzahlen nicht zusammen. Die Herkunft zeigt, woher eine Rückmeldung stammt. «Angesprochen» bezeichnet die Führungsebene, auf die sie sich bezieht.</p><p>Auf den beiden untersten Organisationsebenen stehen alle zulässigen Einzelaussagen. Auf höheren Ebenen werden bei Bedarf wiederkehrende Gedanken zusammengefasst und die Hauptansicht auf zehn Elemente und 250 Wörter begrenzt. Alle zulässigen Einzelaussagen findest du im Verzeichnis. Eine Personenzahl zu einer Zusammenfassung bezeichnet die Personen hinter dem gesamten Absatz, nicht hinter jedem Teilgedanken. Fehlende Angaben erlauben keinen Rückschluss auf die Beteiligung.</p>`,
  `<h3>Weiterarbeiten</h3><p>Die Arbeitskopie enthält die Daten für ${h(C.unit)}, die Ansicht und alle bearbeiteten Folien. Öffne die neu gespeicherte Datei zum Fortsetzen. Änderungen werden nicht automatisch gespeichert.</p><div class="spaced">${B('Arbeitskopie speichern','work()','primary')}</div><h3>Präsentieren</h3><p>Die HTML-Präsentation enthält nur deine Folien samt eigenen Ergänzungen. Prüfe die Auswahl vor einer Weitergabe.</p><div class="spaced">${S.deck.length?B('Präsentation exportieren','publish()'):'Noch keine Folien ausgewählt.'}</div>`][k];a.showModal()
 }
 function config(k,v){S[k]=v;if(k==='meta'&&!v){S.filter.min=0;S.filter.origin='';S.filter.sort='group'}S.dirty=true;render();drawer(0)}
 const f=(x,p=1)=>Number.isFinite(x)?x.toFixed(p).replace('.',','):'–',pct=x=>Number.isFinite(x)?f(x)+' %':'–',last=i=>C.data[i].h.slice(-1)[0],hasHistory=()=>C.data.some(x=>x.h.length>1);
 
-function fresh(){return {q:'',question:'',topic:'',kinds:[],origin:'',target:'',min:0,selected:false,sort:'group',page:0,bundle:false,per:20}}
+function fresh(){return {q:'',question:'',synthesis:'',topic:'',kinds:[],origin:'',target:'',min:0,selected:false,sort:'group',page:0,bundle:false,per:20}}
 const kindList=['Rückmeldung','Wunsch','Vorschlag'];
 const stripKind=name=>name.replace(' aus der Befragung','');
 function simple(txt){return String(txt).toLocaleLowerCase('de-CH').replace(/ä/g,'ae').replace(/ü/g,'ue').replace(/ö/g,'oe').replace(/[^a-z0-9éèà]+/gi,' ').trim()}
 function options(values,sel){return values.map(v=>{let [id,label]=Array.isArray(v)?v:[v,v];return `<option value="${h(id)}" ${String(id)===String(sel)?'selected':''}>${h(label)}</option>`}).join('')}
 function chips(kinds,call){
- return kindList.map((k,i)=>B(k,call+'('+i+')',kinds.includes(k)?'chosen':'','aria-pressed="'+kinds.includes(k)+'"')).join('')
+ return kindList.map((k,i)=>B(k,call+'('+i+')',(kinds.includes(k)?'chosen ':'')+(k==='Wunsch'?'wishFilter':k==='Vorschlag'?'suggestFilter':''),'aria-pressed="'+kinds.includes(k)+'"')).join('')
 }
 let cache=new Map();
 function indexOfRows(){
  if(!cache.has(C))cache.set(C,C.sections.flatMap((s,i)=>s.rows.map((r,j)=>({s,i,j,r,key:i+'-'+j,words:simple([r.text,r.group,s.title].join(' '))}))));
  return cache.get(C)
 }
+function allTexts(){S.filter=fresh();browse()}
 function browse(i='',bundle=false){
  if(i!=='')S.filter={...fresh(),question:String(i),bundle};S.mode='dir';go('detail')
 }
 function showSub(section){S.localKinds=[];openItem(section)}
 function setDir(k,v){
  let m=S.filter;m[k]=v;m.page=0;
- if(k==='question')m.topic='';
+ if(k==='question'){m.topic='';m.synthesis=''}
  if(k==='q')results();else refreshDir()
 }
 function toggleKind(i){let k=kindList[i],a=S.filter.kinds;setDir('kinds',a.includes(k)?a.filter(x=>x!==k):a.concat(k))}
@@ -87,9 +88,15 @@ function refreshDir(){$('#directory').innerHTML=directory();results()}
 function bottomDirectory(){
  const m=S.filter,origins=[...new Set(indexOfRows().flatMap(({r})=>r.origin? r.origin.split(', '):[]))].sort((a,b)=>a.localeCompare(b,'de-CH'));
  const field=(name,key,values,first)=>`<label>${name}<select onchange="setDir('${key}',this.value)">${options([['',first],...values],m[key])}</select></label>`;
- return `<div class="cap">${h(C.unit)} · ${h(C.date)}</div><div class="row split"><h1>Aussagenverzeichnis</h1>${B('Filter zurücksetzen','resetDir()','link')}</div>
- <section class="filters5"><label>Wortsuche<input type="search" id="dirSearch" value="${h(m.q)}" oninput="setDir('q',this.value)" placeholder="Aussagen durchsuchen"></label>
- <div class="row kinds">${chips(m.kinds,'toggleKind')}</div><div class="fields">${field('Frage','question',C.sections.map((s,i)=>[i,s.title]),'Alle Fragen')}${field('Herkunft','origin',origins,'Alle Herkünfte')}</div></section><div id="hits"></div>`;
+ const choices=[['with','Mit Synthese'],['none','Ohne Synthese'],['direct','Direkt in der Hauptansicht'],['only','Nur im Verzeichnis']];
+ const grouped=C.sections.map((s,i)=>(m.question===''||+m.question===i)&&s.thoughts.length?`<optgroup label="${h(s.title)}">${options(s.thoughts.map((t,j)=>[i+'-t'+j,t.text]),m.synthesis)}</optgroup>`:'').join('');
+ return `<div class="cap">${h(C.unit)} · ${h(C.date)}</div><h1>Aussagenverzeichnis</h1><p class="note">Jede Einzelaussage stammt aus einer Antwort. Eine Person kann mehrere Einzelaussagen beitragen.</p>
+ <section class="filters5">
+ <div class="fields">${field('Frage','question',C.sections.map((s,i)=>[i,s.title]),'Alle Fragen')}
+ <label>Synthese<select id="synthesis" onchange="setDir('synthesis',this.value)">${options([['','Alle Aussagen'],...choices],m.synthesis)}${grouped}</select></label>
+ ${field('Herkunft','origin',origins,'Alle Herkünfte')}</div>
+ <div class="findrow"><label>Wortsuche<input type="search" id="dirSearch" value="${h(m.q)}" oninput="setDir('q',this.value)" placeholder="Aussagen durchsuchen"></label>
+ <div class="row kinds">${chips(m.kinds,'toggleKind')}</div>${B('Filter zurücksetzen','resetDir()','link reset')}</div></section><div id="hits"></div>`;
 }
 function bottomResults(){
  const m=S.filter,terms=simple(m.q).split(' ').filter(Boolean);
@@ -97,10 +104,18 @@ function bottomResults(){
  C.sections.forEach((s,i)=>{
   if(m.question!==''&&+m.question!==i)return;
   const matches=j=>{let r=s.rows[j];return (!m.kinds.length||m.kinds.includes(stripKind(r.kind)))&&(!m.origin||r.origin.split(', ').includes(m.origin))&&terms.every(t=>simple(r.text).includes(t))};
-  const groups=s.thoughts.map(t=>({title:t.text,ids:t.refs}));
-  const assigned=new Set(groups.flatMap(g=>g.ids));
-  groups.push({title:s.thoughts.length?'Weitere Aussagen ohne Zusammenfassung':'',ids:s.rows.map((_,j)=>j).filter(j=>!assigned.has(j))});
-  let content=groups.map(g=>{const ids=g.ids.filter(matches);return ids.length?(g.title?`<h3>${h(g.title)}</h3>`:'')+ids.map(j=>bottomStatement(s,i,j)).join(''):''}).join('');
+  const f=m.synthesis, direct=new Set(s.main.filter(e=>e.kind==='Aussage').map(e=>e.index));
+  const assigned=new Set(s.thoughts.flatMap(t=>t.refs));
+  let content=s.thoughts.map((t,j)=>{
+   const key=i+'-t'+j;
+   if(f&&f!=='with'&&f!==key)return '';
+   const ids=t.refs.filter(matches);if(!ids.length)return '';
+   return `<div class="sGroup"><div class="entry syn"><div><p>${h(t.text)}</p>${detailsMeta(t,S.meta)}</div>${plus(key)}</div><div class="members">${ids.map(k=>bottomStatement(s,i,k)).join('')}</div></div>`
+  }).join('');
+  if(!f||['direct','none','only'].includes(f)){
+   const ids=s.rows.map((_,j)=>j).filter(j=>!assigned.has(j)&&matches(j)&&(f==='direct'?direct.has(j):f==='only'?!direct.has(j):true));
+   if(ids.length)content+=(s.thoughts.length||f?`<div class="cap rest">${f==='only'?'Nur im Verzeichnis':f==='direct'?'Direkt in der Hauptansicht':'Ohne Synthese'}</div>`:'')+ids.map(j=>bottomStatement(s,i,j)).join('');
+  }
   if(content)html+=`<section><h2>${h(s.title)}</h2>${content}</section>`;
  });
  $('#hits').innerHTML=html||'<p>Keine passenden Einträge.</p>';
@@ -109,16 +124,24 @@ function bottomStatement(s,i,j){
  const r=s.rows[j];if(!r)return '';
  return `<div class="entry"><div>${type(r)}<p>${h(r.text)}</p>${detailsMeta(r,S.meta)}</div>${plus(i+'-'+j)}</div>`;
 }
+function freitextRows(i){
+ const s=C.sections[i];
+ return s.main.map(e=>{
+  if(e.kind!=='Synthese')return bottomStatement(s,i,e.index);
+  const t=s.thoughts[e.index];if(!t)return '';
+  return `<div class="entry syn"><div><p>${h(t.text)}</p>${detailsMeta(t,S.meta)}
+  ${t.refs.length?`<details><summary>Zugehörige Aussagen</summary>${t.refs.map(j=>bottomStatement(s,i,j)).join('')}</details>`:''}</div>${plus(i+'-t'+e.index)}</div>`;
+ }).join('');
+}
+function nestedText(k){
+ const s=C.sections[k];
+ return `<section class="nestedText" id="text${k}"><div class="cap">Textantworten</div><h2>${h(s.title)}</h2>${B('Alle Aussagen im Verzeichnis ›','browse('+k+')','link')}${freitextRows(k)}</section>`
+}
 function bottomDetail(){
  const s=C.sections[S.section],i=S.section;
  const rail=C.sections.map((x,j)=>B(h(x.title),'openItem('+j+')',j===i?'on':'')).join('');
  const menu=C.sections.map((x,j)=>`<option value="${j}" ${j===i?'selected':''}>${h(x.title)}</option>`).join('');
- const main=s.main.map(e=>{
-  if(e.kind!=='Synthese')return bottomStatement(s,i,e.index);
-  const t=s.thoughts[e.index];if(!t)return '';
-  return `<div class="entry"><div><p>${h(t.text)}</p>${detailsMeta(t,S.meta)}
-  ${t.refs.length?`<details><summary>Zugehörige Aussagen</summary>${t.refs.map(j=>bottomStatement(s,i,j)).join('')}</details>`:''}</div>${plus(i+'-t'+e.index)}</div>`;
- }).join('');
+ const main=freitextRows(i);
  return `<div class="layout"><aside class="rail"><div class="cap">Fragen</div>${rail}</aside><div><select class="menu" aria-label="Frage" onchange="openItem(+this.value)">${menu}</select><div class="cap">Frage · ${h(C.unit)}</div><h1>${h(s.title)}</h1><p>${h(s.question)}</p>
  ${s.card?B('Zur Skalenfrage ›','number('+(Number(s.card.slice(1))-1)+')','link'):''}
  ${B('Alle Aussagen im Verzeichnis ›','browse('+i+')','link')}<section>${main||'<p>Keine ausgewählten Aussagen.</p>'}</section></div></div>`;
@@ -297,28 +320,40 @@ function participationTable(){return table(['Einheit','Teilnehmende','Eingeladen
 function showParticipation(){let a=$('#drawer');a.innerHTML=`<div class="row split"><h2 id="participation-heading">Rücklauf nach Einheit</h2>${B('Schliessen',"$('#drawer').close()",'link')}</div>${participationTable()}<div class="spaced">${plus('p1')}</div>`;a.showModal()}
 function home(){
  return `<div class="hero"><div><div class="cap">${h(C.title)} · ${h(C.date)}</div><h1>Ergebnisse im Überblick</h1></div>${participation()}</div>
- <div class="row split intro"><div class="row">${C.sections.length?B('Zu den Textantworten ↓',"document.getElementById('texts').scrollIntoView()",'link'):''}${C.data.length?B('Zur Einzelfrage ›','number(S.q)','link'):''}${C.sections.length?B('Aussagenverzeichnis ›','browse()','link dirgo'):''}</div><div class="row">${C.participation.children.length?B('Rücklauf nach Einheit','showParticipation()','link'):''}<small>Teilnahme</small>${plus('p')}</div></div>
+ <div class="row split intro"><div class="row">${C.data.length?B('Zu den Einzelfragen ›','number(S.q)','link'):''}${C.sections.length?B('Zu den Textantworten ›','allTexts()','link'):''}</div><div class="row">${C.participation.children.length?B('Rücklauf nach Einheit','showParticipation()','link'):''}<small>Teilnahme</small>${plus('p')}</div></div>
  <p class="note">Zustimmung umfasst die Skalenwerte 4 und 5. n steht für die gültigen Antworten.${hasHistory()&&S.hist?' Die Linien zeigen die letzten '+Math.min(MINI_LIMIT,axis().length)+' Wellen auf einer Skala von 0 bis 100 %. Gestrichelte Abschnitte markieren einen geänderten Wortlaut.':''}</p>
  ${C.groups.map((g,i)=>(g.scale.length?block('<span class="chapter">'+String(i+1).padStart(2,'0')+'</span>'+h(g.name),'g'+i,overview(i)):'<h2>'+h(g.name)+'</h2>')+g.mc.map(mc).join('')).join('')}
  ${C.sections.length?`<div class="row split" id="texts"><h2>Textantworten im Überblick</h2>${B('Nach oben ↑','scrollTo(0,0)','link')}</div>
- <p class="note">Eine Person kann mehrere Gedanken beitragen. Eine Aussage kann auf den Antworten mehrerer Personen beruhen.</p>
- <div class="spaced">${B('Alle Aussagen durchsuchen ›','browse()','primary')}</div>${textHome()}
+ ${textHome()}
  ${S.brief?C.sections.map((s,i)=>s.thoughts.length?block(B(h(s.title)+' ›','openItem('+i+')','question'),null,thoughts(s,i,false)):'').join(''):''}`:''}`
 }
-function thoughts(s,i,refs=true){return s.thoughts.map((t,j)=>`<div class="entry"><div><p>${h(t.text)}</p>${refs?`<details><summary>Zugehörige Aussagen</summary>${t.refs.map(k=>`<div class="entry"><div>${type(s.rows[k])}<p>${h(s.rows[k].text)}</p>${detailsMeta(s.rows[k],S.meta)}</div>${plus(i+'-'+k)}</div>`).join('')}</details>`:''}</div>${plus(i+'-t'+j)}</div>`).join('')}
+function thoughts(s,i,refs=true){return s.thoughts.map((t,j)=>`<div class="entry${C.bottom?' syn':''}"><div><p>${h(t.text)}</p>${refs?`<details><summary>Zugehörige Aussagen</summary>${t.refs.map(k=>`<div class="entry"><div>${type(s.rows[k])}<p>${h(s.rows[k].text)}</p>${detailsMeta(s.rows[k],S.meta)}</div>${plus(i+'-'+k)}</div>`).join('')}</details>`:''}</div>${plus(i+'-t'+j)}</div>`).join('')}
 
 function numbers(){
  if(!C.data.length)return '<p>Keine ausweisbaren quantitativen Ergebnisse.</p>';let i=S.q,r=last(i),c=C.data[i],j=C.jump[i],mcq=r.type!=='scale';
  const select=C.groups.map(g=>`<optgroup label="${h(g.name)}">${[...g.scale,...g.mc].map(x=>`<option value="${x}" ${i===x?'selected':''}>${h(last(x).label)}</option>`).join('')}</optgroup>`).join('');
  return `<select aria-label="Frage" class="chooser" onchange="number(+this.value)">${select}</select><div class="cap">${h(r.theme)} · ${h(r.wave)}</div><h1>${h(r.label)}</h1><p class="lead">${h(r.wording)}</p>
  ${!mcq?`<div class="cnt spaced"><span><b>${pct(r.top2)}</b> Zustimmung</span><span>Ø ${f(r.mean,2)}</span><span>n = ${r.n??'–'}</span>${S.ci&&c.h.length===1&&r.top2_ci95?'<span>95%-Intervall '+r.top2_ci95.map(x=>f(x)).join('–')+' %</span>':''}${plus('k'+i)}</div>`:''}
- ${j?.length?`<div class="bridge"><small>Passender Freitext</small>${j.map(k=>B(h(C.sections[k].title)+' ›','openItem('+k+')','link')).join('')}</div>`:''}
+ ${j?.length?`<div class="bridge"><small>Zu den Textantworten</small>${j.map(k=>C.bottom
+  ?B(h(C.sections[k].title)+' ↓',"document.getElementById('text"+k+"').scrollIntoView()",'link')
+  :B(h(C.sections[k].title)+' ›','openItem('+k+')','link')).join('')}</div>`:''}
  ${mcq?mc(i)+(c.h.length>1?'<p class="note">Die Optionen unterscheiden sich je Welle. Die Ergebnisse stehen deshalb getrennt.</p>'+c.h.slice(0,-1).filter(x=>x.n).reverse().map(x=>block(h(x.wave),null,multiTable(x))).join(''):''):
  (c.h.length>1?historyPanel(i):'')+
- (S.oe&&c.o.length?block('OE-Vergleich · '+h(r.wave),'o'+i,comparison(i,false)+'<p class="hint">Nur Gruppen mit mindestens fünf gültigen Antworten.</p>'):'')}`
+ (S.oe&&c.o.length?block('OE-Vergleich · '+h(r.wave),'o'+i,comparison(i,false)+'<p class="hint">Nur Gruppen mit mindestens fünf gültigen Antworten.</p>'):'')}
+ ${C.bottom&&j?j.map(nestedText).join(''):''}`
 }
 function textHome(){
- if(C.bottom)return `<section><h2>Textantworten nach Frage</h2><div class="table">${C.sections.map((s,i)=>`<div class="row split">${B(h(s.title),'openItem('+i+')','link')}<span>${label(s)}</span>${B('›','openItem('+i+')','jump')}</div>`).join('')}</div></section>`;
+ if(C.bottom)return `<section class="textIndex">
+  <div class="indexHead"><span>Frage</span><span>Synthesen</span><span>Einzelaussagen im Verzeichnis</span></div>
+  ${C.sections.map((s,i)=>{
+   const n=s.thoughts.length,m=s.rows.length;
+   const counts=n+(n===1?' Synthese':' Synthesen')+', '+m+(m===1?' Einzelaussage':' Einzelaussagen');
+   return `<button class="indexRow" onclick="openItem(${i})" aria-label="${h(s.title)} · ${counts}">
+    <span>${h(s.title)}</span><span class="total">${n}<span class="mobileN"> ${n===1?'Synthese':'Synthesen'}</span></span>
+    <span class="total">${m}<span class="mobileN"> ${m===1?'Einzelaussage':'Einzelaussagen'}</span></span><span aria-hidden="true">›</span>
+   </button>`
+  }).join('')}
+  <div class="indexFoot">${B('Alle Aussagen durchsuchen ›','allTexts()','link')}</div></section>`;
  let groups=['Frage','Eigenständiges Thema'].map(kind=>{
  let contents=C.sections.map((s,i)=>s.kind!==kind?'':`<div class="tr">${B(h(s.title),'openItem('+i+')','link')}${['people','total'].map((x,j)=>`<div class="n">${s[x]!=null?`<strong data-label=" ${j?'Aussagen':'Personen'}">${s[x]}</strong>`:''}</div>`).join('')}<span class="extra">${label(s)}</span>${B('›','openItem('+i+')','jump','aria-label="Öffnen – '+h(s.title)+'"')}</div>`).join('');
  return contents?`<section><h2>${kind==='Frage'?'Nach Frage':'Eigenständige Themen'}</h2><div class="table"><div class="tr th"><span>${kind}</span><span class="n">Personen</span><span class="n">Aussagen</span><span>Im Bericht</span><span></span></div>${contents}</div></section>`:''}).join('');
@@ -374,7 +409,20 @@ function fits(keys){
 const draft=(key='')=>({keys:key?[key]:[],title:'',body:''});
 function defaultTitle(a){return a.keys.length===0?'Eigene Folie':a.keys.length===1?content(a.keys[0]).title:new Set(a.keys.map(k=>content(k).title)).size===1?content(a.keys[0]).title:'Ergebnisse im Gespräch'}
 function pick(key){
- let j=S.deck.findIndex(x=>x.keys.includes(key)),a=$('#drawer');if(a.open)a.close();if(j>=0){S.editing=j;go('deck');return}
+ let j=S.deck.findIndex(x=>x.keys.includes(key)),a=$('#drawer');if(a.open)a.close();
+ if(j>=0){
+  if(!key.includes('-')){S.editing=j;go('deck');return}
+  // Remove only this contribution. Keep other elements and handwritten slide content.
+  const slide=S.deck[j];
+  slide.keys=slide.keys.filter(k=>k!==key);
+  if(!slide.keys.length&&!slide.title&&!slide.body){
+   S.deck.splice(j,1);
+   if(S.editing>j)S.editing--;
+   S.editing=Math.max(0,Math.min(S.editing,S.deck.length-1))
+  }
+  mark(); document.querySelectorAll('[data-key="'+key+'"]').forEach(x=>x.outerHTML=plus(key));
+  notify('Aus der Präsentation entfernt');return
+ }
  let options=S.deck.map((x,i)=>fits([...x.keys,key])?B((i+1)+' · '+h(x.title||defaultTitle(x)),"insertKey('"+key+"',"+i+")",'dest'):'').filter(Boolean);
  if(!options.length)return insertKey(key,-1);
  a.innerHTML=`<div class="row split"><h2>Auf welche Folie?</h2>${B('Schliessen',"$('#drawer').close()",'link')}</div><p class="spaced">${h(content(key).title)}</p><div class="spaced">${B('Neue Folie',"insertKey('"+key+"',-1)",'primary')}</div><h3>Auf einer Folie ergänzen</h3>${options.join('')}<p class="hint">Bis zu drei kompakte Inhalte oder ein Zeitverlauf mit einem weiteren Inhalt. Tabellen füllen eine eigene Folie.</p>`;a.showModal()
