@@ -1,6 +1,7 @@
 'use strict';
+const anonymousOrigin='[anonymisierte OE]';
 const source=JSON.parse(document.getElementById('chart-data').textContent),all=[model(source)],root=document.getElementById('app'),$=s=>document.querySelector(s);
-function originLabel(name){return name==='ad hoc'?'Kleine Gruppen':name}
+function originLabel(name){return name==='ad hoc'?anonymousOrigin:name}
 function model(p){
  const date=p.reference_wave, waves=p.selected, groups=p.groups;
  const data=p.cards.map(c=>{
@@ -76,7 +77,9 @@ function readingGuide(){
   return s.rows.some((_,i)=>!direct.has(i)&&!assigned.has(i))
  }))texts.push(row('Auswahl','Der Filter «Nur im Verzeichnis» zeigt Aussagen, die weder in einer Zusammenfassung im Überblick noch einzeln unter «Textantworten» stehen.'));
  if(anyEntry(r=>r.target))texts.push(row('Angesprochen','Diese Führungsebene ist in der Rückmeldung gemeint.'+(anyEntry(r=>r.origin)?' Die Herkunft zeigt, aus welcher Einheit die Rückmeldung kommt.':'')));
- if(anyEntry(r=>r.origin.split(', ').includes('Kleine Gruppen')))texts.push(row('Kleine Gruppen','Bei weniger als fünf Teilnehmenden zeigen wir die Textantworten einer Gruppe nicht separat. Auf einer höheren Ebene können wir sie mit anderen kleinen Gruppen bündeln. Dafür braucht es zusammen mindestens fünf Teilnehmende.<br><strong>Beispiel</strong><br>In drei Teams nehmen 6, 4 und 3 Personen teil. Team 1 erscheint separat. Die Antworten aus Team 2 und 3 können im Abteilungsbericht gemeinsam unter «Kleine Gruppen» erscheinen (4 + 3 = 7).'));
+ if(anyEntry(r=>r.origin.split(', ').includes(anonymousOrigin)))texts.push(row(anonymousOrigin,
+  'Bei Organisationseinheiten mit weniger als fünf Teilnehmenden anonymisieren wir die Herkunft der Textantworten. Auf einer höheren Ebene können wir diese Antworten gemeinsam zeigen, wenn die Einheiten zusammen mindestens fünf Teilnehmende erreichen.'+
+  '<br><strong>Beispiel</strong><br>In drei Teams nehmen 6, 4 und 3 Personen teil. Team 1 erscheint separat. Die Antworten aus Team 2 und 3 können im Abteilungsbericht gemeinsam unter «'+anonymousOrigin+'» erscheinen (4 + 3 = 7).'));
  return '<div class="readingGuide">'+group('Wer zählt mit?',participationNotes)+group('Zahlen und Vergleiche',numbers)+group('Textantworten',texts)+'</div>'
 }
 function drawer(k){
