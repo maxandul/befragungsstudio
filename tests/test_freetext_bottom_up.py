@@ -37,6 +37,33 @@ def finish(m,d):
 
 
 class BottomUpTests(unittest.TestCase):
+    def test_summary_origin_uses_only_visible_sources_and_counts_distinct_people(self):
+        from types import SimpleNamespace
+        from freetext_bu_output import project
+        m,d=fixture(n=6)
+        d['synthesen']['summary']=dict(fall='office/q',phase='initial',vorgaenger=[],
+                                       text='Kurz.',kinder=list(d['aussagen']))
+        m['quellen']['r0']['berichte']['office']='ad hoc'
+        m['fingerprint']=digest({k:v for k,v in m.items() if k!='fingerprint'})
+        d['fingerprint']=m['fingerprint']
+        graph=Graph(m,d)
+        visible=set(graph.statements)
+        snapshot=dict(scopes={'key':'office'},reports={'key':{'label':'Amt'}},
+                      sources={ref:{'parent':''} for ref in graph.sources})
+        review=SimpleNamespace(snapshot=snapshot,graph=graph,visible_statements=lambda case:visible,
+                               visible_view=lambda case:['summary'],body=graph.texts.get,rating=lambda sid:'')
+        def summary():
+            return project(review,'key')['faelle'][0]['gedanken'][0]
+        self.assertEqual(summary()['herkunft'],['Bereich','ad hoc'])
+        self.assertNotIn('personen',summary())
+        visible.remove('s0')
+        self.assertNotIn('herkunft',summary())
+        self.assertNotIn('personen',summary())
+        visible.add('s0')
+        graph.sources['r0']['berichte']['office']='Bereich'
+        graph.sources['r0']['person']=graph.sources['r1']['person']
+        self.assertEqual(summary()['personen'],5)
+
     def test_rating_values_and_legacy_compatibility(self):
         m,d=fixture()
         row=next(iter(d['aussagen'].values()))

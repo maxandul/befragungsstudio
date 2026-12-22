@@ -32,10 +32,17 @@ def active(c,pid,wave,office,group):
         rev.validate_budgets()
         # Labels are presentation settings and may be updated after approval.
         labels = defaultdict(set)
+        placement = {source:(theme or 'Weitere Fragen',order) for source,theme,order in
+                     c.execute('SELECT source,theme,sort_order FROM questions WHERE project=?',(pid,))}
+        positions = defaultdict(set)
         for ref,entry in snapshot['sources'].items():
+            source = entry['key'][2]
+            if source in placement:
+                positions[manifest['quellen'][ref]['frage']].add(placement[source])
             label = current[tuple(entry['key'])].get('label','').strip()
             if label:
                 labels[manifest['quellen'][ref]['frage']].add(label)
+        rev.positions = {q:next(iter(values)) for q,values in positions.items() if len(values)==1}
         rev.question_labels = {q:next(iter(values)) for q,values in labels.items() if len(values)==1}
         return rev
     except (ValueError,KeyError,TypeError):
@@ -88,8 +95,10 @@ def project(review,unit,scale_cards=None):
                         groups[source['berichte'][scope]].add(source['person'])
                     if groups and all(len(people)>=MINIMUM for people in groups.values()):
                         thought['personen']=len(set().union(*groups.values()))
-                        if all(groups):
-                            thought['herkunft']=sorted(groups)
+                    # Every contributing statement already discloses this report-level
+                    # origin. Never infer origins for hidden or unlabelled statements.
+                    if groups and all(groups):
+                        thought['herkunft']=sorted(groups)
                 if rating:=review.rating(sid):
                     thought['bewertung']=rating
                 thoughts.append(thought)
@@ -99,6 +108,8 @@ def project(review,unit,scale_cards=None):
         item=dict(typ='Frage',titel=title,ansicht='Bottom-up',aussagen=statements,
                   gedanken=thoughts,hauptansicht=main_view,
                   weitere=[links[sid] for sid in ordered if links[sid] not in assigned])
+        if q in getattr(review, 'positions', {}):
+            item['abschnitt'],item['reihenfolge']=review.positions[q]
         if q in getattr(review, 'question_labels', {}):
             item['bezeichnung'] = review.question_labels[q]
         if title.startswith('Zugehörige Skalenfrage:\n'):

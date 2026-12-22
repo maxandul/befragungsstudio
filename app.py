@@ -1028,7 +1028,7 @@ def create_app(instance=None):
             if selection.freetext_read is None:
                 selection.freetext_read=ReportRead(connection,pid,wave,DEFAULT_MISSING)
             scale_cards={card['canonical']:f'q{i+1}' for i,card in enumerate(cards)
-                         if any(r['wave']==wave and r['type']=='scale' for r in card['rows'])}
+                         if any(r['wave']==wave for r in card['rows'])}
             freitext=for_report(connection,pid,wave,scope_id,DEFAULT_MISSING,
                                 read=selection.freetext_read,scale_cards=scale_cards)
         themes={}

@@ -13,7 +13,7 @@ function model(p){
   return {h:history,o,sameWording:c.same_wording};
  });
  const sections=(p.freitext?.faelle||[]).map(c=>({
-  kind:c.typ==='Frage'?'Frage':'Eigenständiges Thema',title:c.titel,nav:c.bezeichnung||c.titel,question:c.skalenfrage||'',people:c.personen,total:c.anzahl,
+  kind:c.typ==='Frage'?'Frage':'Eigenständiges Thema',title:c.titel,theme:c.abschnitt||'Weitere Fragen',order:c.reihenfolge||0,nav:c.bezeichnung||c.titel,question:c.skalenfrage||'',people:c.personen,total:c.anzahl,
   mode:c.ansicht==='Bottom-up'?'bottom':c.ansicht==='Zusammenfassung'?'all':'list',
   main:(c.hauptansicht||[]).map(e=>({kind:e.art,index:e.art==='Synthese'?(c.gedanken||[]).findIndex(t=>t.id===e.id):c.aussagen.findIndex(r=>r.id===e.id)})),
   rows:c.aussagen.map(r=>({text:r.text,rating:r.art==='Rückmeldung'?r.bewertung:'',kind:r.art,group:r.unterthema||'',target:r.fuehrung||'',origin:(r.herkunft||[]).map(originLabel).join(', '),people:r.personen,example:(c.beispiele||[]).includes(r.id)})),
@@ -44,20 +44,36 @@ function ratingChip(r){
 const type=r=>ratingChip(r)||'<span class="kind fallbackChip">'+h(r.kind)+'</span>';
 function notify(m){let a=$('#msg');if(!a)return;clearTimeout(timer);a.textContent=m;timer=setTimeout(()=>a.textContent='',3200)}
 function header(){
- $('nav').innerHTML=`<strong class="brand">Puls ${h(C.unit)}</strong>${B('Überblick',"go('home')",'nav '+(S.page==='home'?'on':''))}${B('Vertiefung',"go('detail')",'nav '+(S.page==='detail'?'on':''))}<div class="grow"></div>${B('Ansicht','drawer(0)','link')}${B('Lesehilfe','drawer(1)','link')}${B('Speichern'+(S.dirty?' *':''),'drawer(2)')}${B('Folien · '+S.deck.length,"go('deck')",'primary')}`
+ $('nav').innerHTML=`<strong class="brand">Puls ${h(C.unit)}</strong>${B('Überblick',"go('home')",'nav '+(S.page==='home'?'on':''))}${B('Vertiefung',"go('detail')",'nav '+(S.page==='detail'?'on':''))}${C.sections.length?B('Aussagenverzeichnis','browse()','nav '+(S.page==='directory'?'on':'')):''}<div class="grow"></div>${B('Ansicht','drawer(0)','link')}${B('Lesehilfe','drawer(1)','link')}${B('Speichern'+(S.dirty?' *':''),'drawer(2)')}${B('Folien · '+S.deck.length,"go('deck')",'primary')}`
 }
 function go(page){
  if(S.page==='home')S.scroll=page==='home'?0:scrollY;
  if(page==='deck'&&S.page!=='deck')S.back=S.page;
  S.page=page;render();scrollTo(0,page==='home'?S.scroll:0)
 }
-function openItem(i){S.localKinds=[];S.section=i;S.full=false;S.query=S.part='';S.mode='text';go('detail')}
+function linkedCard(i){
+ const k=Number(C.sections[i]?.card?.slice(1))-1;
+ return C.bottom&&C.data[k]&&C.jump[k]?.includes(i)?k:-1
+}
+function openItem(i){
+ S.localKinds=[];S.section=i;S.full=false;S.query=S.part='';
+ const k=linkedCard(i);
+ if(k>=0){
+  S.q=k;S.mode='num';go('detail');
+  document.getElementById('text'+i)?.scrollIntoView();
+ }else{S.mode='text';go('detail')}
+}
 function number(i){S.q=i;if(C.jump[i]?.length)S.section=C.jump[i][0];S.mode='num';go('detail')}
 function switchCase(i){current=i;S=states[i];C=all[i];render();scrollTo(0,0)}
 function render(){
  hideTip();
  document.body.className='';root.innerHTML='<header><nav class="wide row"></nav></header><main></main><dialog id="drawer"></dialog><div role="status" id="msg"></div>';
- header();$('main').innerHTML=S.page==='home'?home():S.page==='detail'?detail():deck();if(S.page==='detail'&&S.mode==='text')rows();if(S.page==='detail'&&S.mode==='dir')results();if(S.page==='deck')scaleFrames()
+ if(S.page==='detail'&&!C.data.length&&C.sections.length)S.mode='text';
+ header();
+ $('main').innerHTML=S.page==='home'?home():S.page==='detail'?detail():S.page==='directory'?'<div id="directory">'+directory()+'</div>':deck();
+ if(S.page==='detail'&&S.mode==='text')rows();
+ if(S.page==='directory')results();
+ if(S.page==='deck')scaleFrames()
 }
 const inDeck=key=>S.deck.some(p=>p.keys.includes(key));
 function plus(key){let yes=inDeck(key);return B(yes?'✓ Ausgewählt':'+ Folie',"pick('"+key+"')",'add '+(yes?'chosen':''),'data-key="'+key+'"'+(key.includes('-')?' aria-pressed="'+yes+'" title="'+(yes?'Von Folie entfernen':'Auf Folie übernehmen')+'"':''))}
@@ -94,7 +110,7 @@ function readingGuide(){
  if(C.bottom&&C.sections.some(s=>{
   const {direct,assigned}=statementGroups(s);
   return s.rows.some((_,i)=>!direct.has(i)&&!assigned.has(i))
- }))texts.push(row('Auswahl','Der Filter «Nur im Verzeichnis» zeigt Aussagen, die weder in einer Zusammenfassung im Überblick noch einzeln unter «Textantworten» stehen.'));
+ }))texts.push(row('Auswahl','Der Filter «Nur im Verzeichnis» zeigt Aussagen, die weder in einer Zusammenfassung im Überblick noch einzeln in der Vertiefung stehen.'));
  if(anyEntry(r=>r.target))texts.push(row('Angesprochen','Diese Führungsebene ist in der Rückmeldung gemeint.'+(anyEntry(r=>r.origin)?' Die Herkunft zeigt, aus welcher Einheit die Rückmeldung kommt.':'')));
  if(anyEntry(r=>r.origin.split(', ').includes(anonymousOrigin)))texts.push(row(anonymousOrigin,paragraphs(
   'Bei Organisationseinheiten mit weniger als fünf Teilnehmenden anonymisieren wir die Herkunft der Textantworten. Auf einer höheren Ebene können wir diese Antworten gemeinsam zeigen, wenn die Einheiten mit anonymisierter Herkunft zusammen mindestens fünf Teilnehmende erreichen.',
@@ -118,7 +134,7 @@ function unitOptions(){
  return options
 }
 function drawer(k){
- const a=$('#drawer'),units=unitOptions(),options={avg:'Mittelwert im Überblick',n:'Gültige Antworten im Überblick',...(hasHistory()?{hist:'Verlauf und Veränderung im Überblick und im OE-Vergleich'}:{}),ci:'95%-Intervall der Zustimmung in der Vertiefung',...units,...(C.sections.length?{brief:'Vorhandene Zusammenfassungen im Überblick',meta:'Personenzahl und Herkunft bei Aussagen',...(hasRatings()?{ratings:'Bewertungen in Bericht und Folien'}:{}),...(!C.bottom&&C.sections.some(s=>s.rows.some(r=>r.group))?{group:'Vollständige Listen nach Unterthema gliedern'}:{})}:{})};
+ const a=$('#drawer'),units=unitOptions(),options={avg:'Mittelwert im Überblick',n:'Gültige Antworten im Überblick',...(hasHistory()?{hist:'Verlauf und Veränderung im Überblick und im OE-Vergleich'}:{}),ci:'95%-Intervall der Zustimmung in der Vertiefung',...units,...(C.sections.length?{brief:'Vorhandene Zusammenfassungen im Überblick',meta:'Personenzahl und Herkunft bei Aussagen und Zusammenfassungen',...(hasRatings()?{ratings:'Bewertungen in Bericht und Folien'}:{}),...(!C.bottom&&C.sections.some(s=>s.rows.some(r=>r.group))?{group:'Vollständige Listen nach Unterthema gliedern'}:{})}:{})};
  a.innerHTML=`<div class="row split"><h2>${['Ansicht','Lesehilfe','Speichern'][k]}</h2>${B('Schliessen',"$('#drawer').close()",'link')}</div>`+[
  Object.entries(options).map(([id,n])=>`${id==='avg'?'<h3>Zahlen</h3>':id==='brief'?'<h3>Textantworten</h3>':id===Object.keys(units)[0]?'<h3>OE-Vergleich in der Vertiefung</h3>':''}<label><input type="checkbox" ${S[id]?'checked':''} onchange="config('${id}',this.checked)"> ${n}</label>`).join('')+'<p class="hint">Folien übernehmen die beim Hinzufügen sichtbaren Vergleichswerte. Den Zeitabschnitt und die 95%-Intervalle kannst du auf der Folie separat anpassen.</p>',
  k===1?readingGuide():'',
@@ -142,7 +158,7 @@ function indexOfRows(){
 }
 function allTexts(){S.filter=fresh();browse()}
 function browse(i='',bundle=false){
- if(i!=='')S.filter={...fresh(),question:String(i),bundle};S.mode='dir';go('detail')
+ if(i!=='')S.filter={...fresh(),question:String(i),bundle};go('directory')
 }
 function showSub(section){S.localKinds=[];openItem(section)}
 function setDir(k,v){
@@ -158,7 +174,7 @@ function bottomDirectory(){
  const m=S.filter,origins=[...new Set(indexOfRows().flatMap(({r})=>r.origin? r.origin.split(', '):[]))].sort((a,b)=>a.localeCompare(b,'de-CH'));
  const field=(name,key,values,first)=>`<label>${name}<select onchange="setDir('${key}',this.value)">${options([['',first],...values],m[key])}</select></label>`;
  const ratings=S.ratings&&hasRatings()?field('Bewertung','rating',ratingNames.map(v=>[v,v]),'Alle Bewertungen'):'';
- const choices=[['with','Mit Zusammenfassung'],['none','Ohne Zusammenfassung'],['direct','Einzeln unter Textantworten'],['only','Nur im Verzeichnis']];
+ const choices=[['with','Mit Zusammenfassung'],['none','Ohne Zusammenfassung'],['direct','Einzeln in der Vertiefung'],['only','Nur im Verzeichnis']];
  const grouped=C.sections.map((s,i)=>(m.question===''||+m.question===i)&&s.thoughts.length?`<optgroup label="${h(s.title)}">${options(s.thoughts.map((t,j)=>[i+'-t'+j,t.text]),m.synthesis)}</optgroup>`:'').join('');
  return `<div class="cap">${h(C.unit)} · ${h(C.date)}</div><h1>Aussagenverzeichnis</h1><p class="note">Jede Einzelaussage stammt aus einer Antwort. Eine Person kann mehrere Einzelaussagen beitragen.</p>
  <section class="filters5">
@@ -188,7 +204,7 @@ function bottomResults(){
   }).join('');
   if(!f||['direct','none','only'].includes(f)){
    const ids=s.rows.map((_,j)=>j).filter(j=>!assigned.has(j)&&matches(j)&&(f==='direct'?direct.has(j):f==='only'?!direct.has(j):true));
-   if(ids.length)content+=(s.thoughts.length||f?`<div class="cap rest">${f==='only'?'Nur im Verzeichnis':f==='direct'?'Einzeln unter Textantworten':'Ohne Zusammenfassung'}</div>`:'')+ids.map(j=>bottomStatement(s,i,j)).join('');
+   if(ids.length)content+=(s.thoughts.length||f?`<div class="cap rest">${f==='only'?'Nur im Verzeichnis':f==='direct'?'Einzeln in der Vertiefung':'Ohne Zusammenfassung'}</div>`:'')+ids.map(j=>bottomStatement(s,i,j)).join('');
   }
   if(content)html+=`<section><h2>${h(s.title)}</h2>${content}</section>`;
  });
@@ -214,17 +230,10 @@ function nestedText(k){
 }
 function bottomDetail(){
  const s=C.sections[S.section],i=S.section;
- const rail=C.sections.map((x,j)=>B(h(x.nav),'openItem('+j+')',j===i?'on':'')).join('');
- const menu=C.sections.map((x,j)=>`<option value="${j}" ${j===i?'selected':''}>${h(x.nav)}</option>`).join('');
  const main=freitextRows(i);
- const index=s.card?Number(s.card.slice(1))-1:-1;
- const scale=C.data[index]?.h.find(r=>r.wave===C.date&&r.type==='scale');
- const wording=s.question||scale?.wording;
- const context=wording?`<div class="bridge"><div><small>Zugehörige Skalenfrage</small><p>${h(wording)}</p></div>
-  ${Number.isFinite(scale?.top2)?`<strong>${pct(scale.top2)} Zustimmung</strong>`:''}
-  ${scale?B('Zur Skalenfrage ›','number('+index+')','link'):''}</div>`:'';
- return `<div class="layout textLayout"><aside class="rail"><div class="cap">Fragen</div>${rail}</aside><div><select class="menu" aria-label="Frage" onchange="openItem(+this.value)">${menu}</select><div class="cap">Frage · ${h(C.unit)}</div><h1>${h(s.title)}</h1>${context}
- ${B('Alle Aussagen im Verzeichnis ›','browse('+i+')','link')}<section>${main||'<p>Keine ausgewählten Aussagen.</p>'}</section></div></div>`;
+ return `<div class="cap">${h(s.theme)} · ${h(C.date)}</div><h1>${h(s.title)}</h1>
+ ${s.question?`<div class="bridge"><div><small>Zugehörige Frage</small><p>${h(s.question)}</p></div></div>`:''}
+ ${B('Alle Aussagen im Verzeichnis ›','browse('+i+')','link')}<section>${main||'<p>Keine ausgewählten Aussagen.</p>'}</section>`
 }
 function directory(){
  if(C.bottom)return bottomDirectory();
@@ -274,8 +283,24 @@ function browseHere(){
 }
 
 function detail(){
- let text=S.mode==='text';
- return `<div class="row split tools"><div class="switch">${B('Zahlen','number(S.q)',S.mode==='num'?'on':'')}${C.sections.length?B('Textantworten','openItem(S.section)',text?'on':'')+B('Alle Aussagen','browse()',S.mode==='dir'?'on':''):''}</div>${B('‹ Zurück zum Überblick',"go('home')",'link')}</div>`+(S.mode==='dir'?'<div id="directory">'+directory()+'</div>':text?textDetail():numbers())
+ const text=S.mode==='text';
+ const groups=new Map();
+ function add(theme,value,label,order,active){
+  if(!groups.has(theme))groups.set(theme,[]);
+  groups.get(theme).push({value,label,order,active})
+ }
+ C.groups.forEach(g=>[...g.scale,...g.mc].forEach(x=>{
+  const row=last(x);
+  add(g.name,x,row.label,row.sort_order||0,!text&&S.q===x)
+ }));
+ C.sections.forEach((s,i)=>{
+  if(linkedCard(i)<0)add(s.theme,'t'+i,s.nav,s.order,text&&i===S.section)
+ });
+ const names=[...groups.keys()].sort((a,b)=>Number(a==='Weitere Fragen')-Number(b==='Weitere Fragen'));
+ const choices=names.map(name=>`<optgroup label="${h(name)}">${groups.get(name).sort((a,b)=>a.order-b.order).map(x=>
+  `<option value="${x.value}" ${x.active?'selected':''}>${h(x.label)}</option>`).join('')}</optgroup>`).join('');
+ const chooser=choices?`<select aria-label="Frage" class="chooser" onchange="this.value.startsWith('t')?openItem(+this.value.slice(1)):number(+this.value)">${choices}</select>`:'';
+ return B('‹ Zurück zum Überblick',"go('home')",'link')+chooser+(text?textDetail():numbers())
 }
 // Only use values already released for this chart and its visible time window.
 function tipAttrs(label,rows,foot=''){
@@ -509,19 +534,18 @@ function chapterHeading(name,i){
 }
 function home(){
  return `<div class="hero"><div><div class="cap">${h(C.title)} · ${h(C.date)}</div><h1>Ergebnisse im Überblick</h1></div>${participation()}</div>
- <div class="row split intro"><div class="row">${C.data.length?B('Zu den Einzelfragen ›','number(S.q)','link'):''}${C.sections.length?B('Zu den Textantworten ›','openItem(S.section)','link'):''}</div><div class="row">${C.participation.children.length?B('Rücklauf nach Einheit','showParticipation()','link'):''}<small>Teilnahme</small>${plus('p')}</div></div>
+ <div class="row split intro"><div class="row">${C.data.length||C.sections.length?B('Zur Vertiefung ›',"go('detail')",'link'):''}${C.sections.length?B('Zum Aussagenverzeichnis ›','allTexts()','link'):''}</div><div class="row">${C.participation.children.length?B('Rücklauf nach Einheit','showParticipation()','link'):''}<small>Teilnahme</small>${plus('p')}</div></div>
  <p class="note">Zustimmung umfasst die Skalenwerte 4 und 5. n steht für die gültigen Antworten.${hasHistory()&&S.hist?' Die Linien zeigen die letzten '+Math.min(MINI_LIMIT,axis().length)+' Wellen auf einer Skala von 0 bis 100 %. Gestrichelte Abschnitte markieren einen geänderten Wortlaut.':''}</p>
  ${C.groups.map((g,i)=>(g.scale.length?block(chapterHeading(g.name,i),'g'+i,overview(i)):'<h2>'+h(g.name)+'</h2>')+g.mc.map(mc).join('')).join('')}
  ${C.sections.length?`<div class="row split" id="texts"><h2>Textantworten im Überblick</h2>${B('Nach oben ↑','scrollTo(0,0)','link')}</div>
  ${textHome()}
  ${S.brief?C.sections.map((s,i)=>s.thoughts.length?block(B(h(s.title)+' ›','openItem('+i+')','question'),null,thoughts(s,i,false)):'').join(''):''}`:''}`
 }
-function thoughts(s,i,refs=true){return s.thoughts.map((t,j)=>`<div class="entry${C.bottom?' syn':''}"><div>${C.bottom?summaryChip+ratingChip(t):''}<p>${h(t.text)}</p>${refs?`<details><summary>Zugehörige Aussagen</summary>${t.refs.map(k=>`<div class="entry"><div>${type(s.rows[k])}<p>${h(s.rows[k].text)}</p>${detailsMeta(s.rows[k],S.meta)}</div>${plus(i+'-'+k)}</div>`).join('')}</details>`:''}</div>${plus(i+'-t'+j)}</div>`).join('')}
+function thoughts(s,i,refs=true){return s.thoughts.map((t,j)=>`<div class="entry${C.bottom?' syn':''}"><div>${C.bottom?summaryChip+ratingChip(t):''}<p>${h(t.text)}</p>${detailsMeta(t,S.meta)}${refs?`<details><summary>Zugehörige Aussagen</summary>${t.refs.map(k=>`<div class="entry"><div>${type(s.rows[k])}<p>${h(s.rows[k].text)}</p>${detailsMeta(s.rows[k],S.meta)}</div>${plus(i+'-'+k)}</div>`).join('')}</details>`:''}</div>${plus(i+'-t'+j)}</div>`).join('')}
 
 function numbers(){
  if(!C.data.length)return '<p>Keine ausweisbaren quantitativen Ergebnisse.</p>';let i=S.q,r=last(i),c=C.data[i],j=C.jump[i],mcq=r.type!=='scale';
- const select=C.groups.map(g=>`<optgroup label="${h(g.name)}">${[...g.scale,...g.mc].map(x=>`<option value="${x}" ${i===x?'selected':''}>${h(last(x).label)}</option>`).join('')}</optgroup>`).join('');
- return `<select aria-label="Frage" class="chooser" onchange="number(+this.value)">${select}</select><div class="cap">${h(r.theme)} · ${h(r.wave)}</div><h1>${h(r.label)}</h1><p class="lead">${h(r.wording)}</p>
+ return `<div class="cap">${h(r.theme)} · ${h(r.wave)}</div><h1>${h(r.label)}</h1><p class="lead">${h(r.wording)}</p>
  ${!mcq?`<div class="cnt spaced"><span><b>${pct(r.top2)}${S.ci&&c.h.length===1&&complete(r)?'*':''}</b> Zustimmung</span><span>Ø ${f(r.mean,2)}</span><span>n = ${r.n??'–'}</span>${S.ci&&c.h.length===1&&interval(r)?'<span>95%-Intervall '+r.top2_ci95.map(x=>f(x)).join('–')+' %</span>':''}${plus('k'+i)}</div>${S.ci&&c.h.length===1&&complete(r)?'<p class="hint">'+censusNote+'</p>':''}`:''}
  ${j?.length?`<div class="bridge"><small>Zu den Textantworten</small>${j.map(k=>C.bottom
   ?B(h(C.sections[k].title)+' ↓',"document.getElementById('text"+k+"').scrollIntoView()",'link')
@@ -550,21 +574,19 @@ function textHome(){
 }
 function counts(s){return `<div class="cnt spaced">${s.people!=null?'<span><b>'+s.people+'</b> Personen</span>':''}${s.total!=null?'<span><b>'+s.total+'</b> Aussagen <em>insgesamt</em></span>':''}${s.target?'<small>Angesprochen: '+h(s.target)+'</small>':''}</div>`}
 function detailsMeta(r,show=true){
- let what=[r.target?'Angesprochen: '+h(r.target):'',show&&r.people!=null?'<b>'+r.people+(r.people===1?' Person':' Personen')+'</b>':'',show&&r.origin?'Herkunft: '+h(r.origin):''].filter(Boolean);
+ let what=[r.target?'Angesprochen: '+h(r.target):'',show&&r.people!=null?'<b>'+r.people+(r.people===1?' Person':' Personen')+'</b>':show&&r.refs?'[Anzahl Personen anonymisiert]':'',show&&r.origin?'Herkunft: '+h(r.origin):''].filter(Boolean);
  return what.length?'<div class="meta">'+what.map(x=>'<span>'+x+'</span>').join('')+'</div>':''
 }
 function textDetail(){
  if(C.bottom)return bottomDetail();
  let s=C.sections[S.section],sample=s.mode==='sample'||s.mode==='all'&&!S.full;
- let menu=C.sections.map((x,i)=>`<option value="${i}" ${i===S.section?'selected':''}>${h(x.title)}</option>`).join('');
- let rail=['Frage','Eigenständiges Thema'].map(k=>C.sections.some(x=>x.kind===k)?'<div class="cap">'+(k==='Frage'?'Fragen':'Eigene Themen')+'</div>'+C.sections.map((x,i)=>x.kind===k?B(h(x.title),'openItem('+i+')',i===S.section?'on':''):'').join(''):'').join('');
  let switcher=s.mode==='all'?`<div class="switch">${B('Beispiele ('+s.rows.filter(r=>r.example).length+')','scope(false)',!S.full?'on':'')}${B('Alle Aussagen'+(s.total?' ('+s.total+')':''),'scope(true)',S.full?'on':'')}</div>`:`<h2>${sample?s.rows.length+' ausgewählte Beispiele':'Alle Aussagen'}</h2>`;
  let gs=[...new Set(s.rows.map(r=>r.group).filter(Boolean))];
- return `<div class="layout"><aside class="rail">${rail}</aside><div><select class="menu" aria-label="Frage oder Thema" onchange="openItem(+this.value)">${menu}</select><div class="cap">${s.kind} · ${h(C.unit)}</div><h1>${h(s.title)}</h1><p>${h(s.question)}</p>${counts(s)}${B('Im Verzeichnis öffnen ›','browseHere()','link')}
+ return `<div class="cap">${s.kind} · ${h(C.unit)}</div><h1>${h(s.title)}</h1><p>${h(s.question)}</p>${counts(s)}${B('Im Verzeichnis öffnen ›','browseHere()','link')}
  ${s.card?B('Zur Skalenfrage ›','number('+(Number(s.card.slice(1))-1)+')','link'):''}${s.thoughts.length?`<div class="summary"><h2>Zusammenfassung</h2><p class="hint">Bezieht sich auf alle ${s.total} Aussagen.</p>${thoughts(s,S.section)}</div>`:''}
  <section>${switcher}${sample?'<p class="hint">Die Beispiele sind Teil der Gesamtzahl. Ihre Reihenfolge und Auswahl sagen nichts darüber aus, wie verbreitet die Meinungen sind.</p>':s.mode==='all'?'<p class="hint">Die Beispiele sind in der vollständigen Liste enthalten und markiert.</p>':''}
  ${!sample&&s.rows.length>5?`<div class="filters"><input type="search" id="search" placeholder="In den Aussagen suchen" aria-label="In den Aussagen suchen" value="${h(S.query)}" oninput="S.query=this.value;rows()">${gs.length?`<select aria-label="Unterthema" onchange="S.part=this.value;rows()"><option value="">Alle Unterthemen</option>${gs.map(x=>`<option ${x===S.part?'selected':''}>${h(x)}</option>`).join('')}</select>`:''}</div>`:''}
- <div class="row kinds" id="localKinds">${chips(S.localKinds,'localKind')}</div><span class="smallhelp" id="localCount"></span><div class="spaced" id="entries"></div></section></div></div>`
+ <div class="row kinds" id="localKinds">${chips(S.localKinds,'localKind')}</div><span class="smallhelp" id="localCount"></span><div class="spaced" id="entries"></div></section>`
 }
 function scope(full){S.full=full;S.query=S.part='';render()}
 function rows(){
