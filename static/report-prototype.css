@@ -152,3 +152,19 @@ dialog:has(#participation-heading){width:min(780px,calc(100vw - 32px));max-width
 .ratingChip.neutral{background:#ebeff2;color:#465563}
 @media(min-width:781px){#directory .fields:has(label:nth-child(4)){grid-template-columns:1fr 1.25fr .8fr .75fr}}
 @media(min-width:781px) and (max-width:960px){#directory .fields:has(label:nth-child(4)){grid-template-columns:1fr 1fr}}
+
+/* Keep the 16:9 slide layout independent of the editor viewport. */
+.window.slideProbe{position:fixed;left:0;top:0;width:1280px;visibility:hidden;pointer-events:none}
+.slide .inner{align-self:flex-start;display:flow-root;min-width:0}
+.slide .trend{max-width:var(--plotWidth,850px)}
+.slide .inner .sheet table{font-size:max(18px,.94em)}
+.slide .inner .sheet table td{font-size:1em}
+.slide .inner .sheet table th{font-size:max(16px,.82em)}
+.slide .compact .sheet table :is(td,th){padding:.14em .35em}
+.slide .inner :is(.panes2,.panes3) .piece,.slide .piece .contextline,.slide .own:not(.solo){font-size:max(18px,.88em)}
+.slide .inner :is(.piecehead,.kind,.hint,.meta,.own b){font-size:max(16px,.75em)}
+.slide .inner .withCI{display:flex}
+.slide .inner .ciExact{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+.slide .inner .oeCI{display:block}
+#slideStatus{margin:12px 0;padding:10px 14px;background:#fff4d7;color:#674700;border-left:4px solid #d19913}
+#slideStatus[data-fit="overflow"]{background:#fce8e6;color:#892c28;border-color:#b44540}

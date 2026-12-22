@@ -96,7 +96,7 @@ assert(node('#hits').innerHTML.includes('DETAILMARKER_ALPHA'));
 assert(!node('#hits').innerHTML.includes('DETAILMARKER_BETA'));
 assert(!node('#hits').innerHTML.includes('WEITEREMARKER'));
 assert(!node('#hits').innerHTML.includes('Treffern'));
-ctx.output='';run("download=(html,suffix)=>{output=html};S.deck=[draft('0-t0')];publish()");
+ctx.output='';run("download=(html,suffix)=>{output=html};S.deck=[draft('0-t0')];inspectSlides=()=>['ok'];publish()");
 assert(ctx.output.includes('SYNTHMARKER'));
 assert(!ctx.output.includes('DETAILMARKER_ALPHA'));
 assert(!ctx.output.includes('WEITEREMARKER'));

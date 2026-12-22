@@ -287,12 +287,23 @@ function viewPrefs(i,onSlide=false){
 function chartRows(i,onSlide=false){
  const start=viewPrefs(i,onSlide).start;return C.data[i].h.slice(start,start+TREND_LIMIT)
 }
-function captureChart(key){if(/^h\d+$/.test(key)){let i=+key.slice(1);S.chartSlides[i]=viewPrefs(i)}}
+function captureChart(key){
+ if(/^h\d+$/.test(key))S.chartSlides[+key.slice(1)]=viewPrefs(+key.slice(1));
+ if(/^o\d+$/.test(key))S.chartSlides[key]={ci:S.ci}
+}
+function oeIntervals(i){return S.chartSlides['o'+i]?.ci??S.ci}
+function slideControls(key){
+ const i=+key.slice(1);
+ if(key[0]==='h')return chartControls(i,true);
+ if(![last(i),...C.data[i].o].some(r=>interval(r)||complete(r)))return '';
+ return `<label class="ciToggle"><input type="checkbox" ${oeIntervals(i)?'checked':''} onchange="S.chartSlides['o${i}']={ci:this.checked};mark();refreshDraft()">95%-Intervalle im OE-Vergleich auf der Folie</label>`
+}
+function refreshDraft(){$('#draftview').innerHTML=slideHTML();scaleFrames()}
 function chartChange(i,slide,key,value){
  if(slide)S.chartSlides[i]={...viewPrefs(i,true),[key]:value};
  else if(key==='ci')S.ci=value;else S.windows[i]=value;
  mark();
- if(slide){$('#draftview').innerHTML=slideHTML();$('#slideprefs'+i).innerHTML=chartControls(i,true);scaleFrames()}
+ if(slide){refreshDraft();$('#slideprefs'+i).innerHTML=chartControls(i,true)}
  else {$('main').innerHTML=detail();let el=$('#chartctrl'+i+' input');if(key==='ci'&&el)el.focus({preventScroll:true})}
 }
 function slideHTML(){return slide(S.deck[S.editing],S.editing)}
@@ -359,7 +370,7 @@ function compareMeter(r,show){
  return `<div class="meter withCI" title="${info}"><div class="track"><i style="width:${r.top2}%"></i><span class="range" style="left:${limits[0]}%;width:${limits[1]-limits[0]}%"></span></div><b>${pct(r.top2)}</b><small class="ciExact">${info.replace('95%-Konfidenzintervall ','')}</small></div>`
 }
 function comparison(i,history,slide=false){
- const data=history?chartRows(i):[last(i),...C.data[i].o],ci=!slide&&(history?viewPrefs(i,false).ci:S.ci);
+ const data=history?chartRows(i):[last(i),...C.data[i].o],ci=slide?oeIntervals(i):history?viewPrefs(i,false).ci:S.ci;
  const hints=[];
  if(!history&&ci&&data.some(interval))hints.push('Die Querlinien in den Balken zeigen die 95%-Konfidenzintervalle.');
  if(!history&&ci&&data.some(complete))hints.push(censusNote);
@@ -527,7 +538,7 @@ function combine(i){
  a.keys.push(...b.keys);S.deck.splice(i,1);S.dirty=true;edit(S.editing-(i<S.editing?1:0))
 }
 function updateField(k,v){
- S.deck[S.editing][k]=v;mark();$('#draftview').innerHTML=slide(S.deck[S.editing],S.editing);$('#item'+S.editing).textContent=(S.editing+1)+' · '+(S.deck[S.editing].title||defaultTitle(S.deck[S.editing]));scaleFrames()
+ S.deck[S.editing][k]=v;mark();refreshDraft();$('#item'+S.editing).textContent=(S.editing+1)+' · '+(S.deck[S.editing].title||defaultTitle(S.deck[S.editing]))
 }
 function deck(){
  let j=S.editing,a=S.deck[j];
@@ -535,11 +546,11 @@ function deck(){
  if(!a)return head+'<section><h2>Welche Ergebnisse möchtest du zeigen?</h2><p class="hint">Wähle im Bericht «+ Folie» oder erstelle eine eigene Folie.</p>'+B('Zum Überblick ›',"go('home')",'link')+'</section>';
  let joins=S.deck.map((b,i)=>i!==j&&b.keys.length&&!b.body&&!b.title&&fits([...a.keys,...b.keys])?`<option value="${i}">${i+1} · ${h(defaultTitle(b))}</option>`:'').join('');
  return head+`<div class="layout"><aside class="rail deckrail"><div class="cap">Reihenfolge</div>${S.deck.map((x,i)=>B((i+1)+' · '+h(x.title||defaultTitle(x)),'edit('+i+')',j===i?'on':'','id="item'+i+'"')).join('')}<hr>${j?B('↑ Nach oben','changeOrder(-1)'):''}${j<S.deck.length-1?B('↓ Nach unten','changeOrder(1)'):''}${B('Folie löschen','removeSlide()','delete')}</aside>
- <div class="editing"><div class="window" id="draftview">${slide(a,j)}</div>
+ <div class="editing"><div class="window" id="draftview">${slide(a,j)}</div><p id="slideStatus" role="status" hidden></p>
  <section><h2>Folie ${j+1} bearbeiten</h2>
  <label>Überschrift<input id="heading" maxlength="90" value="${h(a.title)}" placeholder="${h(defaultTitle(a))}" oninput="updateField('title',this.value)"></label>
  ${a.keys.map((key,i)=>{let x=content(key);return `<div class="flat"><div class="grow"><b>${h(x.title)}</b><p class="hint">${h(x.tag)}${x.text?' · '+h(x.text):''}</p></div><div class="row">${i?B('↑','changePart('+i+',-1)','','aria-label="Element nach oben"'):''}${i<a.keys.length-1?B('↓','changePart('+i+',1)','','aria-label="Element nach unten"'):''}${a.keys.length>1?B('Abtrennen','changePart('+i+',2)'):''}${B('Entfernen','changePart('+i+',0)','link')}</div></div>`}).join('')}
- ${a.keys.filter(k=>/^h\d+$/.test(k)).map(k=>`<div class="chartctrl" id="slideprefs${k.slice(1)}">${chartControls(+k.slice(1),true)}</div>`).join('')}
+ ${a.keys.filter(k=>/^[ho]\d+$/.test(k)).map(k=>`<div class="chartctrl" id="slideprefs${k.slice(1)}">${slideControls(k)}</div>`).join('')}
  ${joins?`<label>Weitere Folie integrieren<select onchange="if(this.value!=='')combine(+this.value)"><option value="">Passende Folie wählen …</option>${joins}</select></label>`:''}
  <label>Eigener Text oder Gesprächsfrage<textarea maxlength="420" rows="3" oninput="updateField('body',this.value)" placeholder="Was möchten wir im Team besprechen?">${h(a.body)}</textarea></label>
  <p class="hint">Eigene Ergänzungen werden separat ausgewiesen. Prüfe die Lesbarkeit und mögliche Rückschlüsse auf Personen vor der Weitergabe.</p></section></div></div>`
@@ -550,13 +561,62 @@ function slide(a,j){
  <div class="panes panes${n}">${parts.map(v=>`<div class="piece"><div class="piecehead">${h(v.tag)}${(n>1||a.title)&&v.title!==v.context?' · '+h(v.title):''}</div>${v.context&&v.context!==(a.title||defaultTitle(a))?'<p class="contextline">'+h(v.context)+'</p>':''}${v.txt?`<div class="quote">${v.kind}<p>${h(v.text)}</p>${v.meta||''}</div>`:v.html}</div>`).join('')}</div>
  ${a.body?`<div class="own ${n?'':'solo'}"><b>Eigener Beitrag</b><p>${h(a.body)}</p></div>`:''}</div><footer>${parts.some(v=>v.txt)?'Rückmeldungen aus der Befragung':''} ${a.keys.some(k=>/^[kgho]/.test(k))?(parts.some(v=>v.txt)?' · ':'')+'Zustimmung 4–5 auf der Skala 1–5 · n = gültige Antworten':''}<b>${j+1} / ${S.deck.length}</b></footer></article>`
 }
+// Also embedded in standalone presentations. Measure in the unscaled 1280 × 720 frame.
+function fitFrame(win){
+ const row=win.querySelector('.slide'),inner=row.querySelector('.inner');
+ const style=getComputedStyle(row);
+ const room=row.clientHeight-parseFloat(style.paddingTop)-parseFloat(style.paddingBottom);
+ const over=()=>inner.scrollHeight>room||inner.scrollWidth>inner.clientWidth+1;
+ let size=30;
+ inner.style.fontSize=size+'px';
+ inner.style.removeProperty('--plotWidth');
+ inner.classList.remove('compact');
+ if(over()&&inner.querySelector('.trend')){
+  for(const width of [760,680,600,540]){
+   inner.style.setProperty('--plotWidth',width+'px');
+   if(!over())break
+  }
+ }
+ if(over()&&inner.querySelector('table'))inner.classList.add('compact');
+ while(over()&&size>18)inner.style.fontSize=--size+'px';
+ const status=over()?'overflow':size<22?'dense':'ok';
+ win.dataset.fit=status;
+ const scale=win.clientWidth/1280;
+ row.style.transform='scale('+scale+')';win.style.height=720*scale+'px';
+ return status
+}
 function scaleFrames(){
  document.querySelectorAll('.window').forEach(win=>{
- let row=win.querySelector('.slide');if(!row||!win.clientWidth)return;
- let inner=row.querySelector('.inner');inner.style.fontSize='30px';let size=30;
- while(inner.scrollHeight>550&&size>13){size--;inner.style.fontSize=size+'px'}
- row.style.transform='scale('+win.clientWidth/1280+')';win.style.height=win.clientWidth*9/16+'px'
+  if(!win.clientWidth||!win.querySelector('.slide'))return;
+  const status=fitFrame(win);
+  if(win.id!=='draftview')return;
+  const note=document.getElementById('slideStatus');
+  note.hidden=status==='ok';note.dataset.fit=status;
+  note.textContent=status==='overflow'?'Der Inhalt passt nicht auf die Folie. Kürze den Text oder verteile die Inhalte auf mehrere Folien.':status==='dense'?'Die Schrift ist klein. Prüfe die Lesbarkeit in der Vorschau.':''
  })
+}
+function inspectSlides(){
+ const probe=document.createElement('div');
+ probe.className='window slideProbe';probe.setAttribute('aria-hidden','true');
+ document.body.append(probe);
+ try{
+  return S.deck.map((a,j)=>{probe.innerHTML=slide(a,j);return fitFrame(probe)})
+ }finally{probe.remove()}
+}
+function fixSlide(j){$('#drawer').close();S.editing=j;go('deck');$('#draftview').scrollIntoView({block:'center'})}
+function publish(){checkExport(false)}
+function checkExport(confirmed){
+ if(!S.deck.length)return;
+ const status=inspectSlides(),blocked=status.includes('overflow');
+ if(!blocked&&(confirmed||!status.includes('dense')))return exportDeck();
+ const drawer=$('#drawer');
+ const links=kind=>status.map((v,j)=>v===kind?B('Folie '+(j+1),'fixSlide('+j+')','link'):'').join('');
+ drawer.innerHTML=`<div class="row split"><h2>Folien prüfen</h2>${B('Schliessen',"$('#drawer').close()",'link')}</div>
+ ${blocked?'<h3>Inhalt passt nicht</h3><p>Bitte kürze oder teile diese Folien vor dem Export.</p>'+links('overflow'):''}
+ ${status.includes('dense')?'<h3>Kleine Schrift</h3><p>Prüfe die Lesbarkeit dieser Folien in der Vorschau.</p>'+links('dense'):''}
+ ${blocked?'':'<div class="spaced">'+B('Trotzdem exportieren','checkExport(true)','primary')+'</div>'}`;
+ if(!drawer.open)drawer.showModal();
+ drawer.scrollTop=0
 }
 window.addEventListener('resize',scaleFrames)
 function slideSelector(){
@@ -577,9 +637,8 @@ function work(){
  let doc=topOfFile()+'<body><div id="app"></div><script id="chart-data" type="application/json">'+data+'<\/script><script id="logic">'+logic+'<\/script></body></html>';
  download(doc,'Arbeitskopie');S.dirty=false;$('#drawer').close();header();notify('Download der Arbeitskopie gestartet')
 }
-function publish(){
- if(!S.deck.length)return;
- let doc=topOfFile()+'<body class="show">'+controls()+'<main>'+S.deck.map((a,j)=>'<div class="window">'+slide(a,j)+'</div>').join('')+'</main><script>'+scaleFrames.toString()+`
+function exportDeck(){
+ let doc=topOfFile()+'<body class="show">'+controls()+'<main>'+S.deck.map((a,j)=>'<div class="window">'+slide(a,j)+'</div>').join('')+'</main><script>'+fitFrame.toString()+'\n'+scaleFrames.toString()+`
  let p=0,slides=[...document.querySelectorAll('.window')];function jumpTo(n){turn(n-p)}function turn(d){p=(p+d+slides.length)%slides.length;document.querySelector('.slidejump').value=String(p);slides.forEach((x,i)=>x.hidden=i!==p);scaleFrames();scrollTo(0,0)}
  window.addEventListener('resize',scaleFrames);scaleFrames();turn(0);document.onkeydown=e=>{if(e.target.tagName==='SELECT')return;if(e.key==='ArrowLeft')turn(-1);if(e.key==='ArrowRight')turn(1)}<\/script></body></html>`;
  download(doc,'Folien');$('#drawer').close();notify('Download der Präsentation gestartet')

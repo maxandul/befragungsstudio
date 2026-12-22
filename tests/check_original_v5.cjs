@@ -25,8 +25,18 @@ assert.equal(run('S.deck.length'),4);
 assert.equal(run('S.deck[1].keys[0]'),'p1');
 run("drawer(0)");assert(node('#drawer').innerHTML.includes('Mittelwert im Überblick'));
 run("showParticipation()");assert(node('#drawer').innerHTML.includes('Unter 5'));
+// The browser test measures geometry. Simulate its verdicts here to check the export gate.
 ctx.output='';
-run("download=(html,suffix)=>{output=html};S.deck=[draft('0-t0')];publish()");
+run("download=(html,suffix)=>{output=html};inspectSlides=()=>['dense','overflow','ok','ok'];publish()");
+assert(node('#drawer').innerHTML.includes('Folie 2'));
+assert(!node('#drawer').innerHTML.includes('Trotzdem exportieren'));
+run("checkExport(true)");
+assert.equal(ctx.output,'');
+run("inspectSlides=()=>['dense','ok','ok','ok'];publish()");
+assert(node('#drawer').innerHTML.includes('Trotzdem exportieren'));
+assert.equal(ctx.output,'');
+
+run("download=(html,suffix)=>{output=html};S.deck=[draft('0-t0')];inspectSlides=()=>['ok'];publish()");
 assert(ctx.output.includes(run('C.sections[0].thoughts[0].text')));
 assert(!ctx.output.includes('Gedanke 0'));
 assert(!ctx.output.includes('chart-data'));
