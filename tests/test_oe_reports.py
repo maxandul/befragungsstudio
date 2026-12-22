@@ -87,13 +87,30 @@ class OrganisationReportTests(unittest.TestCase):
         self.assertTrue(preview['cards'][0]['children'])
         self.assertTrue(preview['cards'][0]['comparisons'])
 
+    def test_small_group_does_not_hide_eligible_sibling(self):
+        from participation import protect_participation
+        from report_v5_data import participation_row
+        for small, eligible in [(4, 6), (2, 5)]:
+            parent = dict(n=small+eligible, total=12)
+            children = [dict(unit='A', n=small, total=3 if small==2 else 6, rate=66.7),
+                        dict(unit='B', n=eligible, total=6, rate=100*eligible/6)]
+            rates, rows = protect_participation([parent], children, 5)
+            self.assertEqual(rates[0]['n'], small+eligible)
+            self.assertIsNone(rows[0]['n'])
+            self.assertIsNone(rows[0]['rate'])
+            self.assertEqual(participation_row(rows[0], 5, 'A')[1], 'Unter 5')
+            self.assertEqual(rows[1], children[1])
+
     def test_weighted_parent_children_and_suppression(self):
         _,payload=self.payload()
         card=payload['cards'][0]
         self.assertEqual(card['rows'][-1]['mean'],3.4)
         self.assertEqual({r['unit']:r['n'] for r in card['children']},{'A':2,'B':3})
         _,payload=self.payload('min_n=3')
-        self.assertEqual([r['unit'] for r in payload['cards'][0]['children']],[])  # Complementary suppression prevents subtraction.
+        self.assertEqual([r['unit'] for r in payload['cards'][0]['children']],['B'])
+        children = {row[0]: row[1] for row in payload['participation']['children']}
+        self.assertEqual(children['A'], 'Unter 3')
+        self.assertEqual(children['B'], '3')
         _,payload=self.payload('oe='+self.node('Bereich','A')['id'])
         self.assertEqual(payload['cards'][0]['comparisons'][0]['rows'][-1]['mean'],3.4)
         self.assertEqual(payload['cards'][0]['wording'],'Vollständiger Fragewortlaut')

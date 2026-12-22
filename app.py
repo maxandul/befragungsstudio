@@ -929,8 +929,7 @@ def create_app(instance=None):
                         if row['complete_population']:
                             row['mean_ci95']=row['top2_ci95']=None
                     child_results.append((dict(direct,group_kind='direct'),[r for r in dr if r['type']!='text']))
-        rates,child_rates,complementary=protect_participation(rates,child_rates,reference_wave,minimum)
-        child_results=[(child,cr) for child,cr in child_results if child['unit'] not in complementary]
+        rates,child_rates=protect_participation(rates,child_rates,minimum)
         if leadership_rate:
             leadership_rate=next((r for r in child_rates if r['unit']=='Führungsteam'),None)
         parent=next((x for x in nodes if node and x['id']==node['parent']),None)
