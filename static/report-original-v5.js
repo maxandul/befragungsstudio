@@ -55,6 +55,7 @@ function openItem(i){S.localKinds=[];S.section=i;S.full=false;S.query=S.part='';
 function number(i){S.q=i;if(C.jump[i]?.length)S.section=C.jump[i][0];S.mode='num';go('detail')}
 function switchCase(i){current=i;S=states[i];C=all[i];render();scrollTo(0,0)}
 function render(){
+ hideTip();
  document.body.className='';root.innerHTML='<header><nav class="wide row"></nav></header><main></main><dialog id="drawer"></dialog><div role="status" id="msg"></div>';
  header();$('main').innerHTML=S.page==='home'?home():S.page==='detail'?detail():deck();if(S.page==='detail'&&S.mode==='text')rows();if(S.page==='detail'&&S.mode==='dir')results();if(S.page==='deck')scaleFrames()
 }
@@ -276,7 +277,69 @@ function detail(){
  let text=S.mode==='text';
  return `<div class="row split tools"><div class="switch">${B('Zahlen','number(S.q)',S.mode==='num'?'on':'')}${C.sections.length?B('Textantworten','openItem(S.section)',text?'on':'')+B('Alle Aussagen','browse()',S.mode==='dir'?'on':''):''}</div>${B('‹ Zurück zum Überblick',"go('home')",'link')}</div>`+(S.mode==='dir'?'<div id="directory">'+directory()+'</div>':text?textDetail():numbers())
 }
-const meter=(v,mc=false,star=false)=>!Number.isFinite(v)?'<span>–</span>':`<div class="meter"><div class="track ${mc?'mc':''}"><i style="width:${v}%"></i></div><b>${pct(v)}${star?'*':''}</b></div>`;
+// Only use values already released for this chart and its visible time window.
+function tipAttrs(label,rows,foot=''){
+ const description=[label,...rows.map(row=>row.join(' · ')),foot].filter(Boolean).join('. ');
+ return ' tabindex="0" aria-label="'+h(description)+'" data-chart-tip="'+h(JSON.stringify([label,rows,foot]))+'"'
+}
+function valueTip(label,r,ci){
+ if(!Number.isFinite(r.top2))return '';
+ const rows=[[r.wave,pct(r.top2)]];
+ if(Number.isFinite(r.mean))rows.push(['Mittelwert',f(r.mean,2)]);
+ if(Number.isFinite(r.n))rows.push(['Gültige Antworten',r.n]);
+ if(ci&&interval(r))rows.push(['95%-Intervall',interval(r).map(v=>f(v)).join('–')+' %']);
+ return tipAttrs(label,rows,ci&&complete(r)?'Alle Eingeladenen haben geantwortet.':'')
+}
+function seriesTip(i,label,data){
+ const rows=data.map((r,j)=>[r.wave,Number.isFinite(r.top2)?pct(r.top2):'–',delta(i,[data[j-1],r])]);
+ const changed=data.some((r,j)=>Number.isFinite(r.top2)&&Number.isFinite(data[j-1]?.top2)&&wordingChanged(i,data[j-1],r));
+ return tipAttrs(label,rows,'Δ in Prozentpunkten zur Vorwelle.'+(changed?' Gestrichelt bedeutet geänderter Wortlaut.':''))
+}
+let tipOwner=null,tipBox=null;
+function hideTip(){
+ tipBox?.remove();tipBox=null;tipOwner=null
+}
+function showTip(owner){
+ if(!owner||owner===tipOwner)return;
+ hideTip();
+ const [label,rows,foot]=JSON.parse(owner.dataset.chartTip);
+ tipOwner=owner;
+ const box=tipBox=document.createElement('div');
+ box.className='chartTip';box.setAttribute('role','tooltip');
+ box.innerHTML='<strong>'+h(label)+'</strong><div class="tipGrid">'+
+  (rows[0].length===3?'<small>Welle</small><small>Zustimmung</small><small>Δ</small>':'')+
+  rows.map(row=>row.map((v,j)=>'<span class="col'+j+'">'+h(v)+'</span>').join('')).join('')+'</div>'+
+  (foot?'<small>'+h(foot)+'</small>':'');
+ box.style.setProperty('--cols',rows[0].length);
+ document.body.append(box);
+ const r=owner.getBoundingClientRect(),w=box.offsetWidth,b=box.offsetHeight;
+ const x=Math.max(8,Math.min(innerWidth-w-12,r.left+(r.width-w)/2));
+ const y=r.top>=b+16?r.top-b-8:r.bottom+8;
+ box.style.left=x+'px';box.style.top=Math.max(8,Math.min(innerHeight-b-8,y))+'px'
+}
+const tipTarget=e=>e.target.closest?.('[data-chart-tip]');
+document.addEventListener('pointerover',e=>{if(e.pointerType==='mouse')showTip(tipTarget(e))});
+document.addEventListener('pointerout',e=>{
+ if(e.pointerType==='mouse'&&tipOwner&&tipTarget(e)===tipOwner&&!tipOwner.contains(e.relatedTarget))hideTip()
+});
+document.addEventListener('pointerdown',e=>{if(!tipTarget(e))hideTip()});
+document.addEventListener('click',e=>showTip(tipTarget(e)));
+document.addEventListener('focusin',e=>{
+ const owner=tipTarget(e);
+ if(owner)requestAnimationFrame(()=>{if(document.activeElement===owner)showTip(owner)})
+});
+document.addEventListener('focusout',e=>{if(tipTarget(e)===tipOwner)hideTip()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')hideTip()});
+// Scrolling can move a chart under a stationary pointer without a new
+// pointerover. Reopen on the first real mouse movement after scrolling.
+document.addEventListener('scroll',()=>{
+ hideTip();
+ document.addEventListener('pointermove',resumeHover,{once:true})
+},true);
+function resumeHover(e){if(e.pointerType==='mouse')showTip(tipTarget(e))}
+
+window.addEventListener('resize',hideTip);
+const meter=(v,mc=false,star=false,attrs="")=>!Number.isFinite(v)?'<span>–</span>':`<div class="meter"${attrs}><div class="track ${mc?'mc':''}"><i style="width:${v}%"></i></div><b>${pct(v)}${star?'*':''}</b></div>`;
 const MINI_LIMIT=5, TREND_LIMIT=6;
 const yr=r=>r.wave.match(/\d{4}/)?.[0]||'';
 const months='Januar Februar März April Mai Juni Juli August September Oktober November Dezember'.split(' ');
@@ -344,16 +407,16 @@ function wordingChanged(i,a,b){
  const clean=text=>(text||'').replace(/[\u200b\ufeff]/g,'').replace(/\s+/g,' ').trim();
  return clean(a.wording)!==clean(b.wording)
 }
-function line(i,mini=false,onSlide=false,full=C.data[i].h){
+function line(i,mini=false,onSlide=false,full=C.data[i].h,caption=last(i).label){
  const axisRows=mini?axis().slice(-MINI_LIMIT):chartRows(i,onSlide);
- const data=mini?axisRows.map(a=>full.find(r=>r.wave===a.wave)):axisRows;
+ const data=mini?axisRows.map(a=>full.find(r=>r?.wave===a.wave)||{wave:a.wave}):axisRows;
  const n=data.length,valid=data.filter(r=>r&&Number.isFinite(r.top2)),ci=!mini&&viewPrefs(i,onSlide).ci;
  const depth=ci&&!onSlide?36:0;
  const w=mini?88:560,H=mini?30:244+depth,left=mini?6:82,right=mini?82:516;
  const X=j=>n>1?left+j*(right-left)/(n-1):(left+right)/2,Y=v=>mini?26-v*.22:185+depth-(1.45+depth/100)*v;
  const title=r=>h(r.wave)+' · '+pct(r.top2)+(ci&&complete(r)?' · Vollerhebung':ci&&interval(r)?' · '+ciCaption(r):'');
  const label=valid.map(title).join(' / ')||'Keine Daten in diesem Zeitraum';
- let a=`<svg class="${mini?'spark':n>4?'trend dense':'trend'}" viewBox="0 0 ${w} ${H}" ${mini?'width="88" height="30"':''} role="img" aria-label="${label}"><title>${label}</title>`;
+ let a=`<svg class="${mini?'spark':n>4?'trend dense':'trend'}" viewBox="0 0 ${w} ${H}" ${mini?'width="88" height="30"':''} role="${mini||onSlide?'img':'group'}"${mini&&valid.length?seriesTip(i,caption,data):' aria-label="'+label+'"'}>${onSlide?'<title>'+label+'</title>':''}`;
  if(!mini)for(let v of [0,50,100])a+=`<path d="M42 ${Y(v)}H551" stroke="#d6e3ed"/><text x="36" y="${Y(v)+5}" font-size="13" text-anchor="end" fill="#526d81">${v}%</text>`;
  data.forEach((r,j)=>{
   let prev=data[j-1];if(!r||!prev||!Number.isFinite(r.top2)||!Number.isFinite(prev.top2))return;
@@ -364,10 +427,11 @@ function line(i,mini=false,onSlide=false,full=C.data[i].h){
   if(!r||!Number.isFinite(r.top2)){if(!mini&&r)a+=`<text x="${X(j)}" y="${210+depth}" text-anchor="middle" font-size="16">${h(dateLabel(r,true))}</text>`;return;}
   let x=X(j),y=Y(r.top2),limits=ci&&interval(r);
   const upper=limits?Y(limits[1]):y,lower=limits?Y(limits[0]):y;
-  a+=`<g><title>${title(r)}</title>`;
+  a+=`<g${mini||onSlide?'':' role="img"'+valueTip(caption,r,ci)}>${onSlide?'<title>'+title(r)+'</title>':''}`;
   if(limits)a+=`<path class="ciBar" d="M${x} ${upper}V${lower}M${x-6} ${upper}h12M${x-6} ${lower}h12" fill="none" stroke="#385c71" stroke-width="2.2"/>`;
   a+=`<circle cx="${x}" cy="${y}" r="${mini?2.8:limits?3.8:5.5}" fill="#00669f"/>`;
   if(!mini)a+=`<text class="value" x="${x}" y="${Math.min(upper-11,y-15)}" text-anchor="middle" font-size="${n>5?17:19}" font-weight="bold" fill="#003e6b" stroke="white" stroke-width="4" paint-order="stroke">${pct(r.top2)}${ci&&complete(r)?'*':''}</text><text x="${x}" y="${210+depth}" text-anchor="middle" font-size="16" fill="#254458">${h(dateLabel(r,multi))}</text><text x="${x}" y="${230+depth}" text-anchor="middle" font-size="14" fill="#526d81">n = ${r.n??'–'}</text>`;
+  if(!mini&&!onSlide)a+=`<rect x="${x-28}" y="0" width="56" height="${H}" fill="transparent"/>`;
   a+='</g>'
  });
  return a+'</svg>'
@@ -384,10 +448,10 @@ function note(i,onSlide=false){
  for(const [v,waves] of distinct)bits.push(waves.join(', ')+' · Abweichender Wortlaut «'+h(v)+'»');
  return bits.map(x=>'<p class="hint">'+x+'</p>').join('')
 }
-function compareMeter(r,show){
- const limits=show&&interval(r);if(!limits)return meter(r.top2,false,show&&complete(r));
+function compareMeter(r,show,attrs){
+ const limits=show&&interval(r);if(!limits)return meter(r.top2,false,show&&complete(r),attrs);
  const info=ciCaption(r);
- return `<div class="meter withCI" title="${info}"><div class="track"><i style="width:${r.top2}%"></i><span class="range" style="left:${limits[0]}%;width:${limits[1]-limits[0]}%"></span></div><b>${pct(r.top2)}</b><small class="ciExact">${info.replace('95%-Konfidenzintervall ','')}</small></div>`
+ return `<div class="meter withCI"${attrs}><div class="track"><i style="width:${r.top2}%"></i><span class="range" style="left:${limits[0]}%;width:${limits[1]-limits[0]}%"></span></div><b>${pct(r.top2)}</b><small class="ciExact">${info.replace('95%-Konfidenzintervall ','')}</small></div>`
 }
 function comparison(i,history,slide=false){
  const data=history?chartRows(i):[last(i),...visibleUnits(i,slide)],ci=slide?oeIntervals(i):history?viewPrefs(i,false).ci:S.ci;
@@ -401,9 +465,10 @@ function comparison(i,history,slide=false){
   if(trends){
    const series=j===0?C.data[i].h:axis().map(w=>w.wave===r.wave?r:r.history?.find(t=>t.wave===w.wave));
    const enough=series.slice(-MINI_LIMIT).filter(t=>Number.isFinite(t?.top2)).length>=2;
-   extra.push(enough?line(i,true,false,series):'–',delta(i,series))
+   extra.push(enough?line(i,true,false,series,j===0?C.unit:r.unit):'–',delta(i,series))
   }
-  return [h(history?r.wave:j===0?C.unit:r.unit),history?meter(r.top2,false,ci&&complete(r)):compareMeter(r,ci),...extra,f(r.mean,2),r.n??'–']
+  const attrs=slide?'':valueTip(history?last(i).label:j===0?C.unit:r.unit,r,ci);
+  return [h(history?r.wave:j===0?C.unit:r.unit),history?meter(r.top2,false,ci&&complete(r),attrs):compareMeter(r,ci,attrs),...extra,f(r.mean,2),r.n??'–']
  });
  if(trends)hints.push('Δ '+previousLabel()+' in Prozentpunkten');
  const result=table(columns,rows);
@@ -422,7 +487,7 @@ function delta(i,a=C.data[i].h){
 function overview(k,slide=false){
  const g=C.groups[k],has=g.scale.some(i=>C.data[i].h.length>1),spark=has&&!slide&&S.hist,diff=has&&(slide||S.hist);
  return table(['Frage','Zustimmung',...(spark?[smallHeader()]:[]),...(diff?['Δ '+previousLabel()]:[]),...(S.avg&&!slide?['Ø']:[]),...(S.n||slide?['n']:[])],
- g.scale.map(i=>{let r=last(i);return [slide?h(r.label):B(h(r.label)+' ›','number('+i+')','question'),meter(r.top2),...(spark?[line(i,true)]:[]),...(diff?[delta(i)]:[]),...(S.avg&&!slide?[f(r.mean,2)]:[]),...(S.n||slide?[r.n??'–']:[])]})).replace(/<(td|th)>(?=(?:\d{4}–\d{2}|Verlauf)<\/th>|<svg class="spark")/g,'<$1 class="sparkcol">')+(diff?'<p class="hint">Δ '+previousLabel()+' in Prozentpunkten</p>':'')
+ g.scale.map(i=>{let r=last(i);return [slide?h(r.label):B(h(r.label)+' ›','number('+i+')','question'),meter(r.top2,false,false,slide?'':valueTip(r.label,r,false)),...(spark?[line(i,true)]:[]),...(diff?[delta(i)]:[]),...(S.avg&&!slide?[f(r.mean,2)]:[]),...(S.n||slide?[r.n??'–']:[])]})).replace(/<(td|th)>(?=(?:\d{4}–\d{2}|Verlauf)<\/th>|<svg class="spark")/g,'<$1 class="sparkcol">')+(diff?'<p class="hint">Δ '+previousLabel()+' in Prozentpunkten</p>':'')
 }
 function multiTable(r,part=-1){
  if(!r.n||!r.counts||!Object.keys(r.counts).length)return '<p class="hint">Kein ausweisbares Ergebnis.</p>';let choices=Object.entries(r.counts).sort((a,b)=>b[1]-a[1]);if(part>=0)choices=choices.slice(part*7,part*7+7);

@@ -102,4 +102,13 @@ assert(!ctx.output.includes('DETAILMARKER_ALPHA'));
 assert(!ctx.output.includes('WEITEREMARKER'));
 assert(!ctx.output.includes('chart-data'));
 run('work()');assert(ctx.output.includes('DETAILMARKER_ALPHA'));
-console.log('Bottom-up V5 offline views OK');
+
+// Tooltip rows use only published points. Gaps must not produce a delta.
+assert(run(`valueTip('<Team>', {wave:'2026',top2:80,n:10,mean:4},false).includes('&lt;Team&gt;')`));
+assert.equal(run("valueTip('A',{top2:null},true)"),'');
+assert(!run("valueTip('A',{wave:'2026',top2:80,top2_ci95:[65,95]},false)").includes('95%-Intervall'));
+assert(run("valueTip('A',{wave:'2026',top2:80,top2_ci95:[65,95]},true)").includes('95%-Intervall'));
+assert(!run("seriesTip(0,'Team',[{wave:'2024',top2:50},{wave:'2025'},{wave:'2026',top2:80}])").includes('+30'));
+run('C.data[0]={sameWording:true}');
+assert(run("seriesTip(0,'Team',[{wave:'2024',top2:50},{wave:'2025',top2:60}])").includes('+10'));
+console.log('Bottom-up V5 offline views and chart tips OK');

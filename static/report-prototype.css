@@ -173,3 +173,16 @@ dialog:has(#participation-heading){width:min(780px,calc(100vw - 32px));max-width
 .oeTrends td:nth-child(3){width:108px}
 .oeTrends td:nth-child(4){white-space:nowrap}
 @media(max-width:960px){.oeTrends :is(th,td):nth-child(3){display:none}}
+
+[data-chart-tip]{cursor:help}
+[data-chart-tip]:focus-visible{outline:2px solid var(--b);outline-offset:3px}
+.trend g[data-chart-tip]:is(:hover,:focus-visible) circle{stroke:#005f9d;stroke-width:3px}
+.chartTip{position:fixed;z-index:9999;pointer-events:none;background:#142f44;color:#fff;border-radius:8px;padding:13px 16px;box-shadow:0 4px 18px #142f4438;max-width:min(340px,calc(100vw - 24px));font:14px/1.4 Arial,sans-serif;overflow-wrap:anywhere;text-align:left}
+.chartTip strong{display:block;margin-bottom:7px;font-size:15px}
+.chartTip small{display:block;color:#c9e1f1;font-size:12px}
+.chartTip>small{border-top:1px solid #ffffff40;margin-top:7px;padding-top:7px}
+.tipGrid{display:grid;grid-template-columns:1fr repeat(calc(var(--cols) - 1),auto);gap:4px 16px;font-variant-numeric:tabular-nums}
+.tipGrid :is(.col1,.col2,small:not(:first-child)){text-align:right}
+.tipGrid .col1{font-weight:bold}
+.tipGrid .col2{color:#bce5ff}
+@media print{.chartTip{display:none}}
