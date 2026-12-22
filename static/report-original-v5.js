@@ -25,8 +25,8 @@ function model(p){
 const h=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;');
 const B=(txt,code,c='',attr='')=>`<button type="button" class="${c}" onclick="${code}" ${attr}>${txt}</button>`;
 if(!String.prototype.replaceAll)String.prototype.replaceAll=function(a,b){return this.split(a).join(b)}
-const blank=c=>({page:'home',deck:[],filter:fresh(),localKinds:[],section:0,full:false,meta:true,group:true,dirty:false,back:'home',query:'',part:'',q:c.start,mode:'num',avg:true,n:true,hist:true,oe:true,parent:false,total:false,ci:false,windows:{},chartSlides:{},brief:true,ratings:true,scroll:0,editing:0});
-const states=all.map(blank);if(source.saved)states[0]=source.saved;
+const blank=c=>({page:'home',deck:[],filter:fresh(),localKinds:[],section:0,full:false,meta:true,origins:true,group:true,dirty:false,back:'home',query:'',part:'',q:c.start,mode:'num',avg:true,n:true,hist:true,oe:true,parent:false,total:false,ci:false,windows:{},chartSlides:{},brief:true,ratings:true,scroll:0,editing:0});
+const states=all.map(blank);if(source.saved)states[0]={origins:source.saved.meta!==false,...source.saved};
 let current=0,S=states[0],C=all[0],pos=0,timer;
 const isExample=(s,r)=>s.mode==='sample'||s.mode==='all'&&!!r.example;
 const label=s=>s.mode==='bottom'?(s.thoughts.length?'Ausgewählte Aussagen und Zusammenfassungen':'Aussagen') :s.mode==='list'?'Alle Aussagen':s.mode==='sample'?'Zusammenfassung und '+s.rows.length+' Beispiele':'Zusammenfassung, Beispiele und alle Aussagen';
@@ -89,7 +89,7 @@ function readingGuide(){
  const group=(title,items)=>items.length?'<h3>'+title+'</h3><dl>'+items.join('')+'</dl>':'';
  const scales=C.data.filter(c=>c.h.some(r=>r.type==='scale'));
  const participationNotes=[row('Leitung','Die Antworten von Leitungspersonen zählen nicht zum Ergebnis der Einheit, die sie leiten. Das gilt auch für die unterstellten Einheiten.')];
- if(C.participation.children.some(r=>r[0]==='Führungsteam')||C.data.some(c=>c.o.some(r=>r.unit==='Führungsteam'))||C.sections.some(s=>s.rows.some(r=>r.origin.includes('Führungsteam'))))
+ if(C.participation.children.some(r=>r[0]==='Führungsteam')||C.data.some(c=>c.o.some(r=>r.unit==='Führungsteam'))||(S.origins&&C.sections.some(s=>s.rows.some(r=>r.origin.includes('Führungsteam')))))
   participationNotes.push(row('Führungsteam','Die Leitungen der direkt unterstellten Einheiten bilden zusammen das Führungsteam.'));
  if(C.data.length)participationNotes.push(row('Antwortzahl','Wer eine Frage überspringt oder sich enthält, zählt bei dieser Frage nicht mit.'));
  const numbers=[];
@@ -106,14 +106,14 @@ function readingGuide(){
  const texts=[];
  if(S.ratings&&hasRatings())texts.push(row('Bewertung','«Differenziert» verbindet positive und kritische Aspekte. «Neutral» steht für sachliche oder nicht eindeutig wertende Aussagen. «Kritisch» sagt nichts über die Schwere aus.'));
  const anyEntry=test=>C.sections.some(s=>s.rows.some(test)||s.thoughts.some(test));
- if(anyEntry(r=>r.origin))texts.push(row('Herkunft','Die Herkunft zeigt, aus welchen direkt unterstellten Einheiten oder Gruppen die Rückmeldungen stammen. Auf einer höheren Ebene kann die gemeinsame übergeordnete Einheit erscheinen.'));
- if(C.bottom&&C.sections.some(s=>s.thoughts.length))texts.push(row('Anzahl Personen','Wir zählen jede Person pro Zusammenfassung einmal. Bei anonymisierter Herkunft oder ausgeblendeten Belegen zeigen wir keine Zahl. Eine Person kann zu mehreren Zusammenfassungen beitragen.'));
+ if(S.origins&&anyEntry(r=>r.origin))texts.push(row('Herkunft','Die Herkunft zeigt, aus welchen direkt unterstellten Einheiten oder Gruppen die Rückmeldungen stammen. Auf einer höheren Ebene kann die gemeinsame übergeordnete Einheit erscheinen.'));
+ if(S.meta&&C.bottom&&C.sections.some(s=>s.thoughts.length))texts.push(row('Anzahl Personen','Wir zählen jede Person pro Zusammenfassung einmal. Bei anonymisierter Herkunft oder ausgeblendeten Belegen zeigen wir keine Zahl. Eine Person kann zu mehreren Zusammenfassungen beitragen.'));
  if(C.bottom&&C.sections.some(s=>{
   const {direct,assigned}=statementGroups(s);
   return s.rows.some((_,i)=>!direct.has(i)&&!assigned.has(i))
  }))texts.push(row('Auswahl','Der Filter «Nur im Verzeichnis» zeigt Aussagen, die weder in einer Zusammenfassung im Überblick noch einzeln in der Vertiefung stehen.'));
  if(anyEntry(r=>r.target))texts.push(row('Angesprochen','Diese Führungsebene ist in der Rückmeldung gemeint.'));
- if(anyEntry(r=>r.origin.split(', ').includes(anonymousOrigin)))texts.push(row(anonymousOrigin,paragraphs(
+ if(S.origins&&anyEntry(r=>r.origin.split(', ').includes(anonymousOrigin)))texts.push(row(anonymousOrigin,paragraphs(
   'Bei weniger als fünf Teilnehmenden anonymisieren wir die Herkunft. Bei Fragen an bestimmte Gruppen zählen dafür nur die Personen, die die Frage erhalten haben. Auf einer höheren Ebene können wir diese Antworten gemeinsam zeigen, wenn die Einheiten mit anonymisierter Herkunft zusammen mindestens fünf Teilnehmende erreichen.',
   '<strong>Beispiel</strong><br>In drei Teams nehmen 6, 4 und 3 Personen teil. Team 1 erscheint separat. Die Textantworten aus Team 2 und 3 können im Abteilungsbericht gemeinsam unter «'+anonymousOrigin+'» erscheinen (4 + 3 = 7).'
  )));
@@ -135,13 +135,15 @@ function unitOptions(){
  return options
 }
 function drawer(k){
- const a=$('#drawer'),units=unitOptions(),options={avg:'Mittelwert im Überblick',n:'Gültige Antworten im Überblick',...(hasHistory()?{hist:'Verlauf und Veränderung im Überblick und im OE-Vergleich'}:{}),ci:'95%-Intervall der Zustimmung in der Vertiefung',...units,...(C.sections.length?{brief:'Vorhandene Zusammenfassungen im Überblick',meta:'Personenzahl und Herkunft bei Aussagen und Zusammenfassungen',...(hasRatings()?{ratings:'Bewertungen in Bericht und Folien'}:{}),...(!C.bottom&&C.sections.some(s=>s.rows.some(r=>r.group))?{group:'Vollständige Listen nach Unterthema gliedern'}:{})}:{})};
+ const a=$('#drawer'),units=unitOptions(),options={avg:'Mittelwert im Überblick',n:'Gültige Antworten im Überblick',...(hasHistory()?{hist:'Verlauf und Veränderung im Überblick und im OE-Vergleich'}:{}),ci:'95%-Intervall der Zustimmung in der Vertiefung',...units,...(C.sections.length?{brief:'Vorhandene Zusammenfassungen im Überblick',meta:'Personenzahl bei Zusammenfassungen',origins:'Herkunft in Bericht und Folien',...(hasRatings()?{ratings:'Bewertungen in Bericht und Folien'}:{}),...(!C.bottom&&C.sections.some(s=>s.rows.some(r=>r.group))?{group:'Vollständige Listen nach Unterthema gliedern'}:{})}:{})};
  a.innerHTML=`<div class="row split"><h2>${['Ansicht','Lesehilfe','Speichern'][k]}</h2>${B('Schliessen',"$('#drawer').close()",'link')}</div>`+[
  Object.entries(options).map(([id,n])=>`${id==='avg'?'<h3>Zahlen</h3>':id==='brief'?'<h3>Textantworten</h3>':id===Object.keys(units)[0]?'<h3>OE-Vergleich in der Vertiefung</h3>':''}<label><input type="checkbox" ${S[id]?'checked':''} onchange="config('${id}',this.checked)"> ${n}</label>`).join('')+'<p class="hint">Folien übernehmen die beim Hinzufügen sichtbaren Vergleichswerte. Den Zeitabschnitt und die 95%-Intervalle kannst du auf der Folie separat anpassen.</p>',
  k===1?readingGuide():'',
  `<h3>Weiterarbeiten</h3><p>Die Arbeitskopie enthält die Daten für ${h(C.unit)}, die Ansicht und alle bearbeiteten Folien. Öffne die neu gespeicherte Datei zum Fortsetzen. Änderungen werden nicht automatisch gespeichert.</p><div class="spaced">${B('Arbeitskopie speichern','work()','primary')}</div><h3>Präsentieren</h3><p>Die HTML-Präsentation enthält nur deine Folien samt eigenen Ergänzungen. Prüfe die Auswahl vor einer Weitergabe.</p><div class="spaced">${S.deck.length?B('Präsentation exportieren','publish()'):'Noch keine Folien ausgewählt.'}</div>`][k];a.showModal();if(k===1)a.scrollTop=0
 }
-function config(k,v){S[k]=v;if(k==='ratings'){S.filter.rating='';S.filter.kinds=[]}if(k==='meta'&&!v){S.filter.min=0;S.filter.origin='';S.filter.sort='group'}S.dirty=true;render();drawer(0)}
+function config(k,v){S[k]=v;if(k==='ratings'){S.filter.rating='';S.filter.kinds=[]}if(k==='meta'&&!v){S.filter.min=0;if(['up','down'].includes(S.filter.sort))S.filter.sort='group'}
+ if(k==='origins'&&!v){S.filter.origin='';S.filter.page=0;if(S.filter.sort==='origin')S.filter.sort='group'}
+ S.dirty=true;render();drawer(0)}
 const f=(x,p=1)=>Number.isFinite(x)?x.toFixed(p).replace('.',','):'–',pct=x=>Number.isFinite(x)?f(x)+' %':'–',last=i=>C.data[i].h.slice(-1)[0],hasHistory=()=>C.data.some(x=>x.h.length>1);
 
 function fresh(){return {q:'',question:'',synthesis:'',rating:'',topic:'',kinds:[],origin:'',target:'',min:0,selected:false,sort:'group',page:0,bundle:false,per:20}}
@@ -181,7 +183,7 @@ function bottomDirectory(){
  <section class="filters5">
  <div class="fields">${field('Frage','question',C.sections.map((s,i)=>[i,s.title]),'Alle Fragen')}
  <label>Zusammenfassung<select id="synthesis" onchange="setDir('synthesis',this.value)">${options([['','Alle Aussagen'],...choices],m.synthesis)}${grouped}</select></label>
- ${field('Herkunft','origin',origins,'Alle Herkünfte')}${ratings}</div>
+ ${S.origins?field('Herkunft','origin',origins,'Alle Herkünfte'):''}${ratings}</div>
  <div class="findrow"><label>Wortsuche<input type="search" id="dirSearch" value="${h(m.q)}" oninput="setDir('q',this.value)" placeholder="Aussagen durchsuchen"></label>
  ${ratings?'':'<div class="row kinds">'+chips(m.kinds,'toggleKind')+'</div>'}${B('Filter zurücksetzen','resetDir()','link reset')}</div></section><div id="hits"></div>`;
 }
@@ -246,14 +248,14 @@ function directory(){
  return `<div class="cap">${h(C.unit)} · ${h(C.date)}</div><div class="row split"><h1>Aussagenverzeichnis</h1>${B('Filter zurücksetzen','resetDir()','link')}</div>
  <p class="hint">Alle freigegebenen Aussagen dieser Einheit, einmal pro Fall.</p>
  <section class="filters5"><div class="row"><label class="grow"><span class="sr">Suchbegriff</span><input type="search" id="dirSearch" value="${h(m.q)}" oninput="setDir('q',this.value)" placeholder="In Aussagen, Fragen und Themen suchen …"></label><label class="inSlides"><input type="checkbox" onchange="setDir('selected',this.checked)" ${m.selected?'checked':''}> Auf Folien</label></div>
- <div class="row kinds"><small>Aussageart</small>${chips(m.kinds,'toggleKind')}</div><div class="fields">${field('Frage','question',qq,'Alle Fragen')}${field('Thema','topic',topics,'Alle Themen')}${S.meta?field('Herkunft','origin',origins,'Alle Herkünfte'):''}${field('Angesprochene Ebene','target',targets,'Alle Ebenen')}
+ <div class="row kinds"><small>Aussageart</small>${chips(m.kinds,'toggleKind')}</div><div class="fields">${field('Frage','question',qq,'Alle Fragen')}${field('Thema','topic',topics,'Alle Themen')}${S.origins?field('Herkunft','origin',origins,'Alle Herkünfte'):''}${field('Angesprochene Ebene','target',targets,'Alle Ebenen')}
  ${S.meta?`<label>Personen je Eintrag<select onchange="setDir('min',+this.value)">${options([[0,'Alle'],[1,'Ab 1'],[2,'Ab 2'],[5,'Ab 5']],m.min)}</select></label>`:''}</div>
  <p class="hint">Mehrere Arten erweitern die Auswahl. Die übrigen Filter grenzen sie ein.</p></section><div id="hits"></div>`
 }
 const fmtN=n=>String(n).replace(/\B(?=(\d{3})+(?!\d))/g,'’')
 function filterRows(){
  let m=S.filter,terms=simple(m.q).split(' ').filter(Boolean);
- let list=indexOfRows().filter(({r,i,words,key})=>(m.question===''||+m.question===i)&&(!m.topic||r.group===m.topic)&&(!m.kinds.length||m.kinds.includes(stripKind(r.kind)))&&(!S.meta||!m.origin||(r.origin||'').split(', ').includes(m.origin))&&(!m.target||(r.target||'').split(', ').includes(m.target))&&(!S.meta||!m.min||r.people>=m.min)&&(!m.selected||inDeck(key))&&terms.every(t=>words.includes(t)));
+ let list=indexOfRows().filter(({r,i,words,key})=>(m.question===''||+m.question===i)&&(!m.topic||r.group===m.topic)&&(!m.kinds.length||m.kinds.includes(stripKind(r.kind)))&&(!S.origins||!m.origin||(r.origin||'').split(', ').includes(m.origin))&&(!m.target||(r.target||'').split(', ').includes(m.target))&&(!S.meta||!m.min||r.people>=m.min)&&(!m.selected||inDeck(key))&&terms.every(t=>words.includes(t)));
  let collator=new Intl.Collator('de-CH');
  if(m.sort==='up'||m.sort==='down')list.sort((a,b)=>a.r.people==null?1:b.r.people==null?-1:(a.r.people-b.r.people)*(m.sort==='up'?1:-1));
  else if(m.sort==='alpha')list.sort((a,b)=>collator.compare(a.r.text,b.r.text));
@@ -268,7 +270,7 @@ function results(){
  let m=S.filter,rs=filterRows(),n=rs.length,N=indexOfRows().filter(x=>true).length,pages=Math.max(1,Math.ceil(n/m.per));m.page=Math.max(0,Math.min(m.page,pages-1));let start=m.page*m.per,end=Math.min(n,start+m.per);
  let active=[['q',m.q],['question',m.question!==''?C.sections[m.question].title:''],['topic',m.topic],['origin',m.origin],['target',m.target],['min',m.min?'Ab '+m.min+' Personen':''],['selected',m.selected?'Auf Folien':'']].filter(x=>x[1]);
  let activeHtml=active.length?'<div class="row active5">'+active.map(([k,x])=>B(h(x)+' ×',"removeFilter('"+k+"')",'chosen')).join('')+'</div>':'';
- let sorted=[['group','Frage und Thema'],['kind','Aussageart'],['alpha','Text A–Z']];if(S.meta)sorted.splice(1,0,['down','Meiste Personen zuerst'],['up','Wenigste Personen zuerst'],['origin','Herkunft']);
+ let sorted=[['group','Frage und Thema'],['kind','Aussageart'],['alpha','Text A–Z']];if(S.meta)sorted.splice(1,0,['down','Meiste Personen zuerst'],['up','Wenigste Personen zuerst']);if(S.origins)sorted.splice(1,0,['origin','Herkunft']);
  let nav=()=>pages>1?`<div class="row pager">${B('‹','changePage('+(m.page-1)+')','','aria-label="Vorherige Seite" '+(m.page?'':'disabled'))}<select aria-label="Seite" onchange="changePage(+this.value)">${options(Array.from({length:pages},(_,k)=>[k,'Seite '+(k+1)+' von '+pages]),m.page)}</select>${B('›','changePage('+(m.page+1)+')','','aria-label="Nächste Seite" '+(m.page+1<pages?'':'disabled'))}</div>`:'';
  let out=rs.slice(start,end).map(({s,i,r,j,key})=>{
 
@@ -301,7 +303,7 @@ function detail(){
  const choices=names.map(name=>`<optgroup label="${h(name)}">${groups.get(name).sort((a,b)=>a.order-b.order).map(x=>
   `<option value="${x.value}" ${x.active?'selected':''}>${h(x.label)}</option>`).join('')}</optgroup>`).join('');
  const chooser=choices?`<select aria-label="Frage" class="chooser" onchange="this.value.startsWith('t')?openItem(+this.value.slice(1)):number(+this.value)">${choices}</select>`:'';
- return B('‹ Zurück zum Überblick',"go('home')",'link')+chooser+(text?textDetail():numbers())
+ return chooser+(text?textDetail():numbers())
 }
 // Only use values already released for this chart and its visible time window.
 function tipAttrs(label,rows,foot=''){
@@ -575,7 +577,7 @@ function textHome(){
 }
 function counts(s){return `<div class="cnt spaced">${s.people!=null?'<span><b>'+s.people+'</b> Personen</span>':''}${s.total!=null?'<span><b>'+s.total+'</b> Aussagen <em>insgesamt</em></span>':''}${s.target?'<small>Angesprochen: '+h(s.target)+'</small>':''}</div>`}
 function detailsMeta(r,show=true){
- let what=[r.target?'Angesprochen: '+h(r.target):'',show&&r.people!=null?'<b>'+r.people+(r.people===1?' Person':' Personen')+'</b>':show&&r.refs?'[Anzahl Personen anonymisiert]':'',show&&r.origin?'Herkunft: '+h(r.origin):''].filter(Boolean);
+ let what=[r.target?'Angesprochen: '+h(r.target):'',show&&r.people!=null?'<b>'+r.people+(r.people===1?' Person':' Personen')+'</b>':show&&r.refs?'[Anzahl Personen anonymisiert]':'',S.origins&&r.origin?'Herkunft: '+h(r.origin):''].filter(Boolean);
  return what.length?'<div class="meta">'+what.map(x=>'<span>'+x+'</span>').join('')+'</div>':''
 }
 function textDetail(){

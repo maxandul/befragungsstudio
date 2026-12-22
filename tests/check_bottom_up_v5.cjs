@@ -52,6 +52,15 @@ assert(node('#drawer').innerHTML.includes('Einheiten mit anonymisierter Herkunft
 assert(node('#drawer').innerHTML.includes('«[anonymisierte OE]» erscheinen (4 + 3 = 7)'));
 assert(run("slide(draft('0-1'),0)").includes('Herkunft: [anonymisierte OE]'));
 assert(run("bottomDirectory()").includes('[anonymisierte OE]'));
+run("S.filter.origin='Nord';config('origins',false)");
+assert.equal(run('S.filter.origin'),'');
+assert(!run("bottomDirectory()").includes('Alle Herkünfte'));
+assert(!run("slide(draft('0-1'),0)").includes('Herkunft:'));
+assert(run("detailsMeta({people:7,origin:'Nord'},S.meta)").includes('7 Personen'));
+run("config('origins',true);config('meta',false)");
+assert(run("slide(draft('0-1'),0)").includes('Herkunft: [anonymisierte OE]'));
+assert(!run("slide(draft('0-t0'),0)").includes('[Anzahl Personen anonymisiert]'));
+run("config('meta',true)");
 run("setDir('origin','[anonymisierte OE]')");
 assert(node('#hits').innerHTML.includes('DETAILMARKER_BETA'));
 assert(!node('#hits').innerHTML.includes('DETAILMARKER_ALPHA'));
