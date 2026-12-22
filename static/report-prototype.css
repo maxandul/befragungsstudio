@@ -127,3 +127,12 @@ dialog:has(#participation-heading){width:min(780px,calc(100vw - 32px));max-width
  .indexRow span[aria-hidden]{grid-column:3;grid-row:1/3}
  .mobileN{display:inline}
 }
+
+#drawer:has(.readingGuide){width:min(550px,100%)}
+#drawer:has(.readingGuide)>.row:first-child{position:sticky;top:-24px;background:white;padding:12px 0;margin-top:-12px;border-bottom:1px solid var(--l)}
+.readingGuide dl{margin:0;font-size:15px;line-height:1.4}
+.readingGuide dl>div{display:grid;grid-template-columns:135px 1fr;gap:12px;padding:9px 0}
+.readingGuide dl>div+div{border-top:1px solid var(--l)}
+.readingGuide dt{font-weight:bold;color:var(--b)}
+.readingGuide dd{margin:0}
+@media(max-width:480px){.readingGuide dl>div{grid-template-columns:1fr;gap:2px}}

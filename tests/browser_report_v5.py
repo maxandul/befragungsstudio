@@ -59,7 +59,20 @@ def run(directory, headed=False, executable=None):
             event.value.save_as(path)
             return path
 
+        def check_guide(with_text):
+            page.get_by_role('button',name='Lesehilfe',exact=True).click()
+            guide = page.locator('.readingGuide')
+            expect(guide.get_by_text('Wer zählt mit?',exact=True)).to_be_visible()
+            expect(guide.get_by_text('Textantworten',exact=True)).to_have_count(int(with_text))
+            expect(guide).not_to_contain_text('Skalenwerte 4 und 5')
+            viewport = page.viewport_size
+            page.set_viewport_size({'width':375,'height':640})
+            assert page.locator('#drawer').evaluate('(d)=>d.scrollWidth<=d.clientWidth')
+            page.locator('#drawer').get_by_role('button',name='Schliessen').click()
+            page.set_viewport_size(viewport)
+
         page.goto(ft.as_uri())
+        check_guide(True)
         expect(page.get_by_role('heading',name='Ergebnisse im Überblick')).to_be_visible()
         data = json.loads(page.locator('#chart-data').text_content())['freitext']
         index,case = next((i,f) for i,f in enumerate(data['faelle']) if f.get('gedanken'))
@@ -113,6 +126,7 @@ def run(directory, headed=False, executable=None):
             page.wait_for_function('document.fullscreenElement === null')
 
         page.goto(quant.as_uri())
+        check_guide(False)
         expect(page.get_by_role('heading',name='Ergebnisse im Überblick')).to_be_visible()
         expect(page.get_by_text('Themenvergleich',exact=True)).to_have_count(0)
         page.get_by_role('button',name='Vertiefung',exact=True).click()

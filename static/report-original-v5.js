@@ -48,12 +48,43 @@ function render(){
 const inDeck=key=>S.deck.some(p=>p.keys.includes(key));
 function plus(key){let yes=inDeck(key);return B(yes?'✓ Ausgewählt':'+ Folie',"pick('"+key+"')",'add '+(yes?'chosen':''),'data-key="'+key+'"'+(key.includes('-')?' aria-pressed="'+yes+'" title="'+(yes?'Von Folie entfernen':'Auf Folie übernehmen')+'"':''))}
 function mark(){S.dirty=true;header()}
+function statementGroups(s){
+ const direct=new Set(s.main.filter(e=>e.kind==='Aussage').map(e=>e.index));
+ const assigned=new Set(s.thoughts.flatMap(t=>t.refs));
+ return {direct,assigned}
+}
+function readingGuide(){
+ const row=(term,text)=>'<div><dt>'+term+'</dt><dd>'+text+'</dd></div>';
+ const group=(title,items)=>items.length?'<h3>'+title+'</h3><dl>'+items.join('')+'</dl>':'';
+ const scales=C.data.filter(c=>c.h.some(r=>r.type==='scale'));
+ const participationNotes=[row('Leitung','Die Antworten der Leitung dieser Einheit zählen nicht mit.')];
+ if(C.data.length)participationNotes.push(row('Antwortzahl','Wer eine Frage überspringt oder sich enthält, zählt bei dieser Frage nicht mit.'));
+ const numbers=[];
+ if(scales.length)numbers.push(row('Ø','Durchschnitt aller gültigen Antworten auf der Skala von 1 bis 5.'));
+ if(C.groups.some(g=>g.mc.length))numbers.push(row('Mehrfachauswahl','Eine Person kann mehrere Optionen wählen. Zusammen können die Anteile deshalb über 100 % liegen.'));
+ if(scales.some(c=>c.h.length>1))numbers.push(row('Δ','Von 70 % auf 75 % sind es +5 Prozentpunkte. Wir berechnen die Differenz vor dem Runden.'));
+ if(scales.some(c=>c.o.length))numbers.push(row('OE','Eine Organisationseinheit, zum Beispiel eine Abteilung oder ein Team.'));
+ if(scales.some(c=>c.h.some(interval)||c.o.some(interval)))numbers.push(row('95%-Intervall','Je breiter das Intervall, desto unsicherer ist die geschätzte Zustimmung. Es zeigt nicht, wie sich fehlende Antworten auswirken.'));
+ const texts=[];
+ const anyEntry=test=>C.sections.some(s=>s.rows.some(test)||s.thoughts.some(test));
+ if(C.bottom&&C.sections.some(s=>s.thoughts.length)){
+  texts.push(row('Synthese','Eine Synthese fasst mehrere Einzelaussagen zusammen. Du erkennst sie an der blauen Linie.'));
+  if(C.sections.some(s=>s.thoughts.some(t=>t.people!=null)))texts.push(row('Personenzahl','Die Zahl gilt für die ganze Synthese, nicht für jeden Punkt. Addiere die Zahlen nicht. Eine Person kann in mehreren Synthesen vorkommen.'));
+ }
+ if(C.bottom&&C.sections.some(s=>{
+  const {direct,assigned}=statementGroups(s);
+  return s.rows.some((_,i)=>!direct.has(i)&&!assigned.has(i))
+ }))texts.push(row('Auswahl','Der Filter «Nur im Verzeichnis» zeigt Aussagen, die weder einzeln noch in einer Synthese in der Hauptansicht stehen.'));
+ if(anyEntry(r=>r.target))texts.push(row('Angesprochen','Diese Führungsebene ist in der Rückmeldung gemeint.'+(anyEntry(r=>r.origin)?' Die Herkunft zeigt, aus welcher Einheit die Rückmeldung kommt.':'')));
+ if(anyEntry(r=>/\bad hoc\b/i.test(r.origin)))texts.push(row('ad hoc','Zum Schutz der Anonymität fassen wir kleine Gruppen zusammen. Dafür braucht es insgesamt mindestens fünf Teilnehmende, aber keine fünf Kommentare.'));
+ return '<div class="readingGuide">'+group('Wer zählt mit?',participationNotes)+group('Zahlen und Vergleiche',numbers)+group('Textantworten',texts)+'</div>'
+}
 function drawer(k){
  const a=$('#drawer'),options={avg:'Mittelwert im Überblick',n:'Gültige Antworten im Überblick',...(hasHistory()?{hist:'Verlaufslinien im Überblick',delta:'Veränderung zur vorherigen Welle'}:{}),...(C.data.some(x=>x.o.length)?{oe:'OE-Vergleich in der Vertiefung'}:{}),ci:'95%-Intervall der Zustimmung in der Vertiefung',...(C.sections.length?{brief:'Vorhandene Zusammenfassungen im Überblick',meta:'Personenzahl und Herkunft bei Aussagen',group:'Vollständige Listen nach Unterthema gliedern'}:{})};
  a.innerHTML=`<div class="row split"><h2>${['Ansicht','Lesehilfe','Speichern'][k]}</h2>${B('Schliessen',"$('#drawer').close()",'link')}</div>`+[
  Object.entries(options).map(([id,n])=>`${id==='avg'?'<h3>Zahlen</h3>':id==='brief'?'<h3>Textantworten</h3>':''}<label><input type="checkbox" ${S[id]?'checked':''} onchange="config('${id}',this.checked)"> ${n}</label>`).join('')+'<p class="hint">Die Einstellungen gelten für diesen Bericht. Bei einem Zeitverlauf übernimmt die Folie den gewählten Ausschnitt und die Einstellung für die Intervalle. Beides kannst du auf der Folie separat anpassen.</p>',
- `<h3>Wer zählt mit?</h3><p>Die Leitung der ausgewerteten Einheit bleibt ausgeschlossen. n bezeichnet gültige Antworten je Frage. Enthaltungen zählen nicht dazu. Für ein Gruppenergebnis sind mindestens fünf gültige Antworten nötig.</p><h3>Wie lese ich die Zahlen?</h3><p>Die Zustimmung umfasst die Werte 4 und 5 der Skala von 1 bis 5. Ø ist der Mittelwert. Veränderungen in Prozentpunkten werden mit ungerundeten Werten berechnet.</p><p>Jeder Punkt der Verlaufslinie steht für eine Befragung. Ein gestricheltes Stück markiert einen geänderten Wortlaut. Im Überblick siehst du bis zu fünf Wellen. Die Vertiefung zeigt bis zu sechs auf einmal. Bei längeren Reihen kannst du zurückblättern. Die senkrechten Linien im Zeitverlauf und die Querlinien im OE-Vergleich zeigen auf Wunsch die 95%-Konfidenzintervalle. Das Intervall beschreibt die rechnerische Unsicherheit unter Stichprobenannahmen. Verzerrungen durch Nichtteilnahme sind darin nicht enthalten.</p><h3>Wie lese ich die Texte?</h3><p>Eine Einzelaussage stammt aus einer Antwort. Eine Person kann mehrere Einzelaussagen beitragen. Die blaue Linie kennzeichnet eine Synthese. Zähle die Personenzahlen nicht zusammen. Die Herkunft zeigt, woher eine Rückmeldung stammt.</p><p><b>Was bedeutet «ad hoc»?</b> Bei den Textantworten fassen wir kleine Gruppen zusammen, die einzeln zu wenige Teilnehmende haben. Sobald sie gemeinsam mindestens fünf Teilnehmende erreichen, können ihre Aussagen unter «ad hoc» erscheinen. Die einzelnen Gruppen bleiben anonym. Die Grenze bezieht sich auf die Teilnahme an der Befragung, nicht auf die Zahl der Kommentare.</p><p>«Angesprochen» bezeichnet die Führungsebene, auf die sie sich bezieht.</p><p>Auf den beiden untersten Organisationsebenen stehen alle zulässigen Einzelaussagen. Auf höheren Ebenen werden bei Bedarf wiederkehrende Gedanken zusammengefasst und die Hauptansicht auf zehn Elemente und 250 Wörter begrenzt. Alle zulässigen Einzelaussagen findest du im Verzeichnis. Eine Personenzahl zu einer Zusammenfassung bezeichnet die Personen hinter dem gesamten Absatz, nicht hinter jedem Teilgedanken. Fehlende Angaben erlauben keinen Rückschluss auf die Beteiligung.</p>`,
- `<h3>Weiterarbeiten</h3><p>Die Arbeitskopie enthält die Daten für ${h(C.unit)}, die Ansicht und alle bearbeiteten Folien. Öffne die neu gespeicherte Datei zum Fortsetzen. Änderungen werden nicht automatisch gespeichert.</p><div class="spaced">${B('Arbeitskopie speichern','work()','primary')}</div><h3>Präsentieren</h3><p>Die HTML-Präsentation enthält nur deine Folien samt eigenen Ergänzungen. Prüfe die Auswahl vor einer Weitergabe.</p><div class="spaced">${S.deck.length?B('Präsentation exportieren','publish()'):'Noch keine Folien ausgewählt.'}</div>`][k];a.showModal()
+ k===1?readingGuide():'',
+ `<h3>Weiterarbeiten</h3><p>Die Arbeitskopie enthält die Daten für ${h(C.unit)}, die Ansicht und alle bearbeiteten Folien. Öffne die neu gespeicherte Datei zum Fortsetzen. Änderungen werden nicht automatisch gespeichert.</p><div class="spaced">${B('Arbeitskopie speichern','work()','primary')}</div><h3>Präsentieren</h3><p>Die HTML-Präsentation enthält nur deine Folien samt eigenen Ergänzungen. Prüfe die Auswahl vor einer Weitergabe.</p><div class="spaced">${S.deck.length?B('Präsentation exportieren','publish()'):'Noch keine Folien ausgewählt.'}</div>`][k];a.showModal();if(k===1)a.scrollTop=0
 }
 function config(k,v){S[k]=v;if(k==='meta'&&!v){S.filter.min=0;S.filter.origin='';S.filter.sort='group'}S.dirty=true;render();drawer(0)}
 const f=(x,p=1)=>Number.isFinite(x)?x.toFixed(p).replace('.',','):'–',pct=x=>Number.isFinite(x)?f(x)+' %':'–',last=i=>C.data[i].h.slice(-1)[0],hasHistory=()=>C.data.some(x=>x.h.length>1);
@@ -104,8 +135,7 @@ function bottomResults(){
  C.sections.forEach((s,i)=>{
   if(m.question!==''&&+m.question!==i)return;
   const matches=j=>{let r=s.rows[j];return (!m.kinds.length||m.kinds.includes(stripKind(r.kind)))&&(!m.origin||r.origin.split(', ').includes(m.origin))&&terms.every(t=>simple(r.text).includes(t))};
-  const f=m.synthesis, direct=new Set(s.main.filter(e=>e.kind==='Aussage').map(e=>e.index));
-  const assigned=new Set(s.thoughts.flatMap(t=>t.refs));
+  const f=m.synthesis,{direct,assigned}=statementGroups(s);
   let content=s.thoughts.map((t,j)=>{
    const key=i+'-t'+j;
    if(f&&f!=='with'&&f!==key)return '';
