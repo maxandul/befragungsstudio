@@ -134,7 +134,9 @@ dialog:has(#participation-heading){width:min(780px,calc(100vw - 32px));max-width
 .readingGuide dl>div{display:grid;grid-template-columns:135px 1fr;gap:12px;padding:9px 0}
 .readingGuide dl>div+div{border-top:1px solid var(--l)}
 .readingGuide dt{font-weight:bold;color:var(--b)}
-.readingGuide dd{margin:0}
+.readingGuide dd,.readingGuide dd p{margin:0}
+.readingGuide dl>div:has(dd p){grid-template-columns:1fr;gap:5px}
+.readingGuide dd p+p{margin-top:9px}
 @media(max-width:480px){.readingGuide dl>div{grid-template-columns:1fr;gap:2px}}
 
 .entry .kind.summaryChip{background:#dceefa;color:#004976;padding:3px 10px;border-radius:16px;font-size:13px;font-weight:bold}

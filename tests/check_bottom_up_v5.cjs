@@ -38,6 +38,7 @@ assert(!guide.includes('Synthese')&&!guide.includes('[anonymisierte OE]')&&!guid
 assert(!guide.includes('Auswahl')&&!guide.includes('Angesprochen'));
 run("C.sections[0].rows[1].origin=originLabel('ad hoc');drawer(1)");
 assert(node('#drawer').innerHTML.includes('<dt>[anonymisierte OE]</dt>'));
+assert(node('#drawer').innerHTML.includes('Einheiten mit anonymisierter Herkunft zusammen mindestens fünf Teilnehmende'));
 assert(node('#drawer').innerHTML.includes('«[anonymisierte OE]» erscheinen (4 + 3 = 7)'));
 assert(run("slide(draft('0-1'),0)").includes('Herkunft: [anonymisierte OE]'));
 assert(run("bottomDirectory()").includes('[anonymisierte OE]'));

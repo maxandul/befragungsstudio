@@ -57,6 +57,7 @@ function statementGroups(s){
 }
 function readingGuide(){
  const row=(term,text)=>'<div><dt>'+term+'</dt><dd>'+text+'</dd></div>';
+ const paragraphs=(...parts)=>parts.map(part=>'<p>'+part+'</p>').join('');
  const group=(title,items)=>items.length?'<h3>'+title+'</h3><dl>'+items.join('')+'</dl>':'';
  const scales=C.data.filter(c=>c.h.some(r=>r.type==='scale'));
  const participationNotes=[row('Leitung','Die Antworten von Leitungspersonen zählen nicht zum Ergebnis der Einheit, die sie leiten. Das gilt auch für die unterstellten Einheiten.')];
@@ -68,7 +69,12 @@ function readingGuide(){
  if(C.groups.some(g=>g.mc.length))numbers.push(row('Mehrfachauswahl','Eine Person kann mehrere Optionen wählen. Zusammen können die Anteile deshalb über 100 % liegen.'));
  if(scales.some(c=>c.h.length>1))numbers.push(row('Δ','Von 70 % auf 75 % sind es +5 Prozentpunkte. Wir berechnen die Differenz vor dem Runden.'));
  if(scales.some(c=>c.o.length))numbers.push(row('OE','Eine Organisationseinheit, zum Beispiel eine Abteilung oder ein Team.'));
- if(scales.some(c=>c.h.some(interval)||c.o.some(interval)))numbers.push(row('95%-Intervall','Je breiter das Intervall, desto unsicherer ist die geschätzte Zustimmung. Es zeigt nicht, wie sich fehlende Antworten auswirken.'));
+ if(scales.some(c=>c.h.some(interval)||c.o.some(interval)))numbers.push(row('95%-Intervall',paragraphs(
+  'Die Zustimmung beruht auf den Antworten der Teilnehmenden. Das 95%-Intervall zeigt, wie genau sich daraus die Zustimmung aller eingeladenen Personen schätzen lässt. Je breiter das Intervall, desto unsicherer ist die Schätzung.',
+  'Bei kleinen Gruppen wird das Intervall schnell sehr breit. Insbesondere bei <strong>weniger als 30 gültigen Antworten (n)</strong> solltest du Unterschiede deshalb mit Vorsicht beurteilen.',
+  'Das Intervall hilft, Unterschiede zwischen Gruppen oder Veränderungen gegenüber dem Vorjahr einzuordnen. Ob Personen, die nicht teilgenommen haben, anders geantwortet hätten, lässt sich damit nicht feststellen.',
+  'Haben alle eingeladenen Personen die Frage beantwortet, entfällt die Schätzung.'
+ )));
  const texts=[];
  const anyEntry=test=>C.sections.some(s=>s.rows.some(test)||s.thoughts.some(test));
  if(C.bottom&&C.sections.some(s=>s.thoughts.some(t=>t.people!=null)))texts.push(row('Personenzahl','Die Zahl gilt für die ganze Zusammenfassung. Addiere die Zahlen nicht, da eine Person in mehreren Zusammenfassungen vorkommen kann.'));
@@ -77,9 +83,10 @@ function readingGuide(){
   return s.rows.some((_,i)=>!direct.has(i)&&!assigned.has(i))
  }))texts.push(row('Auswahl','Der Filter «Nur im Verzeichnis» zeigt Aussagen, die weder in einer Zusammenfassung im Überblick noch einzeln unter «Textantworten» stehen.'));
  if(anyEntry(r=>r.target))texts.push(row('Angesprochen','Diese Führungsebene ist in der Rückmeldung gemeint.'+(anyEntry(r=>r.origin)?' Die Herkunft zeigt, aus welcher Einheit die Rückmeldung kommt.':'')));
- if(anyEntry(r=>r.origin.split(', ').includes(anonymousOrigin)))texts.push(row(anonymousOrigin,
-  'Bei Organisationseinheiten mit weniger als fünf Teilnehmenden anonymisieren wir die Herkunft der Textantworten. Auf einer höheren Ebene können wir diese Antworten gemeinsam zeigen, wenn die Einheiten zusammen mindestens fünf Teilnehmende erreichen.'+
-  '<br><strong>Beispiel</strong><br>In drei Teams nehmen 6, 4 und 3 Personen teil. Team 1 erscheint separat. Die Antworten aus Team 2 und 3 können im Abteilungsbericht gemeinsam unter «'+anonymousOrigin+'» erscheinen (4 + 3 = 7).'));
+ if(anyEntry(r=>r.origin.split(', ').includes(anonymousOrigin)))texts.push(row(anonymousOrigin,paragraphs(
+  'Bei Organisationseinheiten mit weniger als fünf Teilnehmenden anonymisieren wir die Herkunft der Textantworten. Auf einer höheren Ebene können wir diese Antworten gemeinsam zeigen, wenn die Einheiten mit anonymisierter Herkunft zusammen mindestens fünf Teilnehmende erreichen.',
+  '<strong>Beispiel</strong><br>In drei Teams nehmen 6, 4 und 3 Personen teil. Team 1 erscheint separat. Die Textantworten aus Team 2 und 3 können im Abteilungsbericht gemeinsam unter «'+anonymousOrigin+'» erscheinen (4 + 3 = 7).'
+ )));
  return '<div class="readingGuide">'+group('Wer zählt mit?',participationNotes)+group('Zahlen und Vergleiche',numbers)+group('Textantworten',texts)+'</div>'
 }
 function drawer(k){
