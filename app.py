@@ -935,8 +935,12 @@ def create_app(instance=None):
             leadership_rate=next((r for r in child_rates if r['unit']=='Führungsteam'),None)
         parent=next((x for x in nodes if node and x['id']==node['parent']),None)
         comparisons=[]
-        candidates=([('parent','Übergeordnete OE: '+parent['unit'],parent['path'])] if parent else [])
         total_path=single_root['path'] if single_root else []
+        candidates=[]
+        if parent:
+            # A direct child of the office has only one distinct reference.
+            kind='total' if single_root and parent['id']==single_root['id'] else 'parent'
+            candidates.append((kind,parent['unit'],parent['path']))
         if node and node['path']!=total_path and not any(path==total_path for _,_,path in candidates):
             candidates.append(('total',(single_root['unit'] if single_root else 'Alle Organisationseinheiten'),total_path))
         for kind,label,path in candidates:

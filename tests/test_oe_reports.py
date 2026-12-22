@@ -522,8 +522,8 @@ class OrganisationReportTests(unittest.TestCase):
         response,_=self.payload('oe='+root['id'])
         self.assertNotIn('Bisherige Redaktion',response.text)
         _,area=self.payload('oe='+self.node('Bereich','A')['id'])
-        self.assertEqual([x['kind'] for x in area['cards'][0]['comparisons']],['parent'])
-        self.assertEqual(area['cards'][0]['comparisons'][0]['label'],'Übergeordnete OE: AFA')
+        self.assertEqual([x['kind'] for x in area['cards'][0]['comparisons']],['total'])
+        self.assertEqual(area['cards'][0]['comparisons'][0]['label'],'AFA')
         form=self.client.get('/p/1/results?focus_wave=2026').text
         self.assertNotIn('>Gesamtbefragung</option>',form)
         self.assertNotIn('>Kompakt</option>',form)
@@ -577,7 +577,7 @@ class OrganisationReportTests(unittest.TestCase):
         self.assertEqual(comparisons[1]['rows'][-1]['mean'],3.4)
         self.assertIn(b'OE-Vergleich in der Vertiefung',response.data)
         self.assertNotIn(b'id="show-parent"',response.data)
-        self.assertEqual(comparisons[0]['label'],'Übergeordnete OE: A')
+        self.assertEqual(comparisons[0]['label'],'A')
         self.assertEqual(comparisons[1]['label'],'AFA')
 
     @unittest.skipUnless(shutil.which('node'),'Optionaler Entwicklungstest benötigt Node.js')

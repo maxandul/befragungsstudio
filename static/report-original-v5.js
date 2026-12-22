@@ -9,7 +9,7 @@ function model(p){
   const missing=wave=>({wave,label:c.label,wording:c.wording,theme:c.theme,type:c.rows[0].type,n:null,mean:null,top2:null,counts:{}});
   const compatible=r=>!ref||r.type!=='scale'||['minimum','maximum','top_from'].every(k=>r[k]===ref[k]);
   const history=waves.map(w=>{const r=c.rows.find(r=>r.wave===w);return r&&compatible(r)?{...r,counts:r.counts||{}}:missing(w)});
-  const o=[...c.children,...c.comparisons.flatMap(x=>x.rows.filter(r=>r.wave===date).map(r=>({...r,unit:x.label})))].filter(r=>r.type==='scale'&&r.top2!=null&&compatible(r));
+  const o=[...c.children,...c.comparisons.flatMap(x=>x.rows.filter(r=>r.wave===date).map(r=>({...r,unit:x.label,reference:x.kind})))].filter(r=>r.type==='scale'&&r.top2!=null&&compatible(r));
   return {h:history,o};
  });
  const sections=(p.freitext?.faelle||[]).map(c=>({
@@ -25,7 +25,7 @@ function model(p){
 const h=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;');
 const B=(txt,code,c='',attr='')=>`<button type="button" class="${c}" onclick="${code}" ${attr}>${txt}</button>`;
 if(!String.prototype.replaceAll)String.prototype.replaceAll=function(a,b){return this.split(a).join(b)}
-const blank=c=>({page:'home',deck:[],filter:fresh(),localKinds:[],section:0,full:false,meta:true,group:true,dirty:false,back:'home',query:'',part:'',q:c.start,mode:'num',avg:true,n:true,hist:true,delta:true,oe:true,ci:false,windows:{},chartSlides:{},brief:true,ratings:true,scroll:0,editing:0});
+const blank=c=>({page:'home',deck:[],filter:fresh(),localKinds:[],section:0,full:false,meta:true,group:true,dirty:false,back:'home',query:'',part:'',q:c.start,mode:'num',avg:true,n:true,hist:true,delta:true,oe:true,parent:false,total:false,ci:false,windows:{},chartSlides:{},brief:true,ratings:true,scroll:0,editing:0});
 const states=all.map(blank);if(source.saved)states[0]=source.saved;
 let current=0,S=states[0],C=all[0],pos=0,timer;
 const isExample=(s,r)=>s.mode==='sample'||s.mode==='all'&&!!r.example;
@@ -101,10 +101,25 @@ function readingGuide(){
  )));
  return '<div class="readingGuide">'+group('Wer zählt mit?',participationNotes)+group('Zahlen und Vergleiche',numbers)+group('Textantworten',texts)+'</div>'
 }
+function visibleUnits(i,slide=false){
+ const prefs=slide?S.chartSlides['o'+i]:null;
+ return C.data[i].o.filter(r=>{
+  const key=r.reference||'oe';
+  return prefs?.[key]??S[key]
+ })
+}
+function unitOptions(){
+ const units=C.data.flatMap(c=>c.o),options={};
+ if(units.some(r=>!r.reference))options.oe='Unterstellte Einheiten und Gruppen';
+ if(units.some(r=>r.reference==='parent'))options.parent='Übergeordnete OE';
+ const total=units.find(r=>r.reference==='total');
+ if(total)options.total=total.unit==='Alle Organisationseinheiten'?total.unit:'Amt';
+ return options
+}
 function drawer(k){
- const a=$('#drawer'),options={avg:'Mittelwert im Überblick',n:'Gültige Antworten im Überblick',...(hasHistory()?{hist:'Verlaufslinien im Überblick',delta:'Veränderung zur vorherigen Welle'}:{}),...(C.data.some(x=>x.o.length)?{oe:'OE-Vergleich in der Vertiefung'}:{}),ci:'95%-Intervall der Zustimmung in der Vertiefung',...(C.sections.length?{brief:'Vorhandene Zusammenfassungen im Überblick',meta:'Personenzahl und Herkunft bei Aussagen',...(hasRatings()?{ratings:'Bewertungen in Bericht und Folien'}:{}),group:'Vollständige Listen nach Unterthema gliedern'}:{})};
+ const a=$('#drawer'),units=unitOptions(),options={avg:'Mittelwert im Überblick',n:'Gültige Antworten im Überblick',...(hasHistory()?{hist:'Verlaufslinien im Überblick',delta:'Veränderung zur vorherigen Welle'}:{}),ci:'95%-Intervall der Zustimmung in der Vertiefung',...units,...(C.sections.length?{brief:'Vorhandene Zusammenfassungen im Überblick',meta:'Personenzahl und Herkunft bei Aussagen',...(hasRatings()?{ratings:'Bewertungen in Bericht und Folien'}:{}),...(!C.bottom&&C.sections.some(s=>s.rows.some(r=>r.group))?{group:'Vollständige Listen nach Unterthema gliedern'}:{})}:{})};
  a.innerHTML=`<div class="row split"><h2>${['Ansicht','Lesehilfe','Speichern'][k]}</h2>${B('Schliessen',"$('#drawer').close()",'link')}</div>`+[
- Object.entries(options).map(([id,n])=>`${id==='avg'?'<h3>Zahlen</h3>':id==='brief'?'<h3>Textantworten</h3>':''}<label><input type="checkbox" ${S[id]?'checked':''} onchange="config('${id}',this.checked)"> ${n}</label>`).join('')+'<p class="hint">Die Einstellungen gelten für diesen Bericht. Bei einem Zeitverlauf übernimmt die Folie den gewählten Ausschnitt und die Einstellung für die Intervalle. Beides kannst du auf der Folie separat anpassen.</p>',
+ Object.entries(options).map(([id,n])=>`${id==='avg'?'<h3>Zahlen</h3>':id==='brief'?'<h3>Textantworten</h3>':id===Object.keys(units)[0]?'<h3>OE-Vergleich in der Vertiefung</h3>':''}<label><input type="checkbox" ${S[id]?'checked':''} onchange="config('${id}',this.checked)"> ${n}</label>`).join('')+'<p class="hint">Folien übernehmen die beim Hinzufügen sichtbaren Vergleichswerte. Den Zeitabschnitt und die 95%-Intervalle kannst du auf der Folie separat anpassen.</p>',
  k===1?readingGuide():'',
  `<h3>Weiterarbeiten</h3><p>Die Arbeitskopie enthält die Daten für ${h(C.unit)}, die Ansicht und alle bearbeiteten Folien. Öffne die neu gespeicherte Datei zum Fortsetzen. Änderungen werden nicht automatisch gespeichert.</p><div class="spaced">${B('Arbeitskopie speichern','work()','primary')}</div><h3>Präsentieren</h3><p>Die HTML-Präsentation enthält nur deine Folien samt eigenen Ergänzungen. Prüfe die Auswahl vor einer Weitergabe.</p><div class="spaced">${S.deck.length?B('Präsentation exportieren','publish()'):'Noch keine Folien ausgewählt.'}</div>`][k];a.showModal();if(k===1)a.scrollTop=0
 }
@@ -289,14 +304,14 @@ function chartRows(i,onSlide=false){
 }
 function captureChart(key){
  if(/^h\d+$/.test(key))S.chartSlides[+key.slice(1)]=viewPrefs(+key.slice(1));
- if(/^o\d+$/.test(key))S.chartSlides[key]={ci:S.ci}
+ if(/^o\d+$/.test(key))S.chartSlides[key]={ci:S.ci,oe:S.oe,parent:S.parent,total:S.total}
 }
 function oeIntervals(i){return S.chartSlides['o'+i]?.ci??S.ci}
 function slideControls(key){
  const i=+key.slice(1);
  if(key[0]==='h')return chartControls(i,true);
- if(![last(i),...C.data[i].o].some(r=>interval(r)||complete(r)))return '';
- return `<label class="ciToggle"><input type="checkbox" ${oeIntervals(i)?'checked':''} onchange="S.chartSlides['o${i}']={ci:this.checked};mark();refreshDraft()">95%-Intervalle im OE-Vergleich auf der Folie</label>`
+ if(![last(i),...visibleUnits(i,true)].some(r=>interval(r)||complete(r)))return '';
+ return `<label class="ciToggle"><input type="checkbox" ${oeIntervals(i)?'checked':''} onchange="S.chartSlides['o${i}']={...S.chartSlides['o${i}'],ci:this.checked};mark();refreshDraft()">95%-Intervalle im OE-Vergleich auf der Folie</label>`
 }
 function refreshDraft(){$('#draftview').innerHTML=slideHTML();scaleFrames()}
 function chartChange(i,slide,key,value){
@@ -370,7 +385,7 @@ function compareMeter(r,show){
  return `<div class="meter withCI" title="${info}"><div class="track"><i style="width:${r.top2}%"></i><span class="range" style="left:${limits[0]}%;width:${limits[1]-limits[0]}%"></span></div><b>${pct(r.top2)}</b><small class="ciExact">${info.replace('95%-Konfidenzintervall ','')}</small></div>`
 }
 function comparison(i,history,slide=false){
- const data=history?chartRows(i):[last(i),...C.data[i].o],ci=slide?oeIntervals(i):history?viewPrefs(i,false).ci:S.ci;
+ const data=history?chartRows(i):[last(i),...visibleUnits(i,slide)],ci=slide?oeIntervals(i):history?viewPrefs(i,false).ci:S.ci;
  const hints=[];
  if(!history&&ci&&data.some(interval))hints.push('Die Querlinien in den Balken zeigen die 95%-Konfidenzintervalle.');
  if(!history&&ci&&data.some(complete))hints.push(censusNote);
@@ -428,7 +443,7 @@ function numbers(){
   :B(h(C.sections[k].title)+' ›','openItem('+k+')','link')).join('')}</div>`:''}
  ${mcq?mc(i)+(c.h.length>1?'<p class="note">Die Optionen unterscheiden sich je Welle. Die Ergebnisse stehen deshalb getrennt.</p>'+c.h.slice(0,-1).filter(x=>x.n).reverse().map(x=>block(h(x.wave),null,multiTable(x))).join(''):''):
  (c.h.length>1?historyPanel(i):'')+
- (S.oe&&c.o.length?block('OE-Vergleich · '+h(r.wave),'o'+i,comparison(i,false)+'<p class="hint">Nur Gruppen mit mindestens fünf gültigen Antworten.</p>'):'')}
+ (visibleUnits(i).length?block('OE-Vergleich · '+h(r.wave),'o'+i,comparison(i,false)+'<p class="hint">Nur Gruppen mit mindestens fünf gültigen Antworten.</p>'):'')}
  ${C.bottom&&j?j.map(nestedText).join(''):''}`
 }
 function textHome(){

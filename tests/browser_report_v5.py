@@ -73,6 +73,9 @@ def run(directory, headed=False, executable=None):
 
         page.goto(ft.as_uri())
         check_guide(True)
+        page.get_by_role('button',name='Ansicht',exact=True).click()
+        expect(page.locator('#drawer')).not_to_contain_text('Unterthema')
+        page.locator('#drawer').get_by_role('button',name='Schliessen').click()
         expect(page.get_by_role('heading',name='Ergebnisse im Überblick')).to_be_visible()
         data = json.loads(page.locator('#chart-data').text_content())['freitext']
         index,case = next((i,f) for i,f in enumerate(data['faelle']) if f.get('gedanken'))
@@ -141,10 +144,49 @@ def run(directory, headed=False, executable=None):
         expect(page.locator('#drawer').get_by_role('button',name='Arbeitskopie speichern')).to_be_visible()
         expect(page.locator('#drawer').get_by_text('PNG',exact=False)).to_have_count(0)
         page.locator('#drawer').get_by_role('button',name='Schliessen').click()
+        check_comparisons(page)
+        page.goto(quant.as_uri())
         check_slide_layout(page, save, directory)
         assert not errors, errors
         browser.close()
     print('Browserprüfung: Offline-Bericht, Freitextfilter, Arbeitskopie, Folien und Navigation erfolgreich.')
+
+
+def check_comparisons(page):
+    from playwright.sync_api import expect
+    page.evaluate("""()=>{
+      const r=last(0);
+      C.data[0].o.push({...r,unit:'Direkt unterstellte Mitarbeitende',group_kind:'direct'},
+        {...r,unit:'Bereich Test',reference:'parent'},{...r,unit:'Testamt',reference:'total'});
+      number(0);drawer(0)
+    }""")
+    drawer=page.locator('#drawer')
+    def option(label):
+        return drawer.get_by_label(label, exact=True)
+    parent=option('Übergeordnete OE')
+    office=option('Amt')
+    children=option('Unterstellte Einheiten und Gruppen')
+    expect(parent).not_to_be_checked()
+    expect(office).not_to_be_checked()
+    expect(children).to_be_checked()
+    table=page.locator('section:has([data-key="o0"]) table')
+    expect(table).to_contain_text('Direkt unterstellte Mitarbeitende')
+    expect(table).not_to_contain_text('Bereich Test')
+    expect(table).not_to_contain_text('Testamt')
+    parent.check()
+    expect(table).to_contain_text('Bereich Test')
+    expect(table).not_to_contain_text('Übergeordnete OE')
+    expect(table).not_to_contain_text('Testamt')
+    office.check()
+    expect(table).to_contain_text('Testamt')
+    parent.uncheck()
+    children.uncheck()
+    expect(table).not_to_contain_text('Bereich Test')
+    expect(table).to_contain_text('Testamt')
+    expect(table).not_to_contain_text('Direkt unterstellte Mitarbeitende')
+    office.uncheck()
+    expect(table).to_have_count(0)
+    page.evaluate('S.dirty=false')
 
 
 def check_slide_layout(page, save, directory):
