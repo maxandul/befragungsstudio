@@ -11,7 +11,8 @@
 {% if not stale %}
 <form class="panel" method="post" action="?page={{page}}">
 <input type="hidden" name="csrf" value="{{session.csrf}}"><input type="hidden" name="revision" value="{{revision}}">
-<h3>Gesamtauftrag als ZIP</h3><p>Im ZIP: ANLEITUNG.md, FACHKONZEPT.md, SPRACHREGELN.md und das eigenständig lauffähige Prüfprogramm.</p>
+<h3>Gesamtauftrag als ZIP</h3><p>Öffne das ZIP in einem KI-Chat mit Python und Dateiverarbeitung. Die Datei <strong>START.md</strong> erklärt den Einstieg.</p>
+<p>Bei einer Pause gibt die KI einen Zwischenstand und eine Empfehlung aus. Im selben Chat genügt «Weiter», solange die Dateien verfügbar sind. Lade für einen neuen Chat das letzte <strong>Zwischenstand.zip</strong> hoch. Importiere hier nur das geprüfte <strong>Ergebnis.zip</strong>.</p>
 {% if not frozen %}
 <p>Exporttexte vor Weitergabe auf direkte und indirekte Personenbezüge prüfen. Beim Download wird der Auftrag festgeschrieben.</p>
 <details><summary>Exporttexte prüfen · Seite {{page}} von {{pages}}</summary>

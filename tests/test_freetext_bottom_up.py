@@ -110,6 +110,81 @@ class BottomUpTests(unittest.TestCase):
 
 
 class ExchangeTests(unittest.TestCase):
+    def test_progress_and_portable_checkpoint(self):
+        from io import BytesIO
+        from pathlib import Path
+        from zipfile import ZipFile
+        import json, os, subprocess, sys, tempfile
+        import freetext_bu_exchange as exchange
+        from freetext_bottom_up import encode
+        bundle = dict(tree={'o':dict(parent='', label='Amt', reportable=True, virtual=False)},
+                      reports={'o':dict(label='Amt')}, bottom_up_scope_hash='scope',
+                      sources=[dict(key=['W', str(i), 'q'], canonical='q', parent='', text='Gut.',
+                                    wording='Wie geht es?', allowed={'o':''}) for i in range(27)])
+        snapshot = exchange.prepare(bundle)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)/'start'
+            with ZipFile(BytesIO(exchange.export(snapshot))) as archive:
+                self.assertIn('Neuer Gesamtauftrag', archive.read('START.md').decode())
+                archive.extractall(root)
+
+            def cli(*args, ok=True):
+                result = subprocess.run([sys.executable, str(root/'pruefen.py'), *args],
+                                        capture_output=True, encoding='utf-8',
+                                        env=dict(os.environ, PYTHONUTF8='1'))
+                self.assertEqual(result.returncode == 0, ok, result.stderr)
+                return result.stdout
+
+            def status():
+                return json.loads(cli('status', '--kurz'))
+
+            self.assertEqual(status()['pakete']['gesamt'], 2)
+            data = json.loads((root/'analyse.json').read_bytes())
+            keys = [k for f in sorted((root/'pakete').glob('*.json'))
+                    for k in json.loads(f.read_bytes())['antworten']]
+            for i, ref in enumerate(keys[:-1]):
+                data['aussagen']['A'+str(i)] = dict(quelle=ref, text='Gut.', art='Rückmeldung',
+                                                       fuehrung='', pruefung='', grund='')
+            (root/'analyse.json').write_bytes(encode(data))
+            expected = status()
+            self.assertEqual(expected['pakete'], dict(gesamt=2, vollstaendig=1, teilweise=1,
+                                                       erstes_offenes='Teil_002.json'))
+            self.assertEqual(expected['quellen'], dict(erfasst=26, gesamt=27))
+            self.assertNotIn('offene_quellen', expected)
+            self.assertEqual(json.loads(cli('status'))['offene_quellen'], [keys[-1]])
+            (root/'arbeit').mkdir()
+            (root/'arbeit'/'notiz.json').write_text('{"paket":2}')
+            cli('zwischenstand','--weiter','Letzte Quelle prüfen','--chat','neu',ok=False)
+            result = json.loads(cli('zwischenstand','--weiter','Letzte Quelle prüfen',
+                                    '--chat','neu','--grund','Auf Wunsch'))
+            self.assertEqual(result['empfehlung'], 'In einem neuen Chat fortsetzen.')
+            with ZipFile(root/'Zwischenstand.zip') as archive:
+                self.assertIn('Zwischenstand fortsetzen', archive.read('START.md').decode())
+                self.assertEqual(json.loads(archive.read('fortschritt.json')), result)
+                self.assertIn('Letzte Quelle prüfen', archive.read('WEITER.txt').decode())
+                root = Path(tmp)/'weiter'
+                archive.extractall(root)
+            self.assertEqual(json.loads((root/'arbeit'/'notiz.json').read_bytes()), {'paket':2})
+            self.assertEqual(status(), expected)
+            data['ausgelassen'][keys[-1]] = 'Kein Zusatz'
+            (root/'analyse.json').write_bytes(encode(data))
+            self.assertEqual(status()['pakete']['vollstaendig'], 2)
+            cli('einfrieren')
+            self.assertEqual(status()['initiale_faelle']['offen'], 1)
+            frozen = json.loads((root/'analyse.json').read_bytes())
+            with ZipFile(BytesIO(exchange.export(snapshot, frozen))) as repeated:
+                self.assertIn('Nur Synthese wiederholen', repeated.read('START.md').decode())
+                self.assertEqual(json.loads(repeated.read('analyse.json'))['aussagen'], data['aussagen'])
+            cli('zwischenstand','--weiter','Fall prüfen')
+            with ZipFile(root/'Zwischenstand.zip') as archive:
+                self.assertIn('Im selben Chat fortsetzen.', archive.read('WEITER.txt').decode())
+            saved = (root/'Zwischenstand.zip').read_bytes()
+            (root/'schema.json').unlink()
+            cli('zwischenstand','--weiter','Fall prüfen',ok=False)
+            self.assertEqual((root/'Zwischenstand.zip').read_bytes(), saved)
+            (root/'pakete'/'Teil_002.json').unlink()
+            cli('status',ok=False)
+
     def test_offline_roundtrip_and_import(self):
         from io import BytesIO
         from pathlib import Path
@@ -160,6 +235,10 @@ class ExchangeTests(unittest.TestCase):
             data['qualitaet']=dict(quellen=True,sprache=True,schutz=True,synthese=True)
             (root/'analyse.json').write_bytes(encode(data))
             cli('kontrollieren'); cli('abschliessen')
+            from freetext_bottom_up import progress
+            report = progress(root, Graph(manifest, data))
+            self.assertEqual(report['technische_pruefung'], 'bestanden')
+            self.assertEqual(report['schlussabgleich'], dict(gesamt=0, dokumentiert=0))
             result=(root/'Ergebnis.zip').read_bytes()
             cli('synthese-neu')
             reset=read_json((root/'analyse.json').read_bytes())
@@ -275,6 +354,25 @@ class ReviewRouteTests(unittest.TestCase):
 
 
 class ReconciliationTests(unittest.TestCase):
+    def test_partial_reconciliation_progress(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from freetext_bottom_up import encode, progress
+        m,d = fixture(12)
+        initial(m,d)
+        d['initial']['office/q'] = d['initial']['office/q'][:10]
+        graph = Graph(m,d)
+        first, second = graph.initial().items()
+        d['abgleich'][first[0]] = dict(faelle=first[1],notiz='Einzelhinweis')
+        d['abgleich'][second[0]] = dict(faelle=[],notiz='Offen')
+        with TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            (folder/'pakete').mkdir()
+            (folder/'pakete/Teil_001.json').write_bytes(encode(dict(frage='q',antworten=m['quellen'])))
+            report = progress(folder,graph)
+            self.assertEqual(report['schlussabgleich'],dict(gesamt=2,dokumentiert=1))
+            self.assertEqual(report['technische_pruefung'],'ausstehend')
+
     def test_restoration_revision_and_deepest_common_scope(self):
         m,d=fixture(12,5)
         initial(m,d)

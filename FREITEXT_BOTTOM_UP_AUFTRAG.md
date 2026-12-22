@@ -9,6 +9,31 @@ externe Dienste. beispiel.json dient nur zur Orientierung. Übernimm keine
 Beispieltexte oder Kennungen. Bei eingefrorener Codierung direkt mit dem
 noch offenen Syntheseschritt fortfahren.
 
+## Selbstständig in mehreren Paketen arbeiten
+
+Beginne mit START.md und `python pruefen.py status --kurz`. Arbeite selbstständig
+bis zum geprüften Ergebnis. Die Pakete sind interne Arbeitseinheiten. Gehe ohne
+Bestätigungsfrage zum nächsten Paket und zum nächsten Arbeitsschritt über.
+Ein Zwischenbericht im Chat ist kein Grund, die Arbeit zu unterbrechen.
+
+- Strebe bei der Codierung 5–10 Pakete je Runde an, bei kurzen Antworten gerne
+  mehr. Im Schlussabgleich gilt dieselbe Orientierung. Sie ist weder Mindestmenge
+  noch Stoppregel. Berücksichtige Schwierigkeit und tatsächliche Arbeitsmöglichkeiten.
+  Qualität, Schutz und vollständige Gegenprüfung gehen vor.
+- Sichere nach jedem Paket intern in analyse.json. Schliesse eine Quelle mit allen
+  Gedanken ab, bevor du sie als erfasst speicherst. Bei einer Unterbrechung mitten
+  in einer Quelle sichere Entwürfe separat in arbeit/*.json. Der Status zählt eine
+  Quelle schon ab der ersten Aussage oder begründeten Auslassung als erfasst.
+  Prüfe den Stand und arbeite direkt weiter. Gib nicht für jedes Paket ein ZIP aus.
+- Bearbeite bei der Synthese möglichst alle bereiten Fälle und danach die nächsten
+  Stufen. Sichere jeden fertigen Fall. Führe den Schlussabgleich paketübergreifend
+  fort. Sichere Musterliste und Bearbeitungsposition in arbeit/*.json, solange
+  die zugehörigen Entscheidungen in analyse.json noch offen sind.
+- `python pruefen.py status --kurz` liefert den Fortschritt je Phase. Nutze
+  `python pruefen.py status` für die offenen Quellen-IDs und bereiten Fälle.
+  Erfasst bedeutet noch nicht inhaltlich geprüft. Ein Gesamtprozentsatz oder
+  eine Restzeit lässt sich aus den Paketen nicht ableiten.
+
 ## A – Codierung
 Lies die Pakete nacheinander. Eine Quelle ist durch ihre ID, Fragekontext und Text
 definiert. Jede unabhängige Aussage erhält eine stabile, eindeutige ID (z.B. A0001)
@@ -97,8 +122,32 @@ sprache, schutz, synthese in qualitaet auf true setzen.
 `python pruefen.py kontrollieren` und `python pruefen.py abschliessen`.
 Nur bei Erfolg Ergebnis.zip liefern, niemals einen Zwischenstand importieren.
 
-Bei Chatwechsel: `python pruefen.py zwischenstand --weiter "Konkrete nächste Aktion"`.
-Notizen und Arbeitsstände als JSON in arbeit/ ablegen. WEITER.txt lesen und
-gemäss gespeichertem Stand fortsetzen; bereits abgeschlossene Schritte nicht
-wiederholen. `python pruefen.py synthese-neu` setzt ausschliesslich die Synthese
-und den Schlussabgleich zurück; die eingefrorene Codierung bleibt erhalten.
+## Pause und Fortsetzung
+
+Nur bei einer notwendigen Pause oder auf ausdrücklichen Wunsch einen Zwischenstand
+ausgeben. Speichere analyse.json und alle benötigten Notizen als JSON direkt in
+arbeit/. Erzeuge die Übergabe je nach Situation mit einem der folgenden Befehle.
+Ersetze die Beispiele durch den tatsächlichen nächsten Schritt und ggf. Grund.
+
+- Normalfall **Im selben Chat fortsetzen.** `python pruefen.py zwischenstand --chat gleich --weiter "Teil_008 ab der ersten offenen Quelle bearbeiten"`
+- **In einem neuen Chat fortsetzen.** Nur bei einem konkreten Grund oder auf Wunsch.
+  `python pruefen.py zwischenstand --chat neu --grund "Chatwechsel ausdrücklich gewünscht" --weiter "Mit faelle die nächsten Fälle erzeugen"`
+
+Keine Empfehlung zum Wechsel allein wegen Laufzeit oder Paketanzahl. Erfinde
+keine technischen Grenzen. Nenne in der Antwort knapp Phase, erledigte und
+offene Arbeit anhand der Programmausgabe, die eindeutige Empfehlung, bei
+Wechsel den Grund und den nächsten Schritt. Verlinke Zwischenstand.zip.
+Erkläre, ob «Weiter» im selben Chat genügt oder das ZIP im neuen Chat
+hochgeladen werden soll. Keine Antworttexte oder internen IDs im Chat.
+
+Bei «Weiter» nutze den aktuellen Arbeitsordner, sofern er noch verfügbar ist.
+Andernfalls verwende das letzte Zwischenstand.zip. Entpacke es in einen leeren
+Ordner. Lies START.md, WEITER.txt und die Notizen und prüfe mit status --kurz,
+dass der Stand passt. Eine frühere Empfehlung gilt nur für die letzte Pause.
+Verwende keine älteren Zwischenstände über einem neueren Stand. Setze ohne
+Wiederholung fertiger Arbeit fort. Erzeuge abgeleitete Dateien mit faelle
+oder abgleich bei Bedarf neu. Bei fehlenden Dateien fordere das letzte ZIP an.
+
+`python pruefen.py synthese-neu` setzt die Synthese und den Schlussabgleich
+zurück. Die eingefrorene Codierung bleibt erhalten. Verwende den Befehl
+nur für einen gewollten Neustart, niemals zur normalen Fortsetzung.

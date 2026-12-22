@@ -62,6 +62,7 @@ def export(snapshot, coding=None):
                           ('freetext_bu_schema.json','schema.json'),
                           ('freetext_bu_example.json','beispiel.json')]:
             archive.write(folder/path,name)
+        archive.writestr('START.md',rules.start_text('neu' if coding is None else 'synthese'))
         archive.writestr('auftrag.json',rules.encode(manifest))
         archive.writestr('analyse.json',rules.encode(data))
         grouped = defaultdict(list)
