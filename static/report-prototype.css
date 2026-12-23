@@ -190,3 +190,14 @@ dialog:has(#participation-heading){width:min(780px,calc(100vw - 32px));max-width
 .nestedText{scroll-margin-top:90px}
 @media(max-width:1100px){header nav.wide{flex-wrap:wrap;row-gap:3px}header nav .brand{width:100%}}
 @media(max-width:600px){header nav.wide{column-gap:8px}header nav.wide .nav{font-size:13px;padding-inline:0;margin-left:0}header nav.wide .grow{flex-basis:100%;height:0}}
+
+/* Comparison values stay outside the plot, including on presentation slides. */
+.refLegend{display:flex;flex-wrap:wrap;font-size:.93em;font-weight:700;margin:.4em 0}
+.refLegend span{margin-right:1.2em;overflow-wrap:anywhere}
+.withheld{color:#516c80;font-size:.9em;font-weight:400}
+.refPlot{position:relative}
+.referenceLine{position:absolute;pointer-events:none;width:2px;transform:translateX(-50%);box-shadow:0 0 0 .5px white;print-color-adjust:exact}
+.refPlot .meter b{width:5em;flex:none;white-space:nowrap}
+.refPlot .sheet{overflow:visible}
+@media(max-width:680px){body:not(.show) main section .refPlot .meter b{width:auto}.refPlot .sheet{overflow:auto}.slide .refPlot .sheet{overflow:visible}}
+.chartctrl:empty{display:none}

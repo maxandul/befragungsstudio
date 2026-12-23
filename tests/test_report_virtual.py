@@ -75,16 +75,14 @@ class VirtualReportTests(TestCase):
 
 
 class ParticipationProtectionTests(TestCase):
-    def test_single_small_residual_needs_complementary_suppression(self):
+    def test_small_group_keeps_invitations_and_does_not_hide_siblings(self):
         parent=[dict(wave='W',n=13,total=18,rate=100*13/18)]
         children=[dict(unit='A',n=7,total=8,rate=87.5),
                   dict(unit='B',n=5,total=7,rate=500/7),
                   dict(unit='Direct',n=None,total=3,rate=None)]
-        rates,rows,hidden=protect_participation(parent,children,'W',5)
-        self.assertEqual(hidden,{'B'})
-        self.assertTrue(rows[1]['complementary'])
-        self.assertIsNone(rows[1]['n'])
-        self.assertIsNone(rows[1]['total'])
-        self.assertIsNone(rows[1]['rate'])
-        self.assertIsNone(rows[2]['total'])
+        rates,rows=protect_participation(parent,children,5)
+        self.assertEqual(rows[:2],children[:2])
+        self.assertEqual(rows[2]['total'],3)
+        self.assertIsNone(rows[2]['n'])
+        self.assertIsNone(rows[2]['rate'])
         self.assertEqual(rates[0]['n'],13)

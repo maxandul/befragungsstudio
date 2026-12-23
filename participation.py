@@ -18,9 +18,6 @@ def protect_participation(rates, children, minimum):
         if row.get('n') is not None and row['n'] < minimum:
             row['n']=None
             row['small']=True
-        if row.get('total') is not None and 0 < row['total'] < minimum:
-            row['total']=None
-            row['small_total']=True
         if row.get('n') is None or row.get('total') is None:
             if row.get('rate_mode')!='published' or row.get('n') is None:
                 row['rate']=None

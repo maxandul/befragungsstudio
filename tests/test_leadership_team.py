@@ -69,7 +69,7 @@ class LeadershipTeamTests(unittest.TestCase):
         self.assertEqual(card['rows'][-1]['mean'],(3*5+3*1+9*2+1)/16)
         self.assertNotIn('Führungsteam',[r['unit'] for r in self.card(payload,'other')['children']])
         self.assertIn(['Führungsteam', '3', 'Leitungsanteil der Grundmenge fehlt', '–'], participation_rows(html))
-        self.assertIn('Die Leitung der ausgewerteten Einheit bleibt ausgeschlossen.',html)
+        self.assertIn('Die Antworten von Leitungspersonen zählen nicht zum Ergebnis der Einheit, die sie leiten.',html)
         hidden_html,hidden=self.report(include_children=0)
         self.assertEqual(self.card(hidden)['children'],[])
         self.assertEqual(report_participation(html),report_participation(hidden_html))
@@ -126,7 +126,7 @@ class LeadershipTeamTests(unittest.TestCase):
         self.assertTrue(all(not card['children'] for card in payload['cards']))
         self.assertNotIn('<summary>Führungsteam <span',hidden)
         small,_=self.report(include_children=0,min_n=4,download=1)
-        self.assertIn(['Führungsteam', 'Unter 4', 'Nicht ausgewiesen', 'Nicht ausgewiesen'], participation(small))
+        self.assertIn(['Führungsteam', 'Unter 4', '3', 'Nicht ausgewiesen'], participation(small))
         self.assertNotEqual(next(r for r in participation(small) if r[0]=='Führungsteam')[3],'100.0 %')
 
     def test_missing_or_ambiguous_basis_never_uses_partial_sum_or_published_rate(self):

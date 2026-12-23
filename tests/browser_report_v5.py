@@ -162,6 +162,9 @@ def check_comparisons(page):
       const r=last(0);
       C.data[0].o.push({...r,unit:'Direkt unterstellte Mitarbeitende',group_kind:'direct'},
         {...r,unit:'Bereich Test',reference:'parent'},{...r,unit:'Testamt',reference:'total'});
+      C.data[0].references=C.data[0].o.filter(x=>x.reference).map(x=>({
+        label:x.unit,kind:x.reference,rows:C.data[0].h
+      }));
       number(0);drawer(0)
     }""")
     drawer=page.locator('#drawer')
@@ -173,7 +176,7 @@ def check_comparisons(page):
     expect(parent).not_to_be_checked()
     expect(office).not_to_be_checked()
     expect(children).to_be_checked()
-    table=page.locator('section:has([data-key="o0"]) table')
+    table=page.locator('section:has([data-key="o0"])')
     expect(table).to_contain_text('Direkt unterstellte Mitarbeitende')
     expect(table).not_to_contain_text('Bereich Test')
     expect(table).not_to_contain_text('Testamt')
@@ -182,6 +185,20 @@ def check_comparisons(page):
     expect(table).not_to_contain_text('Übergeordnete OE')
     expect(table).not_to_contain_text('Testamt')
     office.check()
+    expect(table.locator('.referenceLine')).to_have_count(2)
+    expect(table.locator('tbody')).not_to_contain_text('Testamt')
+    expect(page.locator('main .chartctrl input')).to_have_count(0)
+    page.wait_for_function("""() => {
+      const lines=[...document.querySelectorAll('.referenceLine')];
+      const body=document.querySelector('.refPlot tbody').getBoundingClientRect();
+      return lines.every(l=>Math.abs(l.getBoundingClientRect().height-body.height)<1)
+        && lines[0].offsetLeft!==lines[1].offsetLeft
+    }""")
+    assert page.evaluate("""()=>{
+      const labels=[...document.querySelectorAll('.trend text')].map(t=>t.getBoundingClientRect());
+      return labels.length>0 && labels.every((a,i)=>labels.slice(i+1).every(b=>
+        a.bottom<=b.top || b.bottom<=a.top || a.right<=b.left || b.right<=a.left));
+    }""")
     expect(table).to_contain_text('Testamt')
     parent.uncheck()
     children.uncheck()

@@ -10,8 +10,15 @@ weiterhin für Berechnungsregeln und Datenhaltung.
 
 - **Rücklauf nach Einheit:** Die Tabelle zeigt direkt nachgelagerte Einheiten,
   Führungsteam und gegebenenfalls virtuelle direkt unterstellte Mitarbeitende
-  getrennt. «Unter 5» und «Nicht ausgewiesen» schützen kleine Teilnahmen;
-  «–» bezeichnet fehlende Angaben.
+  getrennt. Auch bei weniger als fünf Einladungen bleibt die bekannte
+  Anzahl sichtbar. Bei weniger als fünf Teilnahmen steht «Unter 5» und
+  die Rücklaufquote wird nicht ausgewiesen.
+- **Vergleiche in der Vertiefung** lassen sich unter «Ansicht» einschalten.
+  Übergeordnete OE und Amt erscheinen im Zeitverlauf als eigene Linien und im
+  OE-Vergleich als senkrechte Referenzlinien. Die Legende zeigt die genauen
+  Vergleichswerte. Sehr nahe Linien stehen zur besseren Lesbarkeit direkt
+  nebeneinander. Gruppen ohne ausweisbaren Fragewert bleiben mit dem Hinweis
+  «Nicht ausgewiesen» sichtbar.
 - **Aussagenverzeichnis:** Nur freigegebene Aussagen der gewählten Einheit und
   Bezugswelle; keine Rohantworten oder nicht freigegebenen Inhalte.
   Suche, kombinierbare Filter, Sortierung und Folienvormerkungen.

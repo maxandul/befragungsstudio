@@ -634,7 +634,7 @@ class OrganisationReportTests(unittest.TestCase):
         self.assertEqual([c['kind'] for c in comparisons],['parent','total'])
         self.assertEqual(comparisons[0]['rows'][-1]['mean'],1)
         self.assertEqual(comparisons[1]['rows'][-1]['mean'],3.4)
-        self.assertIn(b'OE-Vergleich in der Vertiefung',response.data)
+        self.assertIn(b'Vergleiche in der Vertiefung',response.data)
         self.assertNotIn(b'id="show-parent"',response.data)
         self.assertEqual(comparisons[0]['label'],'A')
         self.assertEqual(comparisons[1]['label'],'AFA')

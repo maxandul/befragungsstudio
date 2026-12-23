@@ -1038,7 +1038,7 @@ def create_app(instance=None):
         from report_v5_data import participation_data
         theme_order={name:i for i,name in enumerate(AFA_THEMES)}
         themes=dict(sorted(themes.items(),key=lambda item:(theme_order.get(item[0],len(theme_order)),item[0])))
-        payload=dict(project=ctx['p']['name'],unit=ctx['display_unit'],
+        payload=dict(include_children=ctx['include_children'],project=ctx['p']['name'],unit=ctx['display_unit'],
                      focus_wave=ctx['focus_wave'],cards=cards,
                      groups=[dict(name=theme,scale=[c['index'] for c in group if c['rows'][0]['type']=='scale'],
                                   mc=[c['index'] for c in group if c['rows'][0]['type']!='scale'])

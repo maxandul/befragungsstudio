@@ -4,7 +4,7 @@
 def participation_row(row, minimum, label):
     n = ('–' if row.get('unavailable') else 'Unter '+str(minimum)
          if row.get('n') is None else '–' if row.get('rate_mode')=='published' else str(row['n']))
-    invited = ('Nicht ausgewiesen' if row.get('small_total') else '–'
+    invited = ('–'
                if row.get('unavailable') or row.get('rate_mode') else str(row['total'])
                if row.get('total') is not None else 'Zuordnung nicht eindeutig'
                if row.get('ground_ambiguous') else 'Leitungsanteil der Grundmenge fehlt'

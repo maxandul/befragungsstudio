@@ -10,7 +10,15 @@ function model(p){
   const compatible=r=>!ref||r.type!=='scale'||['minimum','maximum','top_from'].every(k=>r[k]===ref[k]);
   const history=waves.map(w=>{const r=c.rows.find(r=>r.wave===w);return r&&compatible(r)?{...r,counts:r.counts||{}}:missing(w)});
   const o=[...c.children,...c.comparisons.flatMap(x=>x.rows.filter(r=>r.wave===date).map(r=>({...r,unit:x.label,reference:x.kind,history:x.rows.filter(t=>t.wave!==date&&compatible(t))})))].filter(r=>r.type==='scale'&&r.top2!=null&&compatible(r));
-  return {h:history,o,sameWording:c.same_wording};
+  // Suppressed rows carry a name only. Never copy participation counts into a question.
+  if(p.include_children && ref?.type==='scale'){
+   const order=new Map(p.participation.children.map(([unit],j)=>[unit,j]));
+   const shown=new Set(o.filter(r=>!r.reference).map(r=>r.unit));
+   for(const unit of order.keys())if(!shown.has(unit))o.push({unit,withheld:true});
+   o.sort((a,b)=>(order.get(a.unit)??Infinity)-(order.get(b.unit)??Infinity));
+  }
+  const references=c.comparisons.map(x=>({...x,rows:x.rows.filter(t=>t.type==='scale'&&compatible(t)&&Number.isFinite(t.top2))})).filter(x=>x.rows.length);
+  return {h:history,o,references,sameWording:c.same_wording};
  });
  const sections=(p.freitext?.faelle||[]).map(c=>({
   kind:c.typ==='Frage'?'Frage':'Eigenständiges Thema',title:c.titel,theme:c.abschnitt||'Weitere Fragen',order:c.reihenfolge||0,nav:c.bezeichnung||c.titel,question:c.skalenfrage||'',people:c.personen,total:c.anzahl,
@@ -19,7 +27,7 @@ function model(p){
   rows:c.aussagen.map(r=>({text:r.text,rating:r.art==='Rückmeldung'?r.bewertung:'',kind:r.art,group:r.unterthema||'',target:r.fuehrung||'',origin:(r.herkunft||[]).map(originLabel).join(', '),people:r.personen,example:(c.beispiele||[]).includes(r.id)})),
   thoughts:(c.gedanken||[]).map(t=>({text:t.text,rating:t.bewertung,people:t.personen,origin:(t.herkunft||[]).map(originLabel).join(', '),refs:t.aussagen.map(id=>c.aussagen.findIndex(r=>r.id===id)).filter(i=>i>=0)})), card:c.skalenkarte
  }));
- const jump={};sections.forEach((c,i)=>{if(/^q[0-9]+$/.test(c.card||'')){let j=Number(c.card.slice(1))-1;(jump[j]??=[]).push(i)}});
+ const jump={};sections.forEach((c,i)=>{if(/^q[0-9]+$/.test(c.card||'')){let j=Number(c.card.slice(1))-1;(jump[j]=jump[j]||[]).push(i)}});
  return {bottom:p.freitext?.format===5,unit:p.unit,title:p.project,date,groups,data,sections,jump,start:groups.flatMap(g=>g.scale.concat(g.mc))[0]??0,participation:p.participation};
 }
 const h=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;');
@@ -65,6 +73,12 @@ function openItem(i){
 }
 function number(i){S.q=i;if(C.jump[i]?.length)S.section=C.jump[i][0];S.mode='num';go('detail')}
 function switchCase(i){current=i;S=states[i];C=all[i];render();scrollTo(0,0)}
+const refObserver=typeof ResizeObserver==='function'?new ResizeObserver(()=>alignReferences(root)):null;
+function observeReferences(){
+ refObserver?.disconnect();
+ root.querySelectorAll?.('.refPlot table').forEach(t=>refObserver?.observe(t));
+ if(root.querySelectorAll)alignReferences(root)
+}
 function render(){
  hideTip();
  document.body.className='';root.innerHTML='<header><nav class="wide row"></nav></header><main></main><dialog id="drawer"></dialog><div role="status" id="msg"></div>';
@@ -73,7 +87,8 @@ function render(){
  $('main').innerHTML=S.page==='home'?home():S.page==='detail'?detail():S.page==='directory'?'<div id="directory">'+directory()+'</div>':deck();
  if(S.page==='detail'&&S.mode==='text')rows();
  if(S.page==='directory')results();
- if(S.page==='deck')scaleFrames()
+ if(S.page==='deck')scaleFrames();
+ observeReferences()
 }
 const inDeck=key=>S.deck.some(p=>p.keys.includes(key));
 function plus(key){let yes=inDeck(key);return B(yes?'✓ Ausgewählt':'+ Folie',"pick('"+key+"')",'add '+(yes?'chosen':''),'data-key="'+key+'"'+(key.includes('-')?' aria-pressed="'+yes+'" title="'+(yes?'Von Folie entfernen':'Auf Folie übernehmen')+'"':''))}
@@ -127,7 +142,7 @@ function visibleUnits(i,slide=false){
  })
 }
 function unitOptions(){
- const units=C.data.flatMap(c=>c.o),options={};
+ const units=C.data.flatMap(c=>[...c.o,...c.references.map(x=>({unit:x.label,reference:x.kind}))]),options={};
  if(units.some(r=>!r.reference))options.oe='Unterstellte Einheiten und Gruppen';
  if(units.some(r=>r.reference==='parent'))options.parent='Übergeordnete OE';
  const total=units.find(r=>r.reference==='total');
@@ -137,7 +152,7 @@ function unitOptions(){
 function drawer(k){
  const a=$('#drawer'),units=unitOptions(),options={avg:'Mittelwert im Überblick',n:'Gültige Antworten im Überblick',...(hasHistory()?{hist:'Verlauf und Veränderung im Überblick und im OE-Vergleich'}:{}),ci:'95%-Intervall der Zustimmung in der Vertiefung',...units,...(C.sections.length?{brief:'Vorhandene Zusammenfassungen im Überblick',meta:'Personenzahl bei Zusammenfassungen',origins:'Herkunft in Bericht und Folien',...(hasRatings()?{ratings:'Bewertungen in Bericht und Folien'}:{}),...(!C.bottom&&C.sections.some(s=>s.rows.some(r=>r.group))?{group:'Vollständige Listen nach Unterthema gliedern'}:{})}:{})};
  a.innerHTML=`<div class="row split"><h2>${['Ansicht','Lesehilfe','Speichern'][k]}</h2>${B('Schliessen',"$('#drawer').close()",'link')}</div>`+[
- Object.entries(options).map(([id,n])=>`${id==='avg'?'<h3>Zahlen</h3>':id==='brief'?'<h3>Textantworten</h3>':id===Object.keys(units)[0]?'<h3>OE-Vergleich in der Vertiefung</h3>':''}<label><input type="checkbox" ${S[id]?'checked':''} onchange="config('${id}',this.checked)"> ${n}</label>`).join('')+'<p class="hint">Folien übernehmen die beim Hinzufügen sichtbaren Vergleichswerte. Den Zeitabschnitt und die 95%-Intervalle kannst du auf der Folie separat anpassen.</p>',
+ Object.entries(options).map(([id,n])=>`${id==='avg'?'<h3>Zahlen</h3>':id==='brief'?'<h3>Textantworten</h3>':id===Object.keys(units)[0]?'<h3>Vergleiche in der Vertiefung</h3>':''}<label><input type="checkbox" ${S[id]?'checked':''} onchange="config('${id}',this.checked)"> ${n}</label>`).join('')+'<p class="hint">Folien übernehmen die beim Hinzufügen sichtbaren Vergleichswerte. Den Zeitabschnitt und die 95%-Intervalle kannst du auf der Folie separat anpassen.</p>',
  k===1?readingGuide():'',
  `<h3>Weiterarbeiten</h3><p>Die Arbeitskopie enthält die Daten für ${h(C.unit)}, die Ansicht und alle bearbeiteten Folien. Öffne die neu gespeicherte Datei zum Fortsetzen. Änderungen werden nicht automatisch gespeichert.</p><div class="spaced">${B('Arbeitskopie speichern','work()','primary')}</div><h3>Präsentieren</h3><p>Die HTML-Präsentation enthält nur deine Folien samt eigenen Ergänzungen. Prüfe die Auswahl vor einer Weitergabe.</p><div class="spaced">${S.deck.length?B('Präsentation exportieren','publish()'):'Noch keine Folien ausgewählt.'}</div>`][k];a.showModal();if(k===1)a.scrollTop=0
 }
@@ -388,7 +403,7 @@ function previousLabel(){return C.data.some(s=>s.h.some((x,i,a)=>x.top2!=null&&i
 const windowStart=i=>Math.max(0,C.data[i].h.length-TREND_LIMIT);
 function viewPrefs(i,onSlide=false){
  const latest=windowStart(i),p=onSlide?S.chartSlides[i]:null;
- return {ci:p?p.ci:S.ci,start:Math.min(latest,Math.max(0,p?.start??S.windows[i]??latest))}
+ return {parent:p?.parent??S.parent,total:p?.total??S.total,ci:p?p.ci:S.ci,start:Math.min(latest,Math.max(0,p?.start??S.windows[i]??latest))}
 }
 function chartRows(i,onSlide=false){
  const start=viewPrefs(i,onSlide).start;return C.data[i].h.slice(start,start+TREND_LIMIT)
@@ -407,16 +422,16 @@ function slideControls(key){
 function refreshDraft(){$('#draftview').innerHTML=slideHTML();scaleFrames()}
 function chartChange(i,slide,key,value){
  if(slide)S.chartSlides[i]={...viewPrefs(i,true),[key]:value};
- else if(key==='ci')S.ci=value;else S.windows[i]=value;
+ else S.windows[i]=value;
  mark();
  if(slide){refreshDraft();$('#slideprefs'+i).innerHTML=chartControls(i,true)}
- else {$('main').innerHTML=detail();let el=$('#chartctrl'+i+' input');if(key==='ci'&&el)el.focus({preventScroll:true})}
+ else {$('main').innerHTML=detail();observeReferences();}
 }
 function slideHTML(){return slide(S.deck[S.editing],S.editing)}
 function chartControls(i,onSlide=false){
  let p=viewPrefs(i,onSlide),a=C.data[i].h,n=a.length,lastStart=windowStart(i),available=a.some(r=>interval(r)||complete(r));
  const change=`chartChange(${i},${onSlide},`;
- let pick=available?`<label class="ciToggle"><input type="checkbox" ${p.ci?'checked':''} onchange="${change}'ci',this.checked)">95%-Intervalle${onSlide?' auf der Folie':''}</label>`:'';
+ let pick=onSlide&&available?`<label class="ciToggle"><input type="checkbox" ${p.ci?'checked':''} onchange="${change}'ci',this.checked)">95%-Intervalle${onSlide?' auf der Folie':''}</label>`:'';
  if(lastStart){
  const nav=(txt,to,name)=>B(txt,change+"'start',"+to+")",'',`aria-label="${name}" ${to<0||to>lastStart||to===p.start?'disabled':''}`);
  pick+=`<div class="waveSteps">${nav('‹',p.start-1,'Eine Welle zurück')}<span aria-live="polite">Wellen ${p.start+1}–${p.start+TREND_LIMIT} von ${n}</span>${nav('›',p.start+1,'Eine Welle vor')}${nav('Aktuell',lastStart,'Neueste Wellen')}</div>`
@@ -435,34 +450,64 @@ function wordingChanged(i,a,b){
  const clean=text=>(text||'').replace(/[\u200b\ufeff]/g,'').replace(/\s+/g,' ').trim();
  return clean(a.wording)!==clean(b.wording)
 }
+function axisLabel(r,multi,n){
+ const label=dateLabel(r,multi),limit=n>=5?8:12;
+ return '<title>'+h(r.wave)+'</title>'+h(label.length>limit?label.slice(0,limit-1)+'…':label)
+}
+const refColor={parent:'#a54000',total:'#007564'};
+const refSymbol={parent:'◆',total:'■'};
+function trendReferences(i,slide){
+ const prefs=viewPrefs(i,slide),waves=chartRows(i,slide);
+ return C.data[i].references.filter(x=>prefs[x.kind]).map(x=>({...x,
+  points:waves.map(w=>x.rows.find(r=>r.wave===w.wave))
+ })).filter(x=>x.points.some(Boolean))
+}
 function line(i,mini=false,onSlide=false,full=C.data[i].h,caption=last(i).label){
  const axisRows=mini?axis().slice(-MINI_LIMIT):chartRows(i,onSlide);
  const data=mini?axisRows.map(a=>full.find(r=>r?.wave===a.wave)||{wave:a.wave}):axisRows;
  const n=data.length,valid=data.filter(r=>r&&Number.isFinite(r.top2)),ci=!mini&&viewPrefs(i,onSlide).ci;
+ const refs=mini?[]:trendReferences(i,onSlide);
  const depth=ci&&!onSlide?36:0;
- const w=mini?88:560,H=mini?30:244+depth,left=mini?6:82,right=mini?82:516;
+ const w=mini?88:560,H=mini?30:244+depth+(refs.length?24*(1+refs.length):0),left=mini?6:82,right=mini?82:516;
  const X=j=>n>1?left+j*(right-left)/(n-1):(left+right)/2,Y=v=>mini?26-v*.22:185+depth-(1.45+depth/100)*v;
  const title=r=>h(r.wave)+' · '+pct(r.top2)+(ci&&complete(r)?' · Vollerhebung':ci&&interval(r)?' · '+ciCaption(r):'');
  const label=valid.map(title).join(' / ')||'Keine Daten in diesem Zeitraum';
  let a=`<svg class="${mini?'spark':n>4?'trend dense':'trend'}" viewBox="0 0 ${w} ${H}" ${mini?'width="88" height="30"':''} role="${mini||onSlide?'img':'group'}"${mini&&valid.length?seriesTip(i,caption,data):' aria-label="'+label+'"'}>${onSlide?'<title>'+label+'</title>':''}`;
  if(!mini)for(let v of [0,50,100])a+=`<path d="M42 ${Y(v)}H551" stroke="#d6e3ed"/><text x="36" y="${Y(v)+5}" font-size="13" text-anchor="end" fill="#526d81">${v}%</text>`;
+ // Each series has a dedicated value row, even when several points coincide.
+ if(refs.length){
+  const series=[{points:data,label:C.unit},...refs];
+  series.forEach(({points,kind,label},index)=>{
+   const color=refColor[kind]||'#003e6b',base=254+depth+24*index;
+   a+='<text x="12" y="'+base+'" fill="'+color+'" font-weight="bold" font-size="15">'+(index+1)+'</text>';
+   points.forEach((r,j)=>{
+    const value=Number.isFinite(r?.top2)?pct(r.top2)+(!kind&&ci&&complete(r)?'*':''):'–';
+    a+='<text text-anchor="middle" x="'+X(j)+'" y="'+base+'" fill="'+color+'" font-weight="bold" font-size="15">'+value+'</text>';
+    if(!kind||!r)return;
+    const prev=points[j-1];
+    if(prev)a+='<line x1="'+X(j-1)+'" y1="'+Y(prev.top2)+'" x2="'+X(j)+'" y2="'+Y(r.top2)+'" stroke="'+color+'" stroke-width="2" '+(wordingChanged(i,prev,r)?'stroke-dasharray="5 4"':'')+'/>';
+    a+='<g transform="translate('+X(j)+' '+Y(r.top2)+')" fill="'+color+'"><title>'+h(label)+' · '+h(r.wave)+' · '+value+'</title>'+(kind==='parent'?'<path d="M0 -8L8 0 0 8 -8 0Z"/>':'<rect x="-6" y="-6" width="12" height="12"/>')+'</g>'
+   })
+  })
+ }
  data.forEach((r,j)=>{
   let prev=data[j-1];if(!r||!prev||!Number.isFinite(r.top2)||!Number.isFinite(prev.top2))return;
   a+=`<line x1="${X(j-1)}" y1="${Y(prev.top2)}" x2="${X(j)}" y2="${Y(r.top2)}" stroke="#006eac" stroke-width="${mini?2:3}" ${wordingChanged(i,prev,r)?'stroke-dasharray="5 4"':''}/>`
  });
- const multi=needsMonths(valid);
+ const multi=!mini&&needsMonths(data);
  data.forEach((r,j)=>{
-  if(!r||!Number.isFinite(r.top2)){if(!mini&&r)a+=`<text x="${X(j)}" y="${210+depth}" text-anchor="middle" font-size="16">${h(dateLabel(r,true))}</text>`;return;}
+  if(!r||!Number.isFinite(r.top2)){if(!mini&&r)a+=`<text x="${X(j)}" y="${210+depth}" text-anchor="middle" font-size="16">${axisLabel(r,multi,n)}</text>`;return;}
   let x=X(j),y=Y(r.top2),limits=ci&&interval(r);
   const upper=limits?Y(limits[1]):y,lower=limits?Y(limits[0]):y;
   a+=`<g${mini||onSlide?'':' role="img"'+valueTip(caption,r,ci)}>${onSlide?'<title>'+title(r)+'</title>':''}`;
   if(limits)a+=`<path class="ciBar" d="M${x} ${upper}V${lower}M${x-6} ${upper}h12M${x-6} ${lower}h12" fill="none" stroke="#385c71" stroke-width="2.2"/>`;
   a+=`<circle cx="${x}" cy="${y}" r="${mini?2.8:limits?3.8:5.5}" fill="#00669f"/>`;
-  if(!mini)a+=`<text class="value" x="${x}" y="${Math.min(upper-11,y-15)}" text-anchor="middle" font-size="${n>5?17:19}" font-weight="bold" fill="#003e6b" stroke="white" stroke-width="4" paint-order="stroke">${pct(r.top2)}${ci&&complete(r)?'*':''}</text><text x="${x}" y="${210+depth}" text-anchor="middle" font-size="16" fill="#254458">${h(dateLabel(r,multi))}</text><text x="${x}" y="${230+depth}" text-anchor="middle" font-size="14" fill="#526d81">n = ${r.n??'–'}</text>`;
+  if(!mini)a+=(refs.length?"":`<text class="value" x="${x}" y="${Math.min(upper-11,y-15)}" text-anchor="middle" font-size="${n>5?17:19}" font-weight="bold" fill="#003e6b" stroke="white" stroke-width="4" paint-order="stroke">${pct(r.top2)}${ci&&complete(r)?'*':''}</text>`)+`<text x="${x}" y="${210+depth}" text-anchor="middle" font-size="16" fill="#254458">${axisLabel(r,multi,n)}</text><text x="${x}" y="${230+depth}" text-anchor="middle" font-size="14" fill="#526d81">n = ${r.n??'–'}</text>`;
   if(!mini&&!onSlide)a+=`<rect x="${x-28}" y="0" width="56" height="${H}" fill="transparent"/>`;
   a+='</g>'
  });
- return a+'</svg>'
+ const legend=refs.length?'<div class="refLegend">'+[ {label:C.unit},...refs ].map((x,j)=>'<span style="color:'+(refColor[x.kind]||'#003e6b')+'">'+(j+1)+' '+(refSymbol[x.kind]||'●')+' '+h(x.label)+'</span>').join('')+'</div>':'';
+ return legend+a+'</svg>'
 }
 function historyPanel(i){
  const title='Zustimmung im Zeitverlauf';
@@ -482,13 +527,15 @@ function compareMeter(r,show,attrs){
  return `<div class="meter withCI"${attrs}><div class="track"><i style="width:${r.top2}%"></i><span class="range" style="left:${limits[0]}%;width:${limits[1]-limits[0]}%"></span></div><b>${pct(r.top2)}</b><small class="ciExact">${info.replace('95%-Konfidenzintervall ','')}</small></div>`
 }
 function comparison(i,history,slide=false){
- const data=history?chartRows(i):[last(i),...visibleUnits(i,slide)],ci=slide?oeIntervals(i):history?viewPrefs(i,false).ci:S.ci;
+ const units=history?[]:visibleUnits(i,slide),refs=units.filter(r=>r.reference);
+ const data=history?chartRows(i):[last(i),...units.filter(r=>!r.reference)],ci=slide?oeIntervals(i):history?viewPrefs(i,false).ci:S.ci;
  const hints=[];
  if(!history&&ci&&data.some(interval))hints.push('Die Querlinien in den Balken zeigen die 95%-Konfidenzintervalle.');
  if(!history&&ci&&data.some(complete))hints.push(censusNote);
  const trends=!history&&!slide&&S.hist&&hasHistory();
  const columns=[history?'Welle':'Einheit','Zustimmung',...(trends?[smallHeader(),'Δ '+previousLabel()]:[]),'Ø','n'];
  const rows=data.map((r,j)=>{
+  if(r.withheld)return [h(r.unit)+'<div class="withheld">Nicht ausgewiesen</div>',...columns.slice(1).map(()=> '')];
   const extra=[];
   if(trends){
    const series=j===0?C.data[i].h:axis().map(w=>w.wave===r.wave?r:r.history?.find(t=>t.wave===w.wave));
@@ -499,7 +546,12 @@ function comparison(i,history,slide=false){
   return [h(history?r.wave:j===0?C.unit:r.unit),history?meter(r.top2,false,ci&&complete(r),attrs):compareMeter(r,ci,attrs),...extra,f(r.mean,2),r.n??'–']
  });
  if(trends)hints.push('Δ '+previousLabel()+' in Prozentpunkten');
- const result=table(columns,rows);
+ let result=table(columns,rows);
+ if(refs.length){
+  const legend=refs.map(r=>'<span style="color:'+refColor[r.reference]+'">┃ '+h(r.unit)+' '+pct(r.top2)+'</span>').join('');
+  const lines=refs.map(r=>'<i class="referenceLine" data-value="'+r.top2+'" style="background:'+refColor[r.reference]+'"></i>').join('');
+  result='<div class="refLegend">'+legend+'</div><div class="refPlot">'+result+lines+'</div>'
+ }
  return (trends?'<div class="oeTrends">'+result+'</div>':result)+hints.map(t=>'<p class="hint oeCI">'+t+'</p>').join('')
 }
 
@@ -555,7 +607,7 @@ function numbers(){
   :B(h(C.sections[k].title)+' ›','openItem('+k+')','link')).join('')}</div>`:''}
  ${mcq?mc(i)+(c.h.length>1?'<p class="note">Die Optionen unterscheiden sich je Welle. Die Ergebnisse stehen deshalb getrennt.</p>'+c.h.slice(0,-1).filter(x=>x.n).reverse().map(x=>block(h(x.wave),null,multiTable(x))).join(''):''):
  (c.h.length>1?historyPanel(i):'')+
- (visibleUnits(i).length?block('OE-Vergleich · '+h(r.wave),'o'+i,comparison(i,false)+'<p class="hint">Nur Gruppen mit mindestens fünf gültigen Antworten.</p>'):'')}
+ (visibleUnits(i).length?block('OE-Vergleich · '+h(r.wave),'o'+i,comparison(i,false)+'<p class="hint">Ergebnisse ab fünf gültigen Antworten pro Frage.</p>'):'')}
  ${C.bottom&&j?j.map(nestedText).join(''):''}`
 }
 function textHome(){
@@ -687,6 +739,27 @@ function slide(a,j){
  ${a.body?`<div class="own ${n?'':'solo'}"><b>Eigener Beitrag</b><p>${h(a.body)}</p></div>`:''}</div><footer>${parts.some(v=>v.txt)?'Rückmeldungen aus der Befragung':''} ${a.keys.some(k=>/^[kgho]/.test(k))?(parts.some(v=>v.txt)?' · ':'')+'Zustimmung 4–5 auf der Skala 1–5 · n = gültige Antworten':''}<b>${j+1} / ${S.deck.length}</b></footer></article>`
 }
 // Also embedded in standalone presentations. Measure in the unscaled 1280 × 720 frame.
+// One continuous rule per reference. Work in local coordinates before slide scaling.
+function alignReferences(scope){
+ scope.querySelectorAll('.refPlot').forEach(box=>{
+  const track=box.querySelector('.track'),body=box.querySelector('tbody');
+  const lines=[...box.querySelectorAll('.referenceLine')];
+  lines.forEach(el=>el.hidden=!track?.offsetWidth);
+  if(!track?.offsetWidth)return;
+  const rect=box.getBoundingClientRect(),scale=rect.width/box.offsetWidth;
+  if(!scale)return;
+  const bar=track.getBoundingClientRect(),area=body.getBoundingClientRect();
+  const xs=lines.map(el=>(bar.left-rect.left+bar.width*Number(el.dataset.value)/100)/scale);
+  lines.forEach((el,j)=>{
+   const overlap=xs.length===2&&Math.abs(xs[0]-xs[1])<3;
+   // Give coincident rules opposite edges, keeping the true bar length unchanged.
+   const shift=overlap?(xs[0]<=xs[1]?1:-1)*(j?1:-1)*(3-Math.abs(xs[0]-xs[1]))/2:0;
+   el.style.left=(xs[j]+shift)+'px';
+   el.style.top=(area.top-rect.top)/scale+'px';
+   el.style.height=area.height/scale+'px'
+  })
+ })
+}
 function fitFrame(win){
  const row=win.querySelector('.slide'),inner=row.querySelector('.inner');
  const style=getComputedStyle(row);
@@ -708,6 +781,7 @@ function fitFrame(win){
  win.dataset.fit=status;
  const scale=win.clientWidth/1280;
  row.style.transform='scale('+scale+')';win.style.height=720*scale+'px';
+ alignReferences(win);
  return status
 }
 function scaleFrames(){
@@ -763,7 +837,7 @@ function work(){
  download(doc,'Arbeitskopie');S.dirty=false;$('#drawer').close();header();notify('Download der Arbeitskopie gestartet')
 }
 function exportDeck(){
- let doc=topOfFile()+'<body class="show">'+controls()+'<main>'+S.deck.map((a,j)=>'<div class="window">'+slide(a,j)+'</div>').join('')+'</main><script>'+fitFrame.toString()+'\n'+scaleFrames.toString()+`
+ let doc=topOfFile()+'<body class="show">'+controls()+'<main>'+S.deck.map((a,j)=>'<div class="window">'+slide(a,j)+'</div>').join('')+'</main><script>'+alignReferences.toString()+'\n'+fitFrame.toString()+'\n'+scaleFrames.toString()+`
  let p=0,slides=[...document.querySelectorAll('.window')];function jumpTo(n){turn(n-p)}function turn(d){p=(p+d+slides.length)%slides.length;document.querySelector('.slidejump').value=String(p);slides.forEach((x,i)=>x.hidden=i!==p);scaleFrames();scrollTo(0,0)}
  window.addEventListener('resize',scaleFrames);scaleFrames();turn(0);document.onkeydown=e=>{if(e.target.tagName==='SELECT')return;if(e.key==='ArrowLeft')turn(-1);if(e.key==='ArrowRight')turn(1)}<\/script></body></html>`;
  download(doc,'Folien');$('#drawer').close();notify('Download der Präsentation gestartet')
